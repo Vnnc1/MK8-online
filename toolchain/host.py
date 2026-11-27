@@ -712,6 +712,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_dynres_median(runtime)
     from build_priority import prepare as prepare_build_priority
     prepare_build_priority(runtime)
+    from script_players import prepare as prepare_script_players
+    prepare_script_players(runtime)
     return runtime
 
 

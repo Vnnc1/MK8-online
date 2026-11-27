@@ -36,7 +36,7 @@ static bool script2_on(void) { return script_extra_on(0); }
 static void script_extra_poll(uint64_t frame, const char *const names[16]) {
     for (int p = 0; p < EXTRA_PADS; p++) {
         if (!script_extra_on(p)) continue;
-        char buf[4096];
+        static char buf[16384];  // (as player 1's: a whole scripted cup is ~4 KB)
         uint64_t b = 0;
         int32_t x = 0, y = 0;
         snprintf(buf, sizeof buf, "%s", script_extra_env(p));

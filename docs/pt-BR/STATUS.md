@@ -1,6 +1,6 @@
 # Estado do projeto
 
-[English](../en/STATUS.md) · **Português** · Atualizado em 01/12/2026 · Versão pública 0.6.3 · Windows em teste 0.6.4
+[English](../en/STATUS.md) · **Português** · Atualizado em 02/12/2026 · Primeira correção da 0.6.4 (0.6.5)
 
 Esta página é o resumo atual. Investigações datadas, medições e evidências por issue ficam no [registro técnico](log/README.md). As pendências estão no [roteiro](ROADMAP.md).
 
@@ -21,11 +21,11 @@ Esta página é o resumo atual. Investigações datadas, medições e evidência
 | Controles | Direção por movimento via SDL e leitura automática experimental com um Switch Pro Controller via Bluetooth e a Entrada Steam no Windows | [Verificação de controles](log/controllers.md#movimento-do-switch-pro-controller-com-entrada-steam-164) |
 | Linux | AppImage/tar.gz testados no Ubuntu 24.04, renderização em Intel Iris Xe e início direto do modo Solo confirmado no modo de jogo de um Legion Go com o AppImage de teste da #232 | Corrida completa em um Steam Deck físico ([#232](https://github.com/Vnnc1/MK8-online/issues/232)) |
 
-## Build Windows 0.6.4 para teste
+## Primeira correção da 0.6.4 (0.6.5)
 
 - Um menu personalizado do CTGP continua disponível após atualizar o launcher enquanto falta o novo ambiente de ferramentas. Instale as ferramentas para restaurar a chave inglesa no menu combinado. [Detalhes da inicialização do CTGP](log/ctgp-dlc.md#inicialização-com-menu-personalizado-do-ctgp-antes-de-instalar-as-ferramentas-259)
 
-O instalador na `fix-chore` reúne as mudanças desde a versão pública 0.6.3. [Mudanças e roteiro de teste](../releases/0.6.4.md) · [Reteste das 49 issues na 0.6.4](log/integration.md#reteste-das-49-issues-na-064)
+Esta versão corrige a importação, a inicialização no modo de jogo da Steam, os Miis e os créditos e traduz os logs do launcher. [Notas da correção](../releases/0.6.5.md) · [Reteste das 49 issues na 0.6.4](log/integration.md#reteste-das-49-issues-na-064)
 
 - Após a 0.6.4: o importador da DLC aceita dumps reempacotados do Booster Course Pass (#250 #251 #225 #185), a janela do instalador rola e muda de tamanho com escala alta (#253) e a consulta de versões do FSR 4 informa a GPU para a RDNA 4 listar a 4.1.2 (#248). A opção Música das pistas silencia as faixas e a música da Superestrela (#236). Dumps reconvertidos do jogo base e da atualização são aceitos com conferência de cada arquivo extraído (#144). Cada release passa a levar o `recomplauncher.json` do RecompLauncher (#207). [Issues novas após a 0.6.4](log/integration.md#issues-novas-após-a-064-248-250253)
 - O reprodutor dos créditos do jogo base recebe a trilha sonora embutida e entrega áudio e vídeo aos decodificadores na ordem dos tempos de decodificação.

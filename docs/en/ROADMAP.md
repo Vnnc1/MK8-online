@@ -6,7 +6,9 @@ MK8-online is **experimental**: it reaches the menu, completes races and has run
 
 Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but can be tested · **[validation]** works in testing, still needs proof in real use.
 
-## After 0.5.0
+## After 0.6.4 Hotfix 1 (0.6.5)
+
+- Retest DLC imports with the affected packages and check FSR 4.1.2 detection on RDNA 4. [Hotfix notes](../releases/0.6.5.md)
 
 - Validate on a physical Steam Deck: Desktop Mode preparation, a full race, audio, controls and save reload. The amd64 AppImage and Ubuntu dependency list are in the [Linux guide](LINUX.md).
 - Repeat the solo-without-DLC run on the reporter's RTX 4090, validate DLSS and FSR 4 on matching GPUs, and record connection, results and reconnection between two PCs on Nextendo and Steam.

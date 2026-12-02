@@ -6,7 +6,9 @@ O MK8-online é **experimental**: ele chega ao menu, completa corridas e já rod
 
 Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá para testar · **[validação]** funciona em teste, falta provar no uso real.
 
-## Após a 0.5.0
+## Após a primeira correção da 0.6.4 (0.6.5)
+
+- Retestar as importações de DLC com os pacotes afetados e conferir a detecção do FSR 4.1.2 na RDNA 4. [Notas da correção](../releases/0.6.5.md)
 
 - Validar no Steam Deck físico a preparação em modo desktop, uma corrida completa, áudio, controles e recarga de saves. O AppImage amd64 e a lista de dependências do Ubuntu estão no [guia Linux](LINUX.md).
 - Repetir o solo sem DLC na RTX 4090 do relato, validar DLSS e FSR 4 nas GPUs correspondentes e registrar conexão, resultado e reconexão entre dois PCs no Nextendo e na Steam.

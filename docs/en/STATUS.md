@@ -1,6 +1,6 @@
 # Project status
 
-**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-01 · Public release 0.6.3 · Windows test build 0.6.4
+**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-02 · 0.6.4 Hotfix 1 (0.6.5)
 
 This page is the current summary. Dated investigations, measurements and per-issue evidence are kept in the [technical log](log/README.md). Open work is tracked in the [roadmap](ROADMAP.md).
 
@@ -21,11 +21,11 @@ This page is the current summary. Dated investigations, measurements and per-iss
 | Controllers | SDL motion steering and experimental automatic motion reading for a single Bluetooth Switch Pro Controller with Steam Input on Windows | [Controller verification](log/controllers.md#switch-pro-controller-motion-with-steam-input-164) |
 | Linux | AppImage/tar.gz tested on Ubuntu 24.04, rendering on Intel Iris Xe, and direct Solo confirmed in Game Mode on a Legion Go with the #232 test AppImage | Full race on a physical Steam Deck ([#232](https://github.com/Vnnc1/MK8-online/issues/232)) |
 
-## 0.6.4 Windows test build
+## 0.6.4 Hotfix 1 (0.6.5)
 
 - A custom CTGP menu remains usable after a launcher update while the new Tools environment is absent. Install Tools to restore the merged wrench entry. [CTGP launch details](log/ctgp-dlc.md#launching-a-custom-ctgp-menu-before-tools-setup-259)
 
-The installer on `fix-chore` includes the changes since the public 0.6.3 release. [Changes and manual checks](../releases/0.6.4.md) · [Retest of 49 issues on 0.6.4](log/integration.md#retest-of-49-issues-on-064)
+This hotfix includes the import, Steam Game Mode, Mii and credits fixes and launcher log translations. [Hotfix notes](../releases/0.6.5.md) · [Retest of 49 issues on 0.6.4](log/integration.md#retest-of-49-issues-on-064)
 
 - After 0.6.4: the DLC importer accepts repacked Booster Course Pass dumps (#250 #251 #225 #185), the setup window scrolls and resizes at large display scaling (#253), and the FSR 4 version query names the GPU so RDNA 4 can list 4.1.2 (#248). The Course music option silences tracks and Super Star music (#236). Reconverted base and update dumps are accepted after checking every extracted file (#144). Each release now carries RecompLauncher's `recomplauncher.json` (#207). [New issues after 0.6.4](log/integration.md#new-issues-after-064-248-250253)
 - The base-game credits player receives the embedded soundtrack and feeds audio and video to the decoders in timestamp order.

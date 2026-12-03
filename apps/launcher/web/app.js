@@ -309,11 +309,8 @@ async function loadGameSettings(force = false) {
           input.min = "0"; input.max = "50"; input.step = "1";
           input.required = true;
         } else {
-          input.type = "number";
+          input.type = "range";
           input.min = "0"; input.max = "200"; input.step = "5";
-          const hint = document.createElement("small");
-          i18n.text(hint, "Volume em porcentagem, de 0% a 200%.");
-          label.append(hint);
         }
         input.oninput = () => {
           if (input.type === "range") updateRangeValue(input);

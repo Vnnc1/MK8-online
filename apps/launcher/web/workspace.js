@@ -50,40 +50,51 @@
     </div>
     <div id="config-audio-preview" class="config-audio-preview" hidden><div class="config-sound-bars" aria-hidden="true">${[28, 48, 78, 55, 100, 68, 92, 50, 70, 38, 20].map(height => `<i data-height="${height}"></i>`).join('')}</div><strong id="config-volume-display">100%</strong><span>Volume configurado</span><div class="config-audio-flags"><span id="config-reverb-state"></span><span id="config-movie-state"></span><span id="config-background-state"></span></div></div>
     <div id="config-controller-preview" class="config-controller-preview" hidden>
-      <svg viewBox="0 0 440 250" aria-label="Esquema ilustrativo do controle" role="img">
+      <svg viewBox="0 0 440 270" aria-label="Esquema ilustrativo do controle" role="img">
         <defs>
-          <linearGradient id="config-pad-shell" x1="0" y1="0" x2="0.35" y2="1"><stop stop-color="#53565d"/><stop offset=".5" stop-color="#34373d"/><stop offset="1" stop-color="#22252a"/></linearGradient>
-          <linearGradient id="config-pad-rubber" x2="0" y2="1"><stop stop-color="#282b30"/><stop offset="1" stop-color="#111317"/></linearGradient>
-          <radialGradient id="config-pad-stick" cx=".4" cy=".3"><stop stop-color="#464a51"/><stop offset=".8" stop-color="#30343a"/><stop offset="1" stop-color="#1a1d22"/></radialGradient>
+          <linearGradient id="config-pad-shell" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3c4048"/><stop offset=".55" stop-color="#292c33"/><stop offset="1" stop-color="#1c1e24"/></linearGradient>
+          <linearGradient id="config-pad-rubber" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#22252b"/><stop offset="1" stop-color="#121418"/></linearGradient>
+          <radialGradient id="config-pad-stick" cx=".4" cy=".35"><stop stop-color="#444852"/><stop offset=".75" stop-color="#2a2d34"/><stop offset="1" stop-color="#181a1f"/></radialGradient>
         </defs>
-        <ellipse cx="220" cy="227" rx="163" ry="12" fill="#080a0c" opacity=".35"/>
-        <g fill="url(#config-pad-rubber)" stroke="#60646b" stroke-width="1.2">
-          <path d="M83 54 88 32Q89 26 101 25L147 25Q158 26 159 36L161 51Z"/>
-          <path d="m279 51 2-15q1-10 12-11h46q12 1 13 7l5 22Z"/>
+        <ellipse cx="220" cy="250" rx="150" ry="10" fill="#000" opacity=".3"/>
+        <!-- Bumpers -->
+        <g fill="url(#config-pad-rubber)" stroke="#585d66" stroke-width="1.3">
+          <path d="M90 66 C94 42 114 34 152 38 L164 58 L90 66 Z"/>
+          <path d="M350 66 C346 42 326 34 288 38 L276 58 L350 66 Z"/>
         </g>
-        <g class="config-pad-shoulder"><text x="124" y="42">L</text><text x="316" y="42">R</text></g>
-        <path d="M112 45C78 44 62 61 53 91L28 181C21 208 28 225 46 226C63 228 76 211 91 191L117 157Q122 151 137 152L177 163Q220 175 263 163L303 152Q318 151 323 157L349 191C364 211 377 228 394 226C412 225 419 208 412 181L387 91C378 61 362 44 328 45L270 52Q220 57 170 52Z" fill="url(#config-pad-shell)" stroke="#6a6e76" stroke-width="1.5"/>
-        <path d="M80 75Q93 57 116 57L172 63Q220 68 268 63L324 57Q347 57 360 75" fill="none" stroke="#888c93" stroke-opacity=".45" stroke-width="1.2"/>
-        <path d="M60 125 40 186Q34 211 46 214Q56 217 76 189L104 153M380 125l20 61q6 25-6 28-10 3-30-25l-28-36" fill="none" stroke="#171a1f" stroke-width="13" stroke-linecap="round" opacity=".65"/>
-        <g fill="url(#config-pad-rubber)" stroke="#555960" stroke-width="1.3">
-          <circle cx="115" cy="100" r="34"/><circle cx="266" cy="143" r="30"/>
+        <g class="config-pad-shoulder"><text data-pad-shoulder="left" x="128" y="51">LB</text><text data-pad-shoulder="right" x="312" y="51">RB</text></g>
+        <!-- Main ergonomic shell -->
+        <path d="M126 52 C92 52 72 72 62 108 L40 194 C33 224 44 242 64 242 C82 242 96 224 114 196 L132 168 C142 154 158 152 178 156 C206 162 234 162 262 156 C282 152 298 154 308 168 L326 196 C344 224 358 242 376 242 C396 242 407 224 400 194 L378 108 C368 72 348 52 314 52 C276 52 256 58 220 58 C184 58 164 52 126 52 Z" fill="url(#config-pad-shell)" stroke="#626770" stroke-width="1.5"/>
+        <!-- Subtle top seam -->
+        <path d="M96 80 Q130 66 220 68 Q310 66 344 80" fill="none" stroke="#858a94" stroke-opacity=".28" stroke-width="1.2"/>
+        <!-- PlayStation touchpad -->
+        <rect class="config-pad-touchpad" x="168" y="64" width="104" height="44" rx="8" fill="#1b1e24" stroke="#5a5f68" stroke-width="1.2" hidden/>
+        <!-- Asymmetric sticks + D-pad (Xbox / Switch) -->
+        <g class="config-pad-asym">
+          <circle cx="120" cy="108" r="28" fill="url(#config-pad-rubber)" stroke="#4f545d" stroke-width="1.2"/>
+          <circle cx="120" cy="107" r="20" fill="url(#config-pad-stick)" stroke="#6c717a" stroke-width="1"/>
+          <circle cx="268" cy="148" r="26" fill="url(#config-pad-rubber)" stroke="#4f545d" stroke-width="1.2"/>
+          <circle cx="268" cy="147" r="18" fill="url(#config-pad-stick)" stroke="#6c717a" stroke-width="1"/>
+          <circle cx="172" cy="148" r="25" fill="#1e2026" stroke="#454952"/>
+          <path d="M164 128 h16 v12 h12 v16 h-12 v12 h-16 v-12 h-12 v-16 h12 Z" fill="url(#config-pad-rubber)" stroke="#70757f" stroke-width="1" stroke-linejoin="round"/>
         </g>
-        <g fill="url(#config-pad-stick)" stroke="#6a6e74" stroke-width="1">
-          <circle cx="115" cy="98" r="24"/><circle cx="266" cy="141" r="21"/>
+        <!-- Symmetric sticks + D-pad (PlayStation) -->
+        <g class="config-pad-sym" hidden>
+          <circle cx="120" cy="108" r="25" fill="#1e2026" stroke="#454952"/>
+          <path d="M112 88 h16 v12 h12 v16 h-12 v12 h-16 v-12 h-12 v-16 h12 Z" fill="url(#config-pad-rubber)" stroke="#70757f" stroke-width="1" stroke-linejoin="round"/>
+          <circle cx="172" cy="148" r="26" fill="url(#config-pad-rubber)" stroke="#4f545d" stroke-width="1.2"/>
+          <circle cx="172" cy="147" r="18" fill="url(#config-pad-stick)" stroke="#6c717a" stroke-width="1"/>
+          <circle cx="268" cy="148" r="26" fill="url(#config-pad-rubber)" stroke="#4f545d" stroke-width="1.2"/>
+          <circle cx="268" cy="147" r="18" fill="url(#config-pad-stick)" stroke="#6c717a" stroke-width="1"/>
         </g>
-        <g fill="none" stroke="#777c83" stroke-opacity=".38" stroke-dasharray="1 3">
-          <circle cx="115" cy="98" r="19"/><circle cx="266" cy="141" r="16"/>
-        </g>
-        <circle cx="170" cy="145" r="29" fill="#24272c" stroke="#494d54"/>
-        <path d="M161 123h18v13h13v18h-13v13h-18v-13h-13v-18h13Z" fill="url(#config-pad-rubber)" stroke="#777c84" stroke-width="1.1" stroke-linejoin="round"/>
-        <path d="m167 129 3-3 3 3m-6 32 3 3 3-3m-19-19-3 3 3 3m32-6 3 3-3 3" fill="none" stroke="#989da5" stroke-width="1"/>
-        <circle cx="220" cy="81" r="12" fill="#202328" stroke="#73777e"/>
-        <circle cx="220" cy="81" r="4" class="config-pad-light"/>
-        <g fill="#24272c" stroke="#62666d"><circle cx="186" cy="106" r="9"/><circle cx="249" cy="106" r="9"/></g>
-        <path d="M183 104h5v5h-5Zm-2-2h5m60 1h6m-6 3h6m-6 3h6" fill="none" stroke="#b7bbc2" stroke-width="1"/>
-        <circle cx="325" cy="98" r="44" fill="#24272c" stroke="#484c53"/>
-        <circle data-pad="north" cx="325" cy="72" r="14"/><circle data-pad="east" cx="351" cy="98" r="14"/><circle data-pad="south" cx="325" cy="124" r="14"/><circle data-pad="west" cx="299" cy="98" r="14"/>
-        <text data-pad-text="north" x="325" y="72"></text><text data-pad-text="east" x="351" y="98"></text><text data-pad-text="south" x="325" y="124"></text><text data-pad-text="west" x="299" y="98"></text>
+        <!-- Center guide + menu buttons -->
+        <circle class="config-pad-guide" cx="220" cy="88" r="11" fill="#1d2026" stroke="#6c717a"/>
+        <circle class="config-pad-light" cx="220" cy="88" r="4"/>
+        <g fill="#22252b" stroke="#5d626b"><circle cx="186" cy="112" r="7"/><circle cx="254" cy="112" r="7"/></g>
+        <!-- Face buttons -->
+        <circle cx="322" cy="108" r="42" fill="#1e2026" stroke="#454952"/>
+        <circle data-pad="north" cx="322" cy="82" r="13"/><circle data-pad="east" cx="348" cy="108" r="13"/><circle data-pad="south" cx="322" cy="134" r="13"/><circle data-pad="west" cx="296" cy="108" r="13"/>
+        <text data-pad-text="north" x="322" y="82"></text><text data-pad-text="east" x="348" y="108"></text><text data-pad-text="south" x="322" y="134"></text><text data-pad-text="west" x="296" y="108"></text>
       </svg>
       <p id="config-controller-caption"></p><div id="config-binding-example" class="config-binding-example"></div>
       <div id="config-keyboard-example" class="config-keyboard-example" hidden><div><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd></div><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><p>Tecla selecionada</p><kbd id="config-key-selected"></kbd></div>
@@ -186,12 +197,6 @@
           const state = document.createElement('span'); state.className = 'config-switch-state'; state.setAttribute('aria-hidden', 'true');
           switchWrap.append(state, input); label.append(switchWrap);
         }
-        if (input.dataset.key === 'volume') {
-          const range = document.createElement('div'); range.className = 'config-volume-range';
-          i18n.html(range, '<input type="range" id="config-volume-range" min="0" max="200" step="5" aria-label="Ajustar volume em porcentagem"><div><span>0%</span><span>100%</span><span>200%</span></div>');
-          label.after(range);
-          byId('config-volume-range').oninput = event => { input.value = event.target.value; input.dispatchEvent(new Event('input', { bubbles: true })); };
-        }
       }
     }
     applySections(); updatePreview();
@@ -259,8 +264,15 @@
     text('config-reverb-state', `Reverberação ${checked('reverb') ? 'ativada' : 'desativada'}`);
     text('config-movie-state', `Áudio dos vídeos ${checked('movie_audio') ? 'ativado' : 'desativado'}`);
     text('config-background-state', checked('mute_in_background') ? 'Silencia em segundo plano' : 'Áudio continua em segundo plano');
-    if (byId('config-volume-range')) { byId('config-volume-range').value = volume; byId('config-volume-range').disabled = input.closest('fieldset').disabled; }
     const prompts = value('prompts'), labels = prompts === 'playstation' ? ['△', '○', '×', '□'] : prompts === 'nintendo' ? ['X', 'A', 'B', 'Y'] : ['Y', 'B', 'A', 'X'];
+    const isPs = prompts === 'playstation', isNin = prompts === 'nintendo';
+    preview.querySelector('[data-pad-shoulder="left"]').textContent = isPs ? 'L1' : isNin ? 'L' : 'LB';
+    preview.querySelector('[data-pad-shoulder="right"]').textContent = isPs ? 'R1' : isNin ? 'R' : 'RB';
+    preview.querySelector('.config-pad-touchpad').toggleAttribute('hidden', !isPs);
+    preview.querySelector('.config-pad-guide').toggleAttribute('hidden', isPs);
+    preview.querySelector('.config-pad-light').toggleAttribute('hidden', isPs);
+    preview.querySelector('.config-pad-asym').toggleAttribute('hidden', isPs);
+    preview.querySelector('.config-pad-sym').toggleAttribute('hidden', !isPs);
     ['north', 'east', 'south', 'west'].forEach((position, index) => {
       preview.querySelector(`[data-pad-text="${position}"]`).textContent = labels[index];
       preview.querySelector(`[data-pad="${position}"]`).classList.toggle('highlight', focusKey.startsWith('bind_pad_') && value(focusKey) === position);

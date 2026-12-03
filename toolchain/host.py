@@ -486,11 +486,28 @@ def prepare_host_sources(source, output):
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_language.h', hub.with_name('menu_language.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_play.h', hub.with_name('menu_play.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_nextendo.h', hub.with_name('menu_nextendo.h'))
+    shutil.copyfile(ROOT/'runtime/mk8/ui/menu_amiibo.h', hub.with_name('menu_amiibo.h'))
     shutil.copyfile(ROOT/'runtime/mk8/ui/menu_launcher_actions.h', hub.with_name('menu_launcher_actions.h'))
     boundary = 'static bool g_drew;  // the last menu_render drew (menu_redraw draws it again)'
     if text.count(boundary) != 1:
         raise ValueError('MK8 hub declaration boundary changed')
-    text = text.replace(boundary, '#include "mk8_hub.h"\n' + boundary)
+    text = text.replace(boundary, '#include "mk8_hub.h"\n#include "menu_amiibo.h"\n' + boundary)
+    cap = 'static bool capturing() { return g_open.load() || g_kbd.load() == 1; }'
+    if text.count(cap) != 1:
+        raise ValueError('MK8 menu capture boundary changed')
+    text = text.replace(cap, 'static bool mk8_amiibo_popup_active(void);\nstatic void mk8_amiibo_open_popup(void);\nextern "C" bool mk8_nfp_is_searching(void);\nstatic bool capturing() { return g_open.load() || g_kbd.load() == 1 || mk8_amiibo_popup_active(); }')
+    esc_toggle = '                                !g_open.load()))) {  // (AC_BACK: Android\'s Back)'
+    if text.count(esc_toggle) != 1:
+        raise ValueError('MK8 menu Esc toggle boundary changed')
+    text = text.replace(esc_toggle, '                                !g_open.load() && !mk8_amiibo_popup_active()))) {')
+    f2_hook = '    case SDL_EVENT_KEY_DOWN:\n'
+    if text.count(f2_hook) != 1:
+        raise ValueError('MK8 menu key hook boundary changed')
+    text = text.replace(f2_hook, f2_hook + '        if (!e->key.repeat && e->key.scancode == SDL_SCANCODE_F2 && mk8_nfp_is_searching() && !g_open.load()) { mk8_amiibo_open_popup(); input_reset(); return true; }\n')
+    kbd_draw = '    if (kbd) keyboard_draw(io, scale);'
+    if text.count(kbd_draw) != 1:
+        raise ValueError('MK8 amiibo popup draw boundary changed')
+    text = text.replace(kbd_draw, kbd_draw + '\n    if (!open && !kbd) mk8_amiibo_popup_draw(io, scale);')
     boundary = '    const uint8_t *ov_img = game_overlay_image(&ov_w, &ov_h, &ov_full, &ov_seq);'
     if text.count(boundary) != 1:
         raise ValueError('Nextendo startup notice boundary changed')

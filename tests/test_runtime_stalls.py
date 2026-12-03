@@ -103,31 +103,68 @@ AMIIBO = r"""
 #include "nfp.c"
 static Service *made;
 static int events;
+static int signals;
+static KEvent fake_events[8];
+pthread_mutex_t g_klock = PTHREAD_MUTEX_INITIALIZER;
 Service *service_new(const char *name, ServiceHandler h, void *state) {
     made = calloc(1, sizeof *made); made->name = name; made->handler = h; made->state = state; return made; }
 void ipc_return_object(IpcResp *resp, Service *s) { (void)resp; (void)s; }
-KEvent *kernel_create_event_pair(uint32_t *w, uint32_t *r) { *w = 0x100; *r = 0x200 + events++; return NULL; }
+KEvent *kernel_create_event_pair(uint32_t *w, uint32_t *r) {
+    int idx = events++; *w = 0x100 + idx; *r = 0x200 + idx; return &fake_events[idx % 8]; }
+void kernel_signal(KObject *o) { if (o) { o->signaled = true; signals++; } }
 void rt_log(const char *fmt, ...) { (void)fmt; }
 void rt_fatal_trace(void) { exit(9); }
-static IpcResp call(Service *s, uint32_t cmd) {
-    IpcReq req; IpcResp resp; memset(&req, 0, sizeof req); memset(&resp, 0, sizeof resp); req.cmd = cmd;
+static IpcResp call_io(Service *s, uint32_t cmd, const void *in, uint32_t in_sz, void *out, size_t out_sz) {
+    IpcReq req; IpcResp resp; memset(&req, 0, sizeof req); memset(&resp, 0, sizeof resp);
+    req.cmd = cmd; req.data = (const uint8_t *)in; req.data_size = in_sz;
+    if (out) { req.nb = 1; req.b[0].addr = (uint64_t)(uintptr_t)out; req.b[0].size = out_sz; }
     if (s) s->handler(s, &req, &resp); else mk8_nfp_user(NULL, &req, &resp);
     return resp;
 }
 int main(void) {
-    call(NULL, 0);                       // CreateUserInterface: an object, not just "ok"
+    call_io(NULL, 0, NULL, 0, NULL, 0);  // CreateUserInterface
     if (!made || made->handler != mk8_nfp_user_interface || !made->on_close) return 2;
-    IpcResp r = call(made, 19);          // GetState before Initialize
-    printf("%u ", *(uint32_t *)r.data);
-    call(made, 0);                       // Initialize
-    r = call(made, 19);
-    printf("%u ", *(uint32_t *)r.data);
-    r = call(made, 2);                   // ListDevices
-    printf("%x %d ", r.result, *(int32_t *)r.data);
-    r = call(made, 23);                  // AttachAvailabilityChangeEvent
-    printf("%d %x ", r.ncopy, r.copy_handles[0]);
-    r = call(made, 3);                   // StartDetection on a device that was never listed
-    printf("%x\n", r.result);
+    IpcResp r = call_io(made, 19, NULL, 0, NULL, 0);  // GetState before Initialize
+    uint32_t s0 = *(uint32_t *)r.data;
+    call_io(made, 0, NULL, 0, NULL, 0);               // Initialize
+    r = call_io(made, 19, NULL, 0, NULL, 0);
+    uint32_t s1 = *(uint32_t *)r.data;
+    uint32_t dev[2] = {0, 0};
+    r = call_io(made, 2, NULL, 0, dev, sizeof dev);   // ListDevices
+    int32_t count = *(int32_t *)r.data;
+    if (r.result != 0 || count != 1 || dev[0] != 1) return 3;
+    r = call_io(made, 17, dev, sizeof dev, NULL, 0);  // AttachActivateEvent
+    if (r.result != 0 || r.ncopy != 1) return 4;
+    r = call_io(made, 3, dev, sizeof dev, NULL, 0);   // StartDetection
+    if (r.result != 0) return 5;
+    FILE *f = fopen("test_amiibo.bin", "wb");
+    if (!f) return 6;
+    uint8_t bin[540]; memset(bin, 0, sizeof bin);
+    bin[0] = 0x04; bin[1] = 0x11; bin[2] = 0x22; bin[4] = 0x33; bin[5] = 0x44; bin[6] = 0x55; bin[7] = 0x66;
+    bin[0x54] = 0x00; bin[0x55] = 0x00; bin[0x56] = 0x00; bin[0x57] = 0x00;
+    bin[0x58] = 0x00; bin[0x59] = 0x34; bin[0x5A] = 0x01; bin[0x5B] = 0x02;
+    fwrite(bin, 1, sizeof bin, f); fclose(f);
+    char err[128];
+    if (!mk8_nfp_tap_bin_file("test_amiibo.bin", err, sizeof err)) return 6;
+    r = call_io(made, 20, dev, sizeof dev, NULL, 0);  // GetDeviceState -> TagFound (2)
+    uint32_t ds_found = *(uint32_t *)r.data;
+    uint32_t mount_in[4] = {dev[0], dev[1], 1, 1};
+    r = call_io(made, 5, mount_in, sizeof mount_in, NULL, 0);  // Mount
+    if (r.result != 0) return 7;
+    uint8_t tag[0x58], model[0x40], common[0x40];
+    r = call_io(made, 13, dev, sizeof dev, tag, sizeof tag);
+    if (r.result != 0 || tag[0x0A] != 7) return 8;
+    r = call_io(made, 16, dev, sizeof dev, model, sizeof model);
+    if (r.result != 0 || model[0] != 0x00 || model[3] != 0x01 || model[4] != 0x34) return 9;
+    r = call_io(made, 15, dev, sizeof dev, common, sizeof common);
+    if (r.result != 0) return 10;
+    r = call_io(made, 6, dev, sizeof dev, NULL, 0);   // Unmount
+    if (r.result != 0) return 11;
+    r = call_io(made, 4, dev, sizeof dev, NULL, 0);   // StopDetection
+    if (r.result != 0) return 12;
+    uint32_t bad[2] = {99, 0};
+    r = call_io(made, 3, bad, sizeof bad, NULL, 0);   // Invalid handle -> DeviceNotFound
+    printf("%u %u %d %u %d %x\n", s0, s1, count, ds_found, signals, r.result);
     made->on_close(made);
     return made->state != NULL;
 }
@@ -220,7 +257,7 @@ class RuntimeStallTests(unittest.TestCase):
             self.assertEqual(result.stdout.split(), ['20001', '0'])
 
     @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
-    def test_amiibo_service_returns_an_interface_with_no_reader(self):
+    def test_amiibo_service_supports_virtual_reader_and_bin_files(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', out/'host')
@@ -232,9 +269,8 @@ class RuntimeStallTests(unittest.TestCase):
             self.assertEqual(built.returncode, 0, built.stderr[-3000:])
             result = subprocess.run([exe], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)
-            # state 0 then 1; ListDevices: DeviceNotFound (module 115, 64) with 0 devices; one event handle;
-            # a device command also DeviceNotFound
-            self.assertEqual(result.stdout.split(), ['0', '1', '8073', '0', '1', '200', '8073'])
+            # state 0 then 1; 1 virtual device; TagFound (2); 1 activate signal; invalid handle -> DeviceNotFound (8073)
+            self.assertEqual(result.stdout.split(), ['0', '1', '1', '2', '1', '8073'])
 
 
 if __name__ == '__main__':

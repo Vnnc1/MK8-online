@@ -16,6 +16,8 @@ typedef struct {
     uint64_t pid;
     char name[128], code[32];
     int presence; // -1 unknown, 0 offline, 1 online, 2 playing
+    bool same_game, favorite;
+    uint8_t app_values[0xc0];
 } Mk8Friend;
 typedef struct {
     char id[64], mode[96], kind[48], state[48];
@@ -34,6 +36,8 @@ typedef struct {
 // Nonblocking UI API. Refresh is throttled; account data never leaves memory.
 void mk8_social_snapshot(Mk8Social *out);
 void mk8_social_refresh(void);
+// Guest service call. May block on a cold cache. Never returns another account's list.
+bool mk8_read_native_friends(Mk8Social *out);
 
 // Only an unambiguous service ID can identify a room across refreshes.
 static inline int mk8_lobby_index(const Mk8Social *state,const char *id) {

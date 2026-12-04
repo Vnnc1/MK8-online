@@ -132,3 +132,9 @@ Sequência recomendada: (1) aplicativo/contrato e laboratório local; (2) login 
 
 Nesta rodada não foram criadas contas/aplicativos, enviadas mensagens aos mantenedores, usados tokens, acionado matchmaking ou alterado o runtime. As páginas públicas e fontes locais sustentam a análise; não houve teste online. `gameplay_verified` permanece falso.
 
+
+## Lista nativa de amigos Nextendo (MK8 4.0.1)
+
+O menu Online → Amigos lê a conta conectada pelo serviço de amigos do jogo. O jogo pede até 300 registros sem filtro. O runtime entrega os PIDs Nextendo, nomes, favoritos e a presença atual em MK8 retornados pela consulta autorizada de amigos. A primeira leitura funciona antes de abrir o painel extra. IDs desconhecidos ou inválidos não habilitam entrada em sala. O cliente NEX do jogo continua responsável por descobrir a sala e autorizar a entrada.
+
+Os testes no Windows cobrem o formato dos registros, limites de buffers, paginação, consulta ordenada por ID, acesso recusado, encerramento de sessão e presença malformada. Falta confirmar em duas máquinas com contas diferentes a entrada pelo nome de um amigo e pela lista de jogadores recentes. O aplicativo registrado aceita a permissão de amigos e recebe uma recusa ao pedir a permissão adicional de presença na página de consentimento. Esta mudança lê a presença fornecida pelo servidor. Para publicar a atividade específica de um anfitrião no recomp, o responsável pelo aplicativo precisaria habilitar essa permissão e o jogador precisaria consentir.

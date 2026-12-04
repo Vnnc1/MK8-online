@@ -4,6 +4,8 @@
 
 This page is the current summary. Dated investigations, measurements and per-issue evidence are kept in the [technical log](log/README.md). Open work is tracked in the [roadmap](ROADMAP.md).
 
+The [native Nextendo friends service](log/nextendo.md) has been exercised locally. Joining a room by name still requires two-machine verification.
+
 ## Qualification
 
 `gameplay_verified` and `multiplayer_verified` are both `false`. Qualification needs, together: menu, a full race, restart/save, image, audio, controller and clock speed. Multiplayer needs separate validation on two machines. The milestones below are observations, not a completion percentage.

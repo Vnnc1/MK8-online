@@ -1,5 +1,6 @@
 // Included in the verified nextendo.c build copy to keep OAuth secrets private.
 #include "mk8_social.h"
+#include "mbedtls/base64.h"
 #include "../ui/menu_nextendo.h"
 
 static pthread_mutex_t social_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -27,9 +28,20 @@ static bool social_friends(Json *root, Mk8Social *out) {
         friend_entry->pid=(uint64_t)pid->num;
         snprintf(friend_entry->name,sizeof friend_entry->name,"%s",name);
         snprintf(friend_entry->code,sizeof friend_entry->code,"%s",json_str(json_get(entry,"friend_code"),""));
-        Json *status=json_get(json_get(entry,"presence"),"status");
+        Json *presence=json_get(entry,"presence");
+        Json *status=json_get(presence,"status");
         friend_entry->presence = status && status->type==JSON_NUM &&
             (status->num==0 || status->num==1 || status->num==2) ? (int)status->num : -1;
+        friend_entry->favorite=json_bool(json_get(entry,"favorite"),false);
+        friend_entry->same_game=friend_entry->presence>0 &&
+            !strcmp(json_str(json_get(presence,"app_id"),""),"0100152000022000");
+        const char *field=json_str(json_get(presence,"app_field"),"");
+        size_t length=strlen(field), decoded=0;
+        uint8_t values[sizeof friend_entry->app_values]={0};
+        if (friend_entry->same_game && length && length<=256 &&
+            !mbedtls_base64_decode(values,sizeof values,&decoded,(const unsigned char *)field,length) &&
+            decoded && values[decoded-1]==0)
+            memcpy(friend_entry->app_values,values,decoded);
     }
     return true;
 }
@@ -111,6 +123,49 @@ static Json *nextendo_account_get(const char *path, unsigned session, int *statu
     return root;
 }
 
+// Both the guest and the overlay read the same authenticated, short-lived list.
+// The caller holds net_lock. Account changes during a request discard its result.
+static Mk8Social friend_cache;
+static unsigned friend_session;
+static time_t friend_attempt;
+static int friend_status;
+
+static bool read_friends(unsigned session, Mk8Social *out, int *status) {
+    time_t now=time(NULL);
+    if (!friend_attempt || session!=friend_session || now<friend_attempt || now-friend_attempt>=5) {
+        memset(&friend_cache,0,sizeof friend_cache);
+        Json *root=nextendo_account_get("/api/friends?images=0",session,&friend_status);
+        friend_cache.friends_ok=social_friends(root,&friend_cache);
+        json_free(root);
+        friend_session=session;
+        friend_attempt=now;
+    }
+    *status=friend_status;
+    pthread_mutex_lock(&lock);
+    bool ok=S.session==session && S.state==NX_SIGNED_IN && friend_cache.friends_ok;
+    if (ok) {
+        out->count=friend_cache.count;
+        out->requests=friend_cache.requests;
+        out->sent=friend_cache.sent;
+        memcpy(out->friends,friend_cache.friends,(size_t)out->count*sizeof *out->friends);
+    }
+    pthread_mutex_unlock(&lock);
+    return ok;
+}
+
+bool mk8_read_native_friends(Mk8Social *out) {
+    pthread_mutex_lock(&lock);
+    unsigned session=S.session;
+    bool signed_in=S.state==NX_SIGNED_IN;
+    pthread_mutex_unlock(&lock);
+    if (!signed_in) return false;
+    int status;
+    pthread_mutex_lock(&net_lock);
+    bool ok=read_friends(session,out,&status);
+    pthread_mutex_unlock(&net_lock);
+    return ok;
+}
+
 // Bound to the same sign-in as the game token. Country is optional and never persisted.
 static char account_country[4];
 static unsigned country_session;
@@ -149,11 +204,9 @@ static void *social_worker(void *arg) {
     if (next) {
         pthread_mutex_lock(&net_lock);
         int status=0;
-        Json *root=nextendo_account_get("/api/friends?images=0",session,&status);
-        next->friends_ok=social_friends(root,next);
+        next->friends_ok=read_friends(session,next,&status);
         if (!next->friends_ok) { next->count=0; social_error(next->friends_error,sizeof next->friends_error,status); }
-        json_free(root);
-        root=nextendo_account_get("/api/my-lobby",session,&status);
+        Json *root=nextendo_account_get("/api/my-lobby",session,&status);
         next->lobby_ok=social_lobby(root,next);
         if (!next->lobby_ok) social_error(next->lobby_error,sizeof next->lobby_error,status);
         json_free(root);

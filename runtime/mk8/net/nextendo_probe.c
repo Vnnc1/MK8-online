@@ -53,6 +53,15 @@ int mk8_nextendo_probe(bool keep_session) {
             if (ok && getenv("MK8_NEXTENDO_SOCIAL_TEST")) {
                 Mk8Social *social=calloc(1,sizeof *social);
                 if (!social) return 2;
+                // Exercise the guest's cold read before the overlay has been opened.
+                bool native_ok=mk8_read_native_friends(social);
+                int same_game=0, with_values=0;
+                for (int f=0;native_ok && f<social->count;++f) {
+                    same_game+=social->friends[f].same_game;
+                    with_values+=social->friends[f].app_values[0]!=0;
+                }
+                printf("Native friends: ok=%d count=%d same_game=%d with_values=%d\n",
+                       native_ok,social->count,same_game,with_values);
                 mk8_social_refresh();
                 for (int j=0;j<250;++j) {
                     mk8_social_snapshot(social);
@@ -67,7 +76,7 @@ int mk8_nextendo_probe(bool keep_session) {
                 ok=!social->busy && social->friends_ok && social->lobby_ok && social->listings_ok;
                 nextendo_sign_out();
                 mk8_social_snapshot(social);
-                if (social->friends_ok || social->count || social->lobby_ok) ok=false;
+                if (social->friends_ok || social->count || social->lobby_ok || mk8_read_native_friends(social)) ok=false;
                 free(social);
             }
             if (!keep_session) nextendo_sign_out();

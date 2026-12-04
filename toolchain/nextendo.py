@@ -36,11 +36,18 @@ def prepare(runtime):
             mk8_nextendo_country(base + 0x20);
         } else for (int i = 0; i < 2; i++) {''')
     shutil.copyfile(source / 'social.h', runtime / 'net/mk8_social.h')
+    shutil.copyfile(source / 'friend_service.h', runtime / 'services/mk8_friend_service.h')
+    edit('services/friend.c', 'static uint32_t new_event(void) {',
+         '#include "../net/mk8_social.h"\n#include "../net/netcfg.h"\n#include "mk8_friend_service.h"\n\n'
+         'static uint32_t new_event(void) {')
+    edit('services/friend.c', '    (void)s;\n    switch (req->cmd) {\n    case 0: resp->copy_handles[resp->ncopy++] = new_event(); break;  // GetCompletionEvent',
+         '    (void)s;\n    if (net_backend() == NET_BACKEND_NEXTENDO && mk8_friend_request(req, resp)) return;\n'
+         '    switch (req->cmd) {\n    case 0: resp->copy_handles[resp->ncopy++] = new_event(); break;  // GetCompletionEvent')
     shutil.copyfile(source / 'nextendo_ca.h', runtime / 'net/nextendo_ca.h')
     # Prepared headers participate in the host cache key, unlike .inc files.
     shutil.copyfile(source / 'social.inc', runtime / 'net/mk8_social_impl.h')
     edit('net/nextendo.c', '#define SCOPE "identity%20game.matchmaking"',
-         '#define SCOPE ((getenv("MK8_MENU_PROTOTYPE") && !strcmp(getenv("MK8_MENU_PROTOTYPE"), "0")) ? "identity%20game.matchmaking" : "identity%20game.matchmaking%20friends")')
+         '#define SCOPE "identity%20game.matchmaking%20friends"')
     edit('net/nextendo.c', 'void nx_test_reset(void) {',
          '#include "mk8_social_impl.h"\n\nvoid nx_test_reset(void) {')
     edit('net/nextendo.c', '#define CLIENT_ID "nxc_R-JWtJ6JrrgY"',

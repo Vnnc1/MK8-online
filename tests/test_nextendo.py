@@ -52,6 +52,14 @@ class NextendoTests(unittest.TestCase):
                     if scenario == 'social_denied':
                         self.send_response(403); self.end_headers(); return
                     entries = [{'pid':123, 'name':'Friend fixture', 'presence':{'status':2}}]
+                    if scenario == 'social_success':
+                        field = base64.b64encode(b'mode\0room\0').decode()
+                        for pid, title, status, values in [(124, '0100152000022000', 2, field),
+                                                          (125, '0100152000022000', 0, field),
+                                                          (126, '0100000000000001', 2, field),
+                                                          (127, '0100152000022000', 2, 'invalid%')]:
+                            entries.append({'pid':pid, 'name':'Friend', 'presence':{
+                                'status':status, 'app_id':title, 'app_field':values}})
                     if scenario == 'social_malformed': entries[0]['pid'] = -1
                     payload = json.dumps({'friends':entries, 'requests':[], 'sent':[]}).encode()
                 elif self.path == '/api/my-lobby':
@@ -101,7 +109,7 @@ class NextendoTests(unittest.TestCase):
                     self.assertEqual(urlsplit(url).path, '/api/oauth/authorize')
                     self.assertTrue(url, 'Native probe ended before producing an authorization URL')
                     self.assertEqual(params['client_id'], ['nxc_5QmpWFAhTHSd'])
-                    self.assertEqual(params['scope'], ['identity game.matchmaking' + (' friends' if scenario.startswith('social_') else '')])
+                    self.assertEqual(params['scope'], ['identity game.matchmaking friends'])
                     self.assertEqual(params['code_challenge_method'], ['S256'])
                     redirect = params['redirect_uri'][0]
                     self.assertEqual(urlsplit(redirect).hostname, '127.0.0.1')
@@ -117,7 +125,14 @@ class NextendoTests(unittest.TestCase):
                     if scenario.startswith('social_'):
                         if scenario == 'social_own_id_long': self.assertIn('lobby=0', output)
                         else: self.assertIn('lobby=1 in_lobby=1 players=4/12', output)
-                        self.assertIn('friends=0 count=0' if scenario in ('social_denied','social_malformed') else 'friends=1 count=1', output)
+                        if scenario == 'social_success':
+                            self.assertIn('Native friends: ok=1 count=5 same_game=2 with_values=1', output)
+                            self.assertIn('friends=1 count=5', output)
+                        elif scenario in ('social_denied','social_malformed'):
+                            self.assertIn('Native friends: ok=0 count=0', output)
+                            self.assertIn('friends=0 count=0', output)
+                        else:
+                            self.assertIn('friends=1 count=1', output)
                         listings = 'valid=1 rooms=1 players=2 ids=0'
                         if scenario == 'social_success': listings = 'valid=1 rooms=4 players=2 ids=2'
                         if scenario in ('social_list_invalid','social_list_missing'): listings = 'valid=0 rooms=0 players=0 ids=0'

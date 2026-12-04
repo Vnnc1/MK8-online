@@ -12,6 +12,8 @@ As paletas Neon, Glacial e Brasa se inspiram nas cores das pistas Electrodrome, 
 
 ## País da conta Nextendo
 
+Referências para o serviço nativo de amigos e o formato da presença: [emulador de referência Nextendo](https://git.nextendo.network/NextendoNetwork/Ryujinx-Nextendo/src/commit/95b8be0b486f0321e3667d39a0317f456c37e5af/src/Ryujinx.Horizon/Sdk/Friends/Detail/Ipc/FriendService.cs) e [permissões Nextendo](https://wiki.nextendo.network/developers). Os campos da requisição e dos registros do MK8 4.0.1 foram conferidos de forma independente no SDK local.
+
 O [formato usado pelo cliente de referência](https://git.nextendo.network/NextendoNetwork/Ryujinx-Nextendo/src/commit/95b8be0b486f0321e3667d39a0317f456c37e5af/src/Ryujinx.HLE/HOS/Services/Account/Acc/AccountService/CachedAccountInfo.cs) documenta o registro da conta Nintendo de 0x68 bytes e o país no deslocamento 0x20. O MK8-online implementa a resposta em seu próprio serviço de contas e lê o país do jogador pela sessão OAuth existente.
 
 ## Códigos de idioma do jogo

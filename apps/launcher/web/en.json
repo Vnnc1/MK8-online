@@ -451,6 +451,7 @@
   "Não foi possível interromper a instalação de ferramentas.": "Could not stop tool installation.",
   "Cancelado. Arquivos já baixados e conferidos serão reaproveitados.": "Cancelled. Previously downloaded and verified files will be reused.",
   "Python não encontrado. Instale Python 3.12 x64 (python.org) com \"Add python.exe to PATH\" e reabra o Launcher.": "Python not found. Install Python 3.12 x64 (python.org) with \"Add python.exe to PATH\" and reopen the launcher.",
+  "Python 3.12 não encontrado. As ferramentas exigem exatamente o Python 3.12 (64 bits). Se o Python 3.12 não estiver disponível na sua distribuição (por exemplo, Debian 13), execute uv python install 3.12. Depois reabra o launcher ou defina MK8_PYTHON312 com o caminho do executável.": "Python 3.12 was not found. The tools require 64-bit Python 3.12. If your distribution does not provide it (for example, Debian 13), run uv python install 3.12. Then reopen the launcher or set MK8_PYTHON312 to the interpreter path.",
   "Encontrado Python {0} bits; instale Python 3.12 x64 (python.org) e reabra o Launcher.": "Found {0}-bit Python; install Python 3.12 x64 (python.org) and reopen the launcher.",
   "Não foi possível iniciar o cliente HTTPS (curl).": "Could not start the HTTPS client (curl).",
   "Falha ao consultar atualizações: {0}": "Could not check for updates: {0}",

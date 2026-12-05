@@ -424,3 +424,7 @@ As prévias de Bloom em 16:9 usam duas capturas em 1280 × 720 de Contra o Reló
 O launcher adapta os diagramas de controle, o controle único de volume e a prévia fixa em janelas largas da [PR #277](https://github.com/Vnnc1/MK8-online/pull/277), de Gohanlevi7. O controle de volume tem passos de 1% e preserva o valor exato ao salvar outra preferência. A barra de salvamento ocupa um espaço abaixo da rolagem. Ao fechar ou reiniciar o jogo, o launcher lê os valores gravados e mantém rascunhos para as opções que o jogo não alterou.
 
 As configurações do jogo têm descrições curtas e cada grupo de mapeamento explica como capturar o comando. Jogar usa o mesmo estilo de título para os três interruptores de conteúdo adicional. O seletor de Miis pede confirmação pelo nome. Ao excluir o Mii ativo, o launcher seleciona o primeiro perfil restante ou abre a criação se a biblioteca estiver vazia. A operação verifica a pasta do perfil e preserva os saves e os recursos compartilhados de Mii.
+
+## Python 3.12 no Linux com uv
+
+No Debian 13, execute `uv python install 3.12` para instalar o interpretador junto ao Python da distribuição. O launcher busca o diretório gerenciado por `UV_PYTHON_INSTALL_DIR` ou `XDG_DATA_HOME` além dos caminhos de sistema e de usuário existentes. Num namespace de montagem isolado no Linux, com o Python do sistema oculto, o launcher mostrou o novo comando de instalação e executou a etapa de configuração com o Python 3.12 de cada caminho personalizado.

@@ -244,4 +244,4 @@ If the game freezes, leave its window open and switch back to the launcher with 
 | Steam friends list is empty or `SteamAPI_SteamFriends_v017` is missing | See [Steam DLL](#steam-rooms-with-friends). |
 | `discord_unlinked` on Nextendo | Link Discord to the same Nextendo account and try again. |
 | Controller does not respond | Include its model and connection type with the report from **Support**. |
-| Linux: **Tools** says Python 3.12 was not found | Install Python 3.12 (Ubuntu: `python3.12 python3.12-venv`; Arch/CachyOS: `python312` from the AUR, pyenv or uv), or set `MK8_PYTHON312` to its path, then reopen the launcher. |
+| Linux: **Tools** says Python 3.12 was not found | Install Python 3.12. On Debian 13 or other distributions that lack a package, [install uv](https://docs.astral.sh/uv/getting-started/installation/), run `uv python install 3.12`, then reopen the launcher. This leaves the system Python in place. To select a specific interpreter, set `MK8_PYTHON312` to its path. |

@@ -246,4 +246,4 @@ Se o jogo travar, deixe a janela aberta e volte ao launcher com **Alt+Tab**. Use
 | Lista de amigos Steam vazia ou falta `SteamAPI_SteamFriends_v017` | Veja [DLL Steam](#salas-steam-com-amigos). |
 | `discord_unlinked` no Nextendo | Vincule o Discord à mesma conta Nextendo e tente de novo. |
 | O controle não responde | Informe o modelo e o tipo de conexão junto com o relatório de **Suporte**. |
-| Linux: **Ferramentas** diz que o Python 3.12 não foi encontrado | Instale o Python 3.12 (Ubuntu: `python3.12 python3.12-venv`; Arch/CachyOS: `python312` do AUR, pyenv ou uv) ou defina `MK8_PYTHON312` com o caminho dele e reabra o launcher. |
+| Linux: **Ferramentas** diz que o Python 3.12 não foi encontrado | Instale o Python 3.12. No Debian 13 ou em outras distribuições sem o pacote, [instale o uv](https://docs.astral.sh/uv/getting-started/installation/), execute `uv python install 3.12` e reabra o launcher. O Python do sistema é mantido. Para selecionar um interpretador específico, defina `MK8_PYTHON312` com o caminho dele. |

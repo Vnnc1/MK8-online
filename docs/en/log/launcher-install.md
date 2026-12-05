@@ -413,3 +413,7 @@ The 16:9 Bloom previews use two 1280 × 720 Time Trial captures supplied by the 
 The launcher adapts Gohanlevi7’s controller diagrams, single volume slider and sticky desktop preview from [PR #277](https://github.com/Vnnc1/MK8-online/pull/277). The volume slider has 1% steps and keeps the exact saved volume when saving an unrelated setting. The save bar occupies its own space below the scrolling settings. On game exit or restart, the launcher reloads the saved values and retains drafts for settings the game did not change.
 
 Game settings have short descriptions and each bindings group explains how to capture input. Play uses the same heading style for the three add-on switches. The Mii selector confirms deletion by name. Deleting the active Mii selects the first remaining saved profile or opens creation when the library is empty. The operation validates the target profile folder and leaves game saves and shared Mii resources in place.
+
+## Python 3.12 on Linux with uv
+
+Debian 13 users can run `uv python install 3.12` alongside the distribution's Python. The launcher now searches the managed install directory from `UV_PYTHON_INSTALL_DIR` or `XDG_DATA_HOME` in addition to existing system and user locations. In an isolated Linux mount namespace with the system Python masked, the launcher reported the new installation command and ran the setup step with Python 3.12 from each custom directory.

@@ -97,43 +97,60 @@ fn find_python312() -> Result<PathBuf, String> {
         ]
         .map(PathBuf::from),
     );
+    let uv_python = std::env::var_os("UV_PYTHON_INSTALL_DIR")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .map(|path| path.join("uv/python"))
+        })
+        .or_else(|| {
+            home.as_ref()
+                .map(|path| path.join(".local/share/uv/python"))
+        });
     if let Some(home) = &home {
         candidates.push(home.join(".local/bin/python3.12"));
-        // pyenv, uv and asdf keep each version in its own folder.
-        for root in [
-            ".pyenv/versions",
-            ".local/share/uv/python",
-            ".asdf/installs/python",
-        ] {
-            if let Ok(entries) = std::fs::read_dir(home.join(root)) {
-                let mut found: Vec<_> = entries
-                    .flatten()
-                    .map(|entry| entry.path())
-                    .filter(|path| {
-                        let name = path.file_name().unwrap_or_default().to_string_lossy();
-                        name.starts_with("3.12") || name.starts_with("cpython-3.12")
-                    })
-                    .collect();
-                found.sort();
-                candidates.extend(
-                    found
-                        .into_iter()
-                        .rev()
-                        .map(|path| path.join("bin/python3.12")),
-                );
-            }
-        }
+        candidates.extend(managed_python312(&home.join(".pyenv/versions")));
+    }
+    if let Some(path) = uv_python {
+        candidates.extend(managed_python312(&path));
+    }
+    if let Some(home) = &home {
+        candidates.extend(managed_python312(&home.join(".asdf/installs/python")));
     }
     candidates
         .into_iter()
         .find(|path| is_python312(path))
         .ok_or_else(|| {
             "Python 3.12 não encontrado. As ferramentas exigem exatamente o Python 3.12 (64 bits). \
-             Ubuntu/Debian: sudo apt install python3.12 python3.12-venv. Arch/CachyOS: instale \
-             python312 (AUR) ou use pyenv/uv. Depois reabra o launcher ou defina MK8_PYTHON312 \
+             Se o Python 3.12 não estiver disponível na sua distribuição (por exemplo, Debian 13), \
+             execute uv python install 3.12. Depois reabra o launcher ou defina MK8_PYTHON312 \
              com o caminho do executável."
                 .into()
         })
+}
+
+#[cfg(target_os = "linux")]
+fn managed_python312(root: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut found: Vec<_> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            name.starts_with("3.12") || name.starts_with("cpython-3.12")
+        })
+        .collect();
+    found.sort();
+    found
+        .into_iter()
+        .rev()
+        .map(|path| path.join("bin/python3.12"))
+        .collect()
 }
 
 #[cfg(target_os = "linux")]

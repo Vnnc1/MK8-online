@@ -30,11 +30,11 @@ FILES = {
     "version.txt": (5, "56acd2f85500d246e0851f77035f8b4414a57c4f31735c8f37c9cec0f3739d47"),
 }
 MANIFEST = struct.Struct("<8sQQIIQQ32s32s")
-# Repacked dumps (standard crypto, other dump tools) rename the NCAs. Stage hex-named NCAs whose
-# size matches the pinned contents and let the native tool identify them by header; the extracted
-# RomFS files stay pinned by FILES.
+# Repacked dumps can rename or resize the NCAs. The native tool identifies staged
+# files by header; the extracted RomFS files stay pinned by FILES.
 REPACK_NAME = re.compile(rb"[0-9a-f]{32}(\.cnmt)?\.nc[az]")
 REPACK_LIMIT = 16
+REPACK_PAIR_MAX_BYTES = 1024**2
 KNOWN_TITLES = {"0100152000022000": "jogo base", "0100152000022800": "atualização",
                 "0100152000023001": "Booster Course Pass"}
 TOOL_ERRORS = {
@@ -141,32 +141,40 @@ def log_package_members(index):
 
 def stage_repacked(stream, index, stage, missing):
     sizes = {size for size, _ in CONTENTS.values()}
-    staged = []
-    for name in sorted(index):
-        if not REPACK_NAME.fullmatch(name):
-            continue
+    members = [(name, unpacked_size(Entry(stream, *index[name]), name))
+               for name in sorted(index) if REPACK_NAME.fullmatch(name)]
+    selected = [(name, size) for name, size in members if size in sizes]
+    if {size for _, size in selected} != sizes:
+        # A standalone repack may also change the archive sizes. The native importer verifies
+        # title, metadata and integrity, then validate_files checks the exact decrypted contents.
+        if (len(members) == 2
+                and sum(name.endswith((b".cnmt.nca", b".cnmt.ncz")) for name, _ in members) == 1
+                and all(size is not None and size >= 0xC00 for _, size in members)
+                and sum(size for _, size in members) <= REPACK_PAIR_MAX_BYTES):
+            selected = members
+        else:
+            log_package_members(index)
+            titles = package_titles(index)
+            found = f" O pacote contém: {titles}." if titles else ""
+            if f"{TITLE:016X}" in titles.upper():
+                hint = "Extraia uma nova cópia do Booster Course Pass do seu console."
+            else:
+                hint = "Selecione o arquivo da DLC, não o do jogo ou da atualização."
+            raise ValueError(f"DLC: falta o arquivo {missing} (ou a variante .ncz) no NSP/NSZ do Booster Course Pass "
+                             f"{TITLE:016X} v65536, e nenhum conteúdo equivalente foi encontrado.{found} {hint}")
+    if len(selected) > REPACK_LIMIT:
+        raise ValueError("DLC: o NSP/NSZ contém conteúdos repetidos ou demais para o Booster Course Pass.")
+    for name, size in selected:
         entry = Entry(stream, *index[name])
-        size = unpacked_size(entry, name)
-        if size not in sizes:
-            continue
         target = stage / (os.fsdecode(name[:-4]) + ".nca")
-        if target.exists() or len(staged) >= REPACK_LIMIT:
+        if target.exists():
             raise ValueError("DLC: o NSP/NSZ contém conteúdos repetidos ou demais para o Booster Course Pass.")
-        entry.pos = 0
         pieces = ncz_chunks(entry, size) if name.endswith(b".ncz") else iter(lambda: entry.read(CHUNK), b"")
         with target.open("xb") as out:
             for data in pieces:
                 out.write(data)
             if out.tell() != size:
                 raise ValueError(f"DLC: conteúdo truncado no pacote: {name.decode()}.")
-        staged.append(size)
-    if not all(size in staged for size in sizes):
-        log_package_members(index)
-        titles = package_titles(index)
-        found = f" O pacote contém: {titles}." if titles else ""
-        raise ValueError(f"DLC: falta o arquivo {missing} (ou a variante .ncz) no NSP/NSZ do Booster Course Pass "
-                         f"{TITLE:016X} v65536, e nenhum conteúdo equivalente foi encontrado.{found} "
-                         "Selecione o arquivo da DLC, não o do jogo ou da atualização.")
 
 
 def install(package, keys, local, *, reinstall=False):

@@ -326,6 +326,17 @@ class DlcImportTests(unittest.TestCase):
                 self.assertIn("c" * 32 + ".ncz", log.getvalue())
                 self.assertNotIn(".tik", log.getvalue())
 
+                # A two-entry repack can change the container sizes while preserving its RomFS.
+                resized = {("c" * 32 + ".nca").encode(): header + body,
+                           ("d" * 32 + ".cnmt.nca").encode(): b"M" * 4096}
+                package_path.write_bytes(package(resized))
+                staged.clear()
+                import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
+                self.assertEqual(staged, {name.decode(): data for name, data in resized.items()})
+                (authored / "contents.dat").write_bytes(b"unverified")
+                with self.assertRaisesRegex(ValueError, "arquivo não corresponde ao perfil"):
+                    import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
+
     def test_adaptation_rejects_upstream_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
             runtime = Path(temporary)

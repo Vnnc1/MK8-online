@@ -56,7 +56,10 @@ bool mk8_edit_has_pair(void) { return assigned_pair; }
 static uint16_t last_name[80],last_footer_unit[80];
 static char last_hint[41];
 static uint16_t shown_tips[2][41];
-static wchar_t shown_title[41], shown_cancel[41];
+static uint16_t shown_title[41], shown_cancel[41];
+static unsigned text16len(const uint16_t *s) { unsigned n=0; while(s[n]) n++; return n; }
+static int text16cmp(const uint16_t *a,const uint16_t *b) { while(*a && *a==*b) { a++; b++; } return *a-*b; }
+static void text16cpy(uint16_t *out,const uint16_t *s) { do { *out++=*s; } while(*s++); }
 static char key_strings[4][41],action_strings[4][41];
 #define TEST_KEYCAP(i) (HEAP_BASE+16400+(i)*400)
 static struct Mk8ControlTips fixed_tips={MK8_TIP_KEYBOARD,{"Enter","Esc","","","","Up","Down","Left","Right"}},
@@ -272,9 +275,9 @@ void guest_call(Cpu *c,uint64_t address) {
     else if(address==0x70008adc54ull) {
         text_calls++;
         if(c->x[0]==HEAP_BASE+3600 || c->x[0]==HEAP_BASE+3700) {
-            const wchar_t *label=(void *)(uintptr_t)c->x[1];
-            assert(wcslen(label)<sizeof shown_title/sizeof *shown_title);
-            wcscpy(c->x[0]==HEAP_BASE+3600 ? shown_title : shown_cancel,label);
+            const uint16_t *label=(void *)(uintptr_t)c->x[1];
+            assert(text16len(label)<sizeof shown_title/sizeof *shown_title);
+            text16cpy(c->x[0]==HEAP_BASE+3600 ? shown_title : shown_cancel,label);
         }
         for(unsigned i=0;i<4;i++) if(c->x[0]==TEST_KEYCAP(i)+128 || c->x[0]==TEST_KEYCAP(i)+256) {
             const uint16_t *s=(void *)(uintptr_t)c->x[1];
@@ -291,6 +294,7 @@ void guest_call(Cpu *c,uint64_t address) {
             memcpy(shown_tips[line],s,(n+1)*sizeof *s);
             if(!line) for(unsigned i=0;i<=n;i++) last_hint[i]=(char)s[i];
         }
+        for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) assert(c->x[0]!=HEAP_BASE+4000+i*512);
         for(unsigned i=0;i<=SETTINGS_VISIBLE;i++) if(c->x[0]==HEAP_BASE+2000+i*256) {
             const uint16_t *s=(void *)(uintptr_t)c->x[1]; unsigned n=0;
             if(i==2) memcpy(last_name,s,sizeof last_name);
@@ -1015,11 +1019,11 @@ static void check_controller_footer(uint64_t manager) {
     popup_key(manager,1);
     assert(last_edit==MK8_EDIT_ASSIGN && edit_row==2);
     editor_state=MK8_EDIT_AMBIGUOUS; mk8_settings_page_frame(manager);
-    assert(!wcscmp((const wchar_t *)shown_tips[0],L"Release all. One player holds \ue0a4 + \ue0a5."));
+    assert(!text16cmp((const uint16_t *)shown_tips[0],u"Release all. One player holds \ue0a4 + \ue0a5."));
     editor_state=MK8_EDIT_NEED_LEFT; mk8_settings_page_frame(manager);
-    assert(!wcscmp((const wchar_t *)shown_tips[0],L"Hold \ue0a5. Press \ue0a4 on the left Joy-Con."));
+    assert(!text16cmp((const uint16_t *)shown_tips[0],u"Hold \ue0a5. Press \ue0a4 on the left Joy-Con."));
     editor_state=MK8_EDIT_NEED_RIGHT; mk8_settings_page_frame(manager);
-    assert(!wcscmp((const wchar_t *)shown_tips[0],L"Hold \ue0a4. Press \ue0a5 on the right Joy-Con."));
+    assert(!text16cmp((const uint16_t *)shown_tips[0],u"Hold \ue0a4. Press \ue0a5 on the right Joy-Con."));
     editor_state=MK8_EDIT_PAIR_HELD; mk8_settings_page_frame(manager);
     assert(!strcmp(last_hint,"Release both shoulder buttons to join."));
     popup_key(manager,1ull<<14); popup_key(manager,1);
@@ -1084,8 +1088,8 @@ static void check_controller_footer(uint64_t manager) {
     join_players=4; join_keyboard=true; editor_state=MK8_EDIT_LISTEN; edit_row=1;
     mk8_settings_page_frame(manager);
     assert(controller_visible && controller_rows==4 && controller_focus==1);
-    assert(!wcscmp(shown_title,L"Player 2: \ue0a4 + \ue0a5 to join"));
-    assert(!wcscmp(shown_cancel,L"\ue001 Cancel"));
+    assert(!text16cmp(shown_title,u"Player 2: \ue0a4 + \ue0a5 to join"));
+    assert(!text16cmp(shown_cancel,u"\ue001 Cancel"));
     check_keycap(0,"SL","+"); check_keycap(1,"SR","Join sideways");
     check_keycap(2,"Enter","Join keyboard");
     assert((LD8(HEAP_BASE+12200+0x58)&1) && open_sounds==opens+1);
@@ -1115,7 +1119,7 @@ static void check_controller_footer(uint64_t manager) {
     mk8_settings_page_frame(manager);
     assert(controller_focus==3 && open_sounds==opens+1);
     assert(!(LD8(HEAP_BASE+14600+0x58)&1));
-    assert(!wcscmp(shown_title,L"Player 4: choose how to join"));
+    assert(!text16cmp(shown_title,u"Player 4: choose how to join"));
     assert(!shown_tips[0][0]);
     assert(!strcmp(action_strings[0],"Controller or paired Joy-Cons") && !strcmp(action_strings[1],"Sideways Joy-Con"));
     assert(pane_float(panes->action_labels[0],0x34)>pane_float(panes->action_labels[1],0x34));
@@ -1150,12 +1154,12 @@ static void check_controller_footer(uint64_t manager) {
     editor_state=MK8_EDIT_READY; edit_row=-1;
     mk8_settings_page_frame(manager);
     assert(controller_focus==4 && !(LD8(HEAP_BASE+14600+0x58)&1) && cursor_x==0 && cursor_y==-246);
-    assert(!wcscmp(shown_cancel,L"\ue000 OK"));
+    assert(!text16cmp(shown_cancel,u"\ue000 OK"));
     assert(mk8_controller_pointer(640,606,2)); mk8_settings_page_frame(manager);
     assert(editor_state==MK8_EDIT_READY); // Releasing the earlier Cancel press cannot click OK.
     for(unsigned i=0;i<4;i++) assert(!(LD8(panes->join_buttons[i]+0x58)&1));
     for(unsigned i=0;i<2;i++) assert(!(LD8(panes->join_plus[i]+0x58)&1));
-    assert(!wcscmp((const wchar_t *)shown_tips[1],L"\ue000 OK"));
+    assert(!text16cmp((const uint16_t *)shown_tips[1],u"\ue000 OK"));
     panes->symbol_help=panes->symbol_dialog=HEAP_BASE+14400;
     panes->symbol_parts[0][0]=HEAP_BASE+26000; panes->symbol_parts[1][1]=HEAP_BASE+26128;
     panes->symbol_parts[2][1]=HEAP_BASE+26256; panes->symbol_parts[4][1]=HEAP_BASE+26384;
@@ -1165,11 +1169,11 @@ static void check_controller_footer(uint64_t manager) {
     editor_state=MK8_EDIT_LISTEN; edit_row=2; join_keyboard=false;
     mk8_settings_page_frame(manager);
     assert(panes->shown_symbols[2]==panes->symbol_parts[2][1] && panes->shown_symbols[4]==panes->symbol_parts[4][1]);
-    assert(!wcscmp(shown_cancel,L"Cancel"));
+    assert(!text16cmp(shown_cancel,u"Cancel"));
     popup_tips=(struct Mk8ControlTips){MK8_TIP_PLAYSTATION,{"Cross","Circle"}};
     mk8_settings_page_frame(manager);
     assert(!panes->shown_symbols[2] && !panes->shown_symbols[4] && !(LD8(panes->keycaps[2]+0x58)&1));
-    assert(!strcmp(action_strings[2],"Circle Cancel") && !wcscmp(shown_cancel,L"Circle Cancel"));
+    assert(!strcmp(action_strings[2],"Circle Cancel") && !text16cmp(shown_cancel,u"Circle Cancel"));
     join_keyboard=true;
     mk8_settings_page_frame(manager);
     check_keycap(2,"Enter","Join keyboard");
@@ -1178,7 +1182,7 @@ static void check_controller_footer(uint64_t manager) {
     for(unsigned i=0;i<2;i++) {
         editor_state=i ? MK8_EDIT_NEED_RIGHT : MK8_EDIT_NEED_LEFT;
         mk8_settings_page_frame(manager);
-        assert(!wcscmp(shown_title,L"Player 3: pair Joy-Cons"));
+        assert(!text16cmp(shown_title,u"Player 3: pair Joy-Cons"));
         assert(!strcmp(action_strings[3],"Press") && !strcmp(last_hint,"on other Joy-Con to pair."));
         assert(panes->shown_symbols[3]==panes->symbol_parts[3][4+i]);
         assert(pane_float(panes->action_labels[3],0x30)<pane_float(panes->shown_symbols[3],0x30));
@@ -1215,6 +1219,26 @@ static void check_controller_footer(uint64_t manager) {
     ST32(manager+0xb50,1);
     mk8_settings_page_frame(manager);
     assert(!controller_visible && !(LD8(HEAP_BASE+12200+0x58)&1) && cursor_mask==6);
+
+    // Eight-seat enrollment still uses the four physical presentation rows.
+    join_players=8; join_keyboard=true; editor_state=MK8_EDIT_LISTEN; edit_row=4;
+    mk8_settings_page_frame(manager);
+    assert(controller_visible && controller_rows==8 && controller_focus==0);
+    assert(!text16cmp(shown_title,u"Player 5: choose how to join"));
+    for(int row=5;row<8;row++) {
+        edit_row=row; mk8_settings_page_frame(manager);
+        assert(controller_focus==row-4);
+    }
+    assert(!text16cmp(shown_title,u"Player 8: choose how to join"));
+    editor_state=MK8_EDIT_READY; edit_row=-1; mk8_settings_page_frame(manager);
+    assert(controller_focus==4);
+    button_done=false; join_players=0; editor_state=MK8_EDIT_APPLIED;
+    mk8_settings_page_frame(manager);
+    assert(controller_visible);
+    now+=80000000; mk8_settings_page_frame(manager);
+    assert(controller_visible && reveal>.45f && reveal<.55f);
+    now+=80000000; mk8_settings_page_frame(manager);
+    assert(!controller_visible);
     native_style=true;
 }
 int main(void) {

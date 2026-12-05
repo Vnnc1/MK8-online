@@ -134,6 +134,9 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
     if std::env::var("MK8_SPLITSCREEN_60FPS").as_deref() == Ok("1") {
         values.insert("split_screen_60fps".into(), json!("1"));
     }
+    if std::env::var("MK8_EIGHT_PLAYERS").is_ok_and(|value| !value.is_empty() && value != "0") {
+        values.insert("eight_players".into(), json!("1"));
+    }
     let mut legacy_vibration = None;
     let mut rumble = None;
     for line in contents(&path(local)?)?.lines() {
@@ -143,7 +146,8 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
             } else if key == "rumble_intensity" {
                 rumble = rumble_percent(value);
             } else if let Some(slot) = values.get_mut(key) {
-                let value = if key == "split_screen_60fps" && value != "1" {
+                let value = if matches!(key, "split_screen_60fps" | "eight_players") && value != "1"
+                {
                     "0"
                 } else if (key == "bloom" || key == "course_music") && value != "0" {
                     "1"
@@ -178,6 +182,16 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
     }
     schema["values"] = Value::Object(values);
     Ok(schema)
+}
+
+pub fn configure_eight_players(local: &Path, build: MenuBuild) -> Result<()> {
+    let settings = read(local, build)?;
+    if settings["values"]["eight_players"].as_str() == Some("1") {
+        std::env::set_var("MK8_EIGHT_PLAYERS", "1");
+    } else {
+        std::env::remove_var("MK8_EIGHT_PLAYERS");
+    }
+    Ok(())
 }
 
 pub fn write(local: &Path, patch: &Value, build: MenuBuild) -> Result<()> {
@@ -464,6 +478,34 @@ mod tests {
         fs::write(&ini, invalid).unwrap();
         assert_eq!(read(&local).unwrap()["values"][key], "10");
         assert_eq!(fs::read_to_string(&ini).unwrap(), invalid);
+        fs::remove_dir_all(local).unwrap();
+    }
+
+    #[test]
+    fn eight_players_round_trips_and_controls_the_game_environment() {
+        let local = std::env::temp_dir().join(format!("mk8-eight-players-{}", std::process::id()));
+        let original_env = std::env::var_os("MK8_EIGHT_PLAYERS");
+        std::env::remove_var("MK8_EIGHT_PLAYERS");
+        assert_eq!(read(&local).unwrap()["values"]["eight_players"], "0");
+        std::env::set_var("MK8_EIGHT_PLAYERS", "1");
+        assert_eq!(read(&local).unwrap()["values"]["eight_players"], "1");
+        write(&local, &json!({"eight_players":"0"})).unwrap();
+        configure_eight_players(&local, MenuBuild::NativePalettes).unwrap();
+        assert_eq!(std::env::var_os("MK8_EIGHT_PLAYERS"), None);
+        write(&local, &json!({"eight_players":"1"})).unwrap();
+        assert_eq!(read(&local).unwrap()["values"]["eight_players"], "1");
+        configure_eight_players(&local, MenuBuild::NativePalettes).unwrap();
+        assert_eq!(std::env::var("MK8_EIGHT_PLAYERS").as_deref(), Ok("1"));
+        assert!(write(&local, &json!({"eight_players":"2"})).is_err());
+        let ini = local.join("user-no-mii/mk8d.ini");
+        fs::write(&ini, "eight_players = invalid\n").unwrap();
+        assert_eq!(read(&local).unwrap()["values"]["eight_players"], "0");
+        configure_eight_players(&local, MenuBuild::NativePalettes).unwrap();
+        assert_eq!(std::env::var_os("MK8_EIGHT_PLAYERS"), None);
+        match original_env {
+            Some(value) => std::env::set_var("MK8_EIGHT_PLAYERS", value),
+            None => std::env::remove_var("MK8_EIGHT_PLAYERS"),
+        }
         fs::remove_dir_all(local).unwrap();
     }
 

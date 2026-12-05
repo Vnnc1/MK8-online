@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env
 
 
 class SettingsPageTests(unittest.TestCase):
@@ -40,7 +40,7 @@ uint64_t plat_now_ns(void);
 ''')
             (root/'test.c').write_text((ROOT/'tests/native_settings_page.c').read_text(encoding='utf-8'),encoding='utf-8')
             exe = root/'test.exe'
-            result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG',
+            result = subprocess.run([*cc(), '-O2', '-UNDEBUG', *TARGET_FLAGS,
                                      '-I'+str(root), '-I'+str(ROOT/'upstream/smm2recomp/recomp/runtime'),
                                      '-I'+str(ROOT/'runtime/mk8/support'), str(root/'test.c'),
                                      str(ROOT/'runtime/mk8/support/settings_button.c'), '-o', str(exe)],

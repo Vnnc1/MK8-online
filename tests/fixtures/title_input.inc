@@ -579,6 +579,10 @@ static SDL_Thread *open_prerace_applet(int players,int row) {
     }
     assert(SDL_GetAtomicInt(&core_released) && mk8_editor.listening==row);
     assert(mk8_controller_join_players()==(unsigned)players);
+    uint16_t names[5][80];
+    memset(names,0xa5,sizeof names);
+    mk8_edit_view(names,NULL);
+    for (int i=4*80;i<5*80;i++) assert(((uint16_t *)names)[i]==0xa5a5);
     if (assignment_layout) assert(!applet_notice[0]);
     else {
         char label[24]; SDL_snprintf(label,sizeof label,"Player %d of %d",row+1,players);
@@ -629,6 +633,12 @@ static void check_prerace_applet(void) {
     SDL_WaitThread(worker,&result);
     assert(result==4 && input_players()==4 && mk8_assigned_keyboard()==3 && !SDL_GetAtomicInt(&core_released));
     assert(title_pad_seat(ids[PRO])==0 && title_pad_seat(ids[SOLO_L])==left && title_pad_seat(ids[SOLO_R])==right);
+    assignment_layout=false;
+    worker=open_prerace_applet(8,4);
+    title_key(SDL_SCANCODE_ESCAPE,false); pump();
+    SDL_WaitThread(worker,&result);
+    assert(!result && input_players()==4);
+    assignment_layout=true;
     detach_title_pad(PRO); detach_title_pad(SOLO_L); detach_title_pad(SOLO_R);
 }
 

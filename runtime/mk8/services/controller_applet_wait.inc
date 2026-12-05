@@ -3,7 +3,7 @@ enum { MK8_APPLET_APPLIED = -1, MK8_APPLET_CANCELLED = -2, MK8_APPLET_ABANDONED 
 static _Atomic int mk8_applet_request;
 static _Atomic Uint64 mk8_applet_heartbeat;
 static _Atomic Uint64 mk8_applet_suppressed;
-static _Atomic unsigned mk8_title_held_axes[4];
+static _Atomic unsigned mk8_title_held_axes[1 + EXTRA_PADS];
 static bool mk8_applet_editing;
 static bool mk8_applet_resync;
 static _Atomic bool mk8_applet_keyboard_free;
@@ -73,7 +73,7 @@ int mk8_lan_enroll_p2(bool active) {
 }
 
 int mk8_controller_applet_wait(int min, int max, int live) {
-    if (min != max || min < 2 || min > 4 || mk8_settings_shared_race() || input_user_blocked(NULL)) return live;
+    if (min != max || min < 2 || min > 1 + EXTRA_PADS || mk8_settings_shared_race() || input_user_blocked(NULL)) return live;
     unsigned seats = (1u << min) - 1;
     int gate=MK8_LAN_PENDING;
     if (min==2 && atomic_compare_exchange_strong(&mk8_lan_gate,&gate,MK8_LAN_WORKER)) {

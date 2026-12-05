@@ -1367,7 +1367,7 @@ static void controller_step(Cpu *c,enum Mk8EditState state,int listening) {
     controller_previous=held;
     if (atomic_exchange(&controller_resync,false) || !controller_focused) return;
     bool enrolling=controller_listening(state);
-    int old=controller_focus, count=controller_panel==ROW_ACTIONS ? 4 : (int)controller_rows;
+    int old=controller_focus, count=controller_panel==ROW_ACTIONS ? 4 : (int)(controller_rows<4 ? controller_rows : 4);
     int hover=atomic_exchange(&controller_hover,-2), click=atomic_exchange(&controller_click,-1);
     if(hover>=0 && hover<count && !enrolling) controller_focus=hover;
     if(hover==4 || (hover==5 && controller_panel!=SWAP_TARGET)) controller_focus=hover;
@@ -1446,7 +1446,7 @@ static void controller_release(void) {
 
 static void controller_labels(Cpu *c, const uint16_t names[4][80],bool refresh) {
     static uint16_t shown[4][80];
-    for (unsigned i=0;i<controller_rows;i++) {
+    for (unsigned i=0;i<controller_rows && i<4;i++) {
         if (!refresh && !memcmp(shown[i],names[i],sizeof shown[i])) continue;
         memcpy(shown[i],names[i],sizeof shown[i]);
         memcpy((void *)(uintptr_t)(c->sp+128),names[i],sizeof names[i]);
@@ -1624,7 +1624,7 @@ static void controller_layout(Cpu *c,bool required) {
         // SDL owns enrollment, Apply and Back while the applet's guest worker waits.
         int hover=atomic_load(&controller_hover), click=atomic_exchange(&controller_click,-1);
         bool ready=state==MK8_EDIT_READY;
-        int target=ready || (hover==4 && tips.source==MK8_TIP_KEYBOARD) ? 4 : listening>=0 ? listening : 0;
+        int target=ready || (hover==4 && tips.source==MK8_TIP_KEYBOARD) ? 4 : listening>=0 ? listening%4 : 0;
         if(controller_visible && controller_focused && state!=MK8_EDIT_PENDING) {
             if(click==4 && !ready) mk8_edit_command(MK8_EDIT_CANCEL,0,0);
             if(click==5 && ready) mk8_edit_command(MK8_EDIT_APPLY,0,0);

@@ -30,6 +30,17 @@
       <p>Autorize o acesso no navegador. Enquanto o launcher estiver aberto, você poderá reabrir o jogo com a mesma conta. No jogo, selecione Online Play.</p>
       <div class="cta"><button class="ghost" id="nextendo-cancel" autofocus>Cancelar</button><button class="primary" id="nextendo-accept">Confiar e entrar</button></div>
     </dialog>
+    <dialog id="nextendo-mods-dialog" class="confirmation-dialog" aria-labelledby="nextendo-mods-heading" aria-describedby="nextendo-mods-warning">
+      <h2 id="nextendo-mods-heading">Carregar mods com o Nextendo?</h2>
+      <p id="nextendo-mods-warning">Há mods RomFS ativados. Use apenas mods cosméticos no Nextendo.</p>
+      <p id="nextendo-mods-update" hidden>Atualize a build do jogo para usar mods no Nextendo.</p>
+      <label><input id="nextendo-mods-remember" type="checkbox"> Não mostrar novamente</label>
+      <div class="row">
+        <button type="button" class="ghost" id="nextendo-mods-cancel">Cancelar</button>
+        <button type="button" class="ghost" id="nextendo-mods-skip" autofocus>Iniciar sem mods</button>
+        <button type="button" class="primary" id="nextendo-mods-load">Carregar mods</button>
+      </div>
+    </dialog>
     <header class="topbar">
       <div class="brand"><span class="logo" aria-hidden="true">8</span>MK8<b>online</b></div>
       <span class="tag">experimental</span>
@@ -235,7 +246,7 @@
               <div id="mii-options" class="mii-options" role="tabpanel"></div>
             </div>
           </div>
-          <dialog id="mii-delete-dialog" aria-labelledby="mii-delete-warning">
+          <dialog id="mii-delete-dialog" class="confirmation-dialog" aria-labelledby="mii-delete-warning">
             <p id="mii-delete-warning"></p>
             <form method="dialog" class="row">
               <button type="submit" id="mii-delete-cancel" class="ghost" autofocus>Cancelar</button>
@@ -526,8 +537,13 @@
               </fieldset>
             </article>
             <article id="play-mods" class="card" aria-label="Mods RomFS" hidden>
-              <p class="hint">Adicione cada mod em uma pasta com romfs/ e ative-o no menu F1 do jogo.</p>
-              <button type="button" class="ghost" id="open-mods" hidden>Abrir pasta de mods</button>
+              <p class="hint">Coloque cada mod em uma pasta própria com uma subpasta romfs/.</p>
+              <div class="row">
+                <button type="button" class="ghost" id="open-mods" hidden>Abrir pasta de mods</button>
+                <button type="button" class="ghost" id="refresh-mods">Atualizar lista</button>
+              </div>
+              <fieldset id="romfs-mods-list" aria-label="Mods RomFS" disabled></fieldset>
+              <p id="romfs-mods-empty" class="hint" hidden>Nenhum mod RomFS encontrado.</p>
             </article>
           </section>
         </section>

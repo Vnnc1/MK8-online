@@ -25,6 +25,8 @@ pub struct Request {
     #[serde(default)]
     pub nextendo: bool,
     #[serde(default)]
+    pub nextendo_romfs_mods: bool,
+    #[serde(default)]
     pub nextendo_session: Option<String>,
 }
 
@@ -207,6 +209,13 @@ pub fn run() -> Result<i32> {
         return Err("validate game mode: Nextendo não pode usar uma sala LAN/Steam.".into());
     }
     std::env::remove_var("MK8_NEXTENDO_CREDENTIAL");
+    std::env::remove_var("MK8_NEXTENDO_ROMFS_MODS");
+    if request.nextendo && request.nextendo_romfs_mods {
+        if !request.install.nextendo_romfs_mods_supported {
+            return Err("Atualize a build do jogo para usar mods no Nextendo.".into());
+        }
+        std::env::set_var("MK8_NEXTENDO_ROMFS_MODS", "1");
+    }
     let mut game = if request.nextendo {
         if let Some(name) = request.nextendo_session.as_ref() {
             std::env::set_var("MK8_NEXTENDO_SESSION", name);

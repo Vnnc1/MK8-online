@@ -213,9 +213,11 @@ Nas salas Steam, todos precisam do mesmo estado de CTGP. Os menus próprios e o 
 
 ## Mods de RomFS
 
-Mods que só substituem arquivos do jogo (texturas, modelos, músicas, layouts) para o MK8 Deluxe 4.0.1 podem ser instalados à mão. Coloque os arquivos extraídos do mod em `<pasta de dados>/user-no-mii/mods/<nome do mod>/romfs/`, com os mesmos caminhos do RomFS do jogo. No jogo, abra **F1 → Configurações → Mods**, mude **Show** para **Installed**, selecione o mod, ative-o, feche e abra o jogo de novo. Para voltar aos arquivos originais, desative o mod e reinicie. Quando vários mods substituem o mesmo arquivo, vale o que estiver mais abaixo na lista de Mods.
+Mods que só substituem arquivos do jogo (texturas, modelos, músicas, layouts) para o MK8 Deluxe 4.0.1 podem ser instalados à mão. Em **Jogar → Conteúdo adicional → Mods RomFS**, escolha **Abrir pasta de mods**. Coloque os arquivos extraídos em `<nome do mod>/romfs/` dentro dessa pasta, com os mesmos caminhos do RomFS do jogo. Clique em **Atualizar lista** e use o interruptor ao lado de cada mod instalado. As mudanças valem na próxima vez que iniciar o jogo. Quando vários mods ativos substituem o mesmo arquivo, vale o que estiver mais abaixo na lista.
 
-Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. As sessões do Nextendo começam sem os mods instalados. As salas Steam comparam o DLC e o CTGP, mas não os mods instalados à mão, então combine com os amigos. Para o CTGP Deluxe, use o importador acima.
+Com Nextendo disponível e mods RomFS ativos, **Iniciar jogo** oferece a opção de carregá-los ou iniciar sem mods. **Não mostrar novamente** guarda a escolha. Use **Configurações → Configurações do launcher → Restaurar pergunta sobre mods no Nextendo** para voltar a perguntar. **Iniciar offline** carrega os mods ativos. Use apenas mods cosméticos no Nextendo. [Termos do Nextendo](https://nextendo.network/tos)
+
+Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. As salas Steam comparam o DLC e o CTGP, mas não os mods instalados à mão, então combine com os amigos. Para o CTGP Deluxe, use o importador acima.
 
 ## Fontes do console
 

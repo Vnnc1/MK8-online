@@ -76,7 +76,8 @@ Launcher game settings include short descriptions, lock while the game runs, and
 
 Bring existing 4.0.1 progress over with **Play → Saves → Import save**. Choose the regular game or CTGP Deluxe. [Save import guide](docs/en/GUIDE.md#importing-save-data)
 
-Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or open the RomFS mods folder.
+Use **Play → Additional Content** to import and enable Booster Course Pass or CTGP Deluxe, import console fonts, or enable installed RomFS mods.
+When mods are enabled, **Start game** asks whether to load them with Nextendo. Reset a remembered choice in **Launcher settings**.
 
 If an installed Booster Course Pass fails verification, turn it off under **Play → Additional Content** to play the base game while you repair the import.
 

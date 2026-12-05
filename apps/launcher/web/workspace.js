@@ -20,6 +20,14 @@
   launcher.className = 'config-module-panel';
   i18n.html(launcher, '<label class="launcher-color-row" for="launcher-color">Esquema de cores<select id="launcher-color"><option value="classic">Clássico</option><option value="orange">Laranja</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label><label class="launcher-color-row" for="launcher-corners">Cantos arredondados<input id="launcher-corners" type="checkbox" role="switch"></label>');
   game.after(launcher);
+  const resetMods = document.createElement('button');
+  resetMods.type = 'button';
+  resetMods.id = 'nextendo-mods-reset';
+  resetMods.className = 'ghost';
+  resetMods.disabled = true;
+  i18n.text(resetMods, 'Restaurar pergunta sobre mods no Nextendo');
+  resetMods.onclick = () => action(() => api('nextendo/mods/reset', {}));
+  launcher.append(resetMods);
   for (const section of [game, launcher]) {
     section.setAttribute('role', 'tabpanel');
     section.setAttribute('aria-labelledby', section.id.replace('panel', 'tab'));

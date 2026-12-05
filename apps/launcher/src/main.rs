@@ -27,6 +27,7 @@ mod portable;
 mod python_setup;
 mod relay;
 mod report;
+mod romfs_mods;
 mod server;
 mod setup;
 mod startup;

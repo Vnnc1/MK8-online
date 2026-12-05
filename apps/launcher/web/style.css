@@ -463,6 +463,10 @@ pre { margin: 0; background: var(--bg); border: 1px solid var(--line); border-ra
 #play-content-panel .file-tile input { grid-column: 1; }
 #play-content-panel .file-tile:has(button[hidden]) input { grid-column: 1 / -1; }
 #play-content-panel #play-mods .hint { margin-block: .4rem .75rem; }
+#romfs-mods-list:not(:empty) { margin-top: .8rem; }
+#romfs-mods-list .addon-header { padding-block: .5rem; border-bottom: 1px solid var(--line); }
+#romfs-mods-list .addon-header span { overflow-wrap: anywhere; }
+#romfs-mods-list .addon-switch { flex: none; }
 #play-content-panel details { margin-top: .8rem; color: var(--muted); }
 #play-content-panel details summary { cursor: pointer; }
 #play-content-panel .hint:empty { display: none; }

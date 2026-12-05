@@ -211,9 +211,11 @@ In Steam rooms everyone needs the same CTGP state. CTGP's own menus and random b
 
 ## RomFS mods
 
-Mods that only replace game files (textures, models, music, layouts) for MK8 Deluxe 4.0.1 can be installed by hand. Put the mod's extracted files in `<data folder>/user-no-mii/mods/<mod name>/romfs/`, with the same paths as the game's RomFS. In the game, open **F1 → Settings → Mods**, set **Show** to **Installed**, select the mod, enable it, then close and restart the game. To go back to the original files, turn the mod off and restart again. When several mods replace the same file, the one later in the Mods list wins.
+Mods that only replace game files (textures, models, music, layouts) for MK8 Deluxe 4.0.1 can be installed by hand. In **Play → Additional Content → RomFS mods**, choose **Open mods folder**. Put the extracted files in `<mod name>/romfs/` inside that folder, with the same paths as the game's RomFS. Click **Refresh list**, then use the switch next to each installed mod. Changing a switch takes effect the next time you start the game. When several enabled mods replace the same file, the one later in the list wins.
 
-Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod that replaces the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Nextendo sessions start without installed mods. Steam rooms compare the DLC and CTGP state, not manually installed mods, so agree on them with your friends. Use the importer above for CTGP Deluxe.
+When Nextendo is available and RomFS mods are enabled, **Start game** lets you load them or start without them. **Don't show this again** remembers the choice. To ask again, use **Settings → Launcher settings → Reset Nextendo mods prompt**. **Start offline** loads enabled mods. Use only cosmetic mods on Nextendo. [Nextendo terms](https://nextendo.network/tos)
+
+Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod that replaces the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Steam rooms compare the DLC and CTGP state, not manually installed mods, so agree on them with your friends. Use the importer above for CTGP Deluxe.
 
 ## Console fonts
 

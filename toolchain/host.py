@@ -684,6 +684,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_diagnostic_capture(runtime)
     from descriptor_sets import prepare as prepare_descriptor_sets
     prepare_descriptor_sets(runtime)
+    from draw_packets import prepare as prepare_draw_packets
+    prepare_draw_packets(runtime)
     return runtime
 
 

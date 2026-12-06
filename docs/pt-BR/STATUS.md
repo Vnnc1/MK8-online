@@ -84,7 +84,7 @@ O instalador na `fix-chore` reúne as mudanças desde a versão pública 0.6.3. 
 - Prévia do Mii diferente depois de trocar o save por outro (o save guarda uma cópia do Mii).
 - GPUs integradas Intel, monitor 4K em tela cheia e monitor 32:9 real precisam de reteste com logs de jogadores.
 - Corrida Steam entre dois PCs e reconexão no Nextendo.
-- Tela dividida com 5–8 jogadores (#261): port do mk8dx-8p na branch `feat/eight-player-split`, opcional com `MK8_EIGHT_PLAYERS=1`, aguardando o primeiro teste no Windows e a concordância do autor do mod com a licença. [Registro](log/controllers.md#tela-dividida-local-com-58-jogadores-port-do-mk8dx-8p-261--05122026)
+- Tela dividida com 5–8 jogadores (#261): port opcional do mk8dx-8p na `feat/eight-player-split`, com corridas no Windows relatadas pelo usuário, mas baixo desempenho e atualização desigual das vistas. O runtime agora seleciona a cadência completa das vistas originais em corridas reais com 5–8 jogadores, sem alterar a opção de 1–4 jogadores. As regressões nativas passam; ainda faltam o reteste de cadência/desempenho no Windows recompilado, a qualificação completa de gameplay e a concordância do autor do mod com a licença. [Controles](log/controllers.md#tela-dividida-local-com-58-jogadores-port-do-mk8dx-8p-261--05122026) · [Gráficos](log/graphics.md#cadência-das-vistas-originais-com-oito-jogadores-06122026)
 
 ## Medições
 

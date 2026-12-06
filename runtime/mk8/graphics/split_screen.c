@@ -5,8 +5,13 @@ static bool heap_object(uint64_t address, uint64_t size, uint64_t end) {
     return !(address & 7) && address >= HEAP_BASE && address < end && size <= end - address;
 }
 
+extern int mk8_eight_players(void);
+extern int mk8_8p_trace(void);
+
 bool mk8_split_race_full_speed(void) {
-    if (!mk8_split_screen_60fps_enabled()) return false;
+    bool normal_full_rate = mk8_split_screen_60fps_enabled();
+    bool eight_players = mk8_eight_players() != 0;
+    if (!normal_full_rate && !eight_players) return false;
     uint64_t root = LD64(MAIN_BASE + 0x1358c70);
     if (root != MAIN_BASE + 0x133ebd0) return false;
     uint64_t end = HEAP_BASE + kernel_heap_size();
@@ -22,5 +27,14 @@ bool mk8_split_race_full_speed(void) {
     if (!heap_object(rules, 0x1a0, end)) return false;
     // Same two count fields as MK8's race-rules accessor at main+0x86f154.
     uint32_t players = LD32(rules + (LD32(rules + 8) == 4 ? 0x19c : 0x188));
-    return players == 3 || players == 4;
+    if (eight_players && players >= 5 && players <= 8) {
+        if (mk8_8p_trace()) {
+            static unsigned logged;
+            unsigned bit = 1u << players;
+            if (!(__atomic_fetch_or(&logged, bit, __ATOMIC_RELAXED) & bit))
+                LOG("[mk8:8p] full-rate original-view cadence selected for %u players\n", players);
+        }
+        return true;
+    }
+    return normal_full_rate && (players == 3 || players == 4);
 }

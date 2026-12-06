@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 import split_race_cadence as cadence
 import experimental
-from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from host import DEPS, LINUX_SDK, prepare_host_sources
+from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
 
 
 KERNEL = r'''
@@ -28,6 +28,8 @@ extern uint64_t arena[1024];
 uint64_t test_load64(uint64_t p);
 #define LD64(p) test_load64(p)
 uint64_t kernel_heap_size(void);
+void rt_log(const char *fmt, ...);
+#define LOG(...) rt_log(__VA_ARGS__)
 '''
 
 # Return the interval selected by each branch. Only the adapter markers come
@@ -62,6 +64,9 @@ const char *const g_tunic_colours[N_TUNIC_COLOURS] = {0};
 const char *const g_heart_colours[N_HEART_COLOURS] = {0};
 void rt_log(const char *fmt, ...) { (void)fmt; }
 int input_pad_family(void) { return 0; }
+static int eight_players;
+int mk8_eight_players(void) { return eight_players; }
+int mk8_8p_trace(void) { return 1; }
 uint64_t arena[1024], root = MAIN_BASE + 0x133ebd0;
 static uint64_t node, context;
 uint64_t kernel_heap_size(void) { return sizeof arena; }
@@ -100,25 +105,36 @@ int main(int argc, char **argv) {
     LD32(scene + 0x184) = 4;
     *(uint64_t *)(uintptr_t)(context + 0x240) = config;
     *(uint64_t *)(uintptr_t)(config + 0x10) = rules;
-    for (int kind = 0; kind <= 4; kind += 4) {
-        LD32(rules + 8) = kind;
-        for (unsigned n = 0; n <= 8; ++n) {
-            LD32(rules + 0x188) = kind == 4 ? 3 : n;
-            LD32(rules + 0x19c) = kind == 4 ? n : 3;
-            assert(interval(false) == (enabled && (n == 3 || n == 4) ? 1 : 2));
-            assert(interval(true) == 1);
-            assert(bloom_depth(0, true, false, true) == 2);
-            assert(bloom_depth(1, true, false, true) == 0);
-            assert(bloom_depth(0x800, true, false, true) == 1);
-            assert(bloom_depth(0x801, true, false, true) == (enabled && (n == 3 || n == 4) ? 0 : 1));
-            assert(bloom_depth(0x801, true, true, true) == 1);
-            assert(bloom_depth(0x801, true, false, false) == 1);
-            assert(bloom_depth(0x801, false, false, true) == 1);
+    for (eight_players = 0; eight_players <= 1; ++eight_players) {
+        for (int kind = 0; kind <= 4; kind += 4) {
+            LD32(rules + 8) = kind;
+            const unsigned counts[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, UINT32_MAX};
+            for (unsigned i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
+                unsigned n = counts[i];
+                LD32(rules + 0x188) = kind == 4 ? 3 : n;
+                LD32(rules + 0x19c) = kind == 4 ? n : 3;
+                bool full = (enabled && (n == 3 || n == 4)) || (eight_players && n >= 5 && n <= 8);
+                assert(interval(false) == (full ? 1 : 2));
+                assert(interval(true) == 1);
+                assert(bloom_depth(0, true, false, true) == 2);
+                assert(bloom_depth(1, true, false, true) == 0);
+                assert(bloom_depth(0x800, true, false, true) == 1);
+                assert(bloom_depth(0x801, true, false, true) == (full ? 0 : 1));
+                assert(bloom_depth(0x801, true, true, true) == 1);
+                assert(bloom_depth(0x801, true, false, false) == 1);
+                assert(bloom_depth(0x801, false, false, true) == 1);
+            }
         }
     }
+    eight_players = 1;
     LD32(rules + 0x19c) = 4;
     __atomic_store_n(&g_settings.split_screen_60fps,!enabled,__ATOMIC_RELAXED);
     assert(interval(false) == (!enabled ? 1 : 2));
+    LD32(rules + 0x19c) = 8;
+    assert(interval(false) == 1);
+    eight_players = 0;
+    assert(interval(false) == 2);
+    eight_players = 1;
     LD32(scene + 0x184) = 0;
     assert(interval(false) == 2);
     assert(bloom_depth(0x801, true, false, true) == 1);
@@ -192,10 +208,13 @@ class SplitRaceCadenceTests(unittest.TestCase):
             source = out / 'test.c'
             source.write_text(cadence.patch(SOURCE) + cadence.patch(BLOOM_SOURCE, cadence.BLOOM_UNIT) + HARNESS, encoding='utf-8')
             exe = out / 'test.exe'
-            subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            sdl = [DEPS / 'lib/libSDL3.dll.a'] if WINDOWS else [
+                '-I' + str(LINUX_SDK / 'include'), '-L' + str(LINUX_SDK / 'lib'),
+                '-Wl,-rpath,' + str(LINUX_SDK / 'lib'), '-lSDL3']
+            subprocess.run([*cc(), *TARGET_FLAGS, '-O1', '-UNDEBUG',
                             '-I' + str(out), '-I' + str(runtime), '-I' + str(DEPS / 'include'),
                             source, ROOT / 'runtime/mk8/graphics/split_screen.c', runtime / 'settings.c',
-                            runtime / 'hle/bindings.c', DEPS / 'lib/libSDL3.dll.a',
+                            runtime / 'hle/bindings.c', *sdl,
                             '-o', exe], env=compiler_env(), check=True)
             ini = out / 'settings.ini'
             for value, setting, enabled in ((None, None, 0), ('1', None, 1), ('10', None, 0),

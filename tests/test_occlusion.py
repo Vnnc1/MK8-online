@@ -179,6 +179,24 @@ int main(void) {
         if (waits!=w0 || flushes!=f0 || pair[0]!=77 || pair[2]!=77 || st.render_off) return 11;
         mk8_oq_stale=0;
     }
+    memset(mk8_oq,0,sizeof mk8_oq); mk8_samples_total=0;
+    cmd.x[0]=1; cmd.x[1]=(uintptr_t)pair;
+    reports(pending_seq,pair+2,pair,0,0); condition(&cmd);
+    assert(st.render_off && pair[0]==pair[2]);
+    // Unavailable results count as visible, even when the raw interval would be zero.
+    query_ok=false;
+    reports(pending_seq,pair+2,pair,0,0); condition(&cmd);
+    assert(!st.render_off && pair[0]-pair[2]==1);
+    cmd.x[0]=0; condition(&cmd); assert(st.render_off);
+    query_ok=true; cmd.x[0]=1;
+    // Visibility compares cumulative values modulo 2^64, not whether any query is nonzero.
+    reports(pending_seq,pair+2,pair,0,UINT64_MAX);
+    mk8_oq[0].n=3; mk8_oq[0].rep_after[1]=3; results[0][2]=1;
+    condition(&cmd); assert(st.render_off && pair[0]==pair[2]);
+    cmd.x[0]=0; condition(&cmd); assert(!st.render_off);
+    // Retired report addresses can be rewritten; the next comparison uses guest memory.
+    pair[0]++;
+    condition(&cmd); assert(st.render_off);
     return 0;
 }
 ''', encoding='utf-8')

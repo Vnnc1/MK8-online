@@ -409,7 +409,7 @@ fn extract_payload(archive: &Path, stage: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-#[cfg(any(windows, mk8_portable, test))]
+#[cfg(any(windows, target_os = "linux", mk8_portable, test))]
 fn publish_payload(stage: &Path, root: &Path, timeout: std::time::Duration) -> Result<(), Error> {
     let deadline = std::time::Instant::now() + timeout;
     loop {

@@ -329,6 +329,12 @@ Validation in temporary folders: 6 repair tests passed, including an ancestor ju
 
 Limits of this initial step: the launcher and CLI locks were distinct layers; supervision and coordination with games were expanded in the section above. Tool scripts called directly and Python functions used outside `build.py` do not acquire the launcher's locks. The path checks are not a defense against another malicious process swapping junctions during removal. No cleanup of builds or personal data was run in this round; tests use their own fixtures. No new version, installer or publication.
 
+## Ordinary Linux launcher compilation (2026-12-06)
+
+The Linux Python installer calls `publish_payload`, but that helper was gated to Windows, portable builds or tests. Ordinary Linux builds failed with E0425 while Rust test builds could hide the missing target. Its cfg now includes Linux without changing publication or Windows retry behavior. A regression compiles the actual helper and its cfg with ordinary `rustc`, without `cfg(test)` or `mk8_portable`, then checks new and already-existing destinations in temporary folders. It failed before the cfg correction and passes afterward.
+
+Four Linux setup tests and Cargo formatting pass; the real-venv test is skipped with this environment's Python 3.11. Full launcher `cargo check` and workspace Clippy stop at missing `dbus-1` development metadata, so neither full check is qualified here. No UI, download, installation or user-data change is involved.
+
 ## Private Python and automatic repair (2026-11-09)
 
 `setup-tools.ps1` reuses only a Python 3.12 x64 environment with a working pip. In its absence, with the wrong version (such as the rejected cp313 wheel in the report) or with an incomplete environment, it downloads the official CPython 3.12.10 x64 from NuGet, verifies the pinned SHA-256 and extracts to `local/cpython-3.12.10`, preserving licenses. It creates `local/python` with venv/pip and installs the requirements with the existing hashes. It does not depend on PATH, Microsoft Store, py.exe, the registry, administrator or a global installation.

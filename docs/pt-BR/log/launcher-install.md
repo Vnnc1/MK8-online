@@ -339,6 +339,12 @@ Validação em pastas temporárias: 6 testes de reparo passaram, incluindo junct
 
 Limites desta etapa inicial: os locks do launcher e do CLI eram camadas distintas; a supervisão e a coordenação com jogos foram ampliadas na seção acima. Scripts de ferramentas chamados diretamente e funções Python usadas fora de `build.py` não adquirem os locks do launcher. As verificações de caminhos não são uma defesa contra outro processo malicioso trocando junctions durante a remoção. Nenhuma limpeza de builds ou dados pessoais foi executada nesta rodada; testes usam fixtures próprias. Sem nova versão, instalador ou publicação.
 
+## Compilação comum do launcher no Linux (06/12/2026)
+
+O instalador Python do Linux chama `publish_payload`, mas o helper estava limitado por cfg ao Windows, às builds portáteis ou aos testes. Builds comuns do Linux falhavam com E0425, enquanto os testes Rust podiam ocultar a ausência do alvo. O cfg agora inclui Linux, sem mudar a publicação nem as tentativas no Windows. Uma regressão compila o helper real e seu cfg com `rustc` comum, sem `cfg(test)` ou `mk8_portable`, e verifica destinos novos e já existentes em pastas temporárias. Ela falhava antes da correção do cfg e passa depois.
+
+Passam quatro testes de preparação Linux e a formatação Cargo; o teste com venv real é pulado porque este ambiente usa Python 3.11. O `cargo check` completo do launcher e o Clippy do workspace param pela ausência dos metadados de desenvolvimento de `dbus-1`; nenhuma dessas verificações completas está qualificada aqui. Não há mudança de interface, download, instalação ou dados pessoais.
+
 ## Python privado e reparo automático (09/11/2026)
 
 `setup-tools.ps1` reaproveita somente ambiente Python 3.12 x64 com pip funcional. Na ausência, versão errada (como o wheel cp313 rejeitado no relato) ou ambiente incompleto, baixa CPython 3.12.10 x64 oficial do NuGet, verifica SHA-256 fixado e extrai em `local/cpython-3.12.10`, preservando licenças. Cria `local/python` com venv/pip e instala os requisitos com hashes existentes. Não depende de PATH, Microsoft Store, py.exe, registro, administrador ou instalação global.

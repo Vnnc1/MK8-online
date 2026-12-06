@@ -416,6 +416,7 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             self.assertTrue(candidate['bloom_supported'])
             self.assertTrue(candidate['controller_vibration_supported'])
             self.assertTrue(candidate['rumble_intensity_supported'])
+            self.assertTrue(candidate['stick_deadzone_supported'])
             self.assertTrue(candidate['course_music_supported'])
             self.assertEqual(candidate['files']['controller-layout'], pipeline.file_record(controller_layout))
             self.assertEqual(game.read_bytes(), b'preserved game')

@@ -188,6 +188,7 @@ document.querySelectorAll("#play .play-shortcuts button").forEach(button => {
       option.setAttribute("aria-expanded", String(visible));
       $(option.getAttribute("aria-controls")).hidden = !visible;
     }
+    if (expand && section === "play-content-panel" && !$("play-mods").hidden) refreshRomfsMods();
   };
 });
 document
@@ -229,7 +230,30 @@ async function loadGraphics() {
   updateSettingsLock();
   if (graphicsBusy) graphicsTimer = setTimeout(() => loadGraphics().catch(e => notice(e.message, true)), 1200);
 }
+// The temporal upscalers only work below the display resolution (runtime: "display is smaller than render").
+const temporalUpscalers = new Set(["fsr3", "fsr4", "dlss"]);
+function upscaleHint(mode, resolution, screenHeight) {
+  if (!temporalUpscalers.has(mode)) return "";
+  if (resolution === "match") return "Com a resolução interna igual à tela, a ampliação só suaviza as bordas. Para ganhar desempenho, use 50% ou 75%.";
+  const multiple = Number(resolution);
+  if (Number.isInteger(multiple) && multiple >= 1 && 1080 * multiple >= screenHeight)
+    return `A resolução interna (${1080 * multiple}p) é igual ou maior que a da tela (${screenHeight}p), então a ampliação não tem efeito. Use 50% ou 75%.`;
+  return "";
+}
+function updateUpscaleHint() {
+  const hint = $("upscale-hint");
+  if (!hint) return;
+  const mode = document.querySelector('[data-key="upscaler"]')?.value;
+  const resolution = document.querySelector('[data-key="resolution"]')?.value;
+  const message = upscaleHint(mode, resolution, Math.round(screen.height * (window.devicePixelRatio || 1)));
+  hint.hidden = !message;
+  if (message) i18n.text(hint, message);
+}
+document.addEventListener("change", (event) => {
+  if (["upscaler", "resolution"].includes(event.target?.dataset?.key)) updateUpscaleHint();
+});
 function updateGraphics() {
+  updateUpscaleHint();
   const scaler = document.querySelector('[data-key="upscaler"]'), panel = $("graphics-components");
   if (!panel || !scaler) return;
   $("graphics-linux-fsr").hidden = window.mk8Platform !== "linux";
@@ -370,6 +394,13 @@ async function loadGameSettings(force = false) {
         i18n.text(note, "Atualize a build do jogo para desligar a música das pistas.");
         card.append(note);
       }
+      if (group.fields.some((field) => field.key === "stick_deadzone")) {
+        const note = document.createElement("p");
+        note.id = "deadzone-runtime-upgrade";
+        note.className = "hint";
+        i18n.text(note, "Atualize a build do jogo para ajustar a zona morta dos analógicos.");
+        card.append(note);
+      }
       if (group.fields.some((field) => field.key === "rumble_intensity")) {
         const note = document.createElement("p");
         note.id = "vibration-runtime-upgrade";
@@ -492,6 +523,7 @@ async function loadGameSettings(force = false) {
           const panel = document.createElement("div");
           panel.id = "graphics-components"; panel.className = "graphics-components";
           i18n.html(panel, `<small id="graphics-gpu"></small><small id="graphics-active" role="status"></small>
+            <small id="upscale-hint" class="upscale-hint" role="status" hidden></small>
             <div id="graphics-install-row" hidden>
               <button id="graphics-license" type="button" class="link">Ler a licença</button>
               <pre id="graphics-license-text" hidden tabindex="0"></pre>
@@ -530,6 +562,9 @@ async function loadGameSettings(force = false) {
   const vibrationUnsupported = data.rumble_intensity_supported === false;
   const vibrationUpgrade = $("vibration-runtime-upgrade");
   if (vibrationUpgrade) vibrationUpgrade.hidden = !vibrationUnsupported;
+  const deadzoneUnsupported = data.stick_deadzone_supported === false;
+  const deadzoneUpgrade = $("deadzone-runtime-upgrade");
+  if (deadzoneUpgrade) deadzoneUpgrade.hidden = !deadzoneUnsupported;
   const musicUnsupported = data.course_music_supported === false;
   const musicUpgrade = $("music-runtime-upgrade");
   if (musicUpgrade) musicUpgrade.hidden = !musicUnsupported;
@@ -539,6 +574,7 @@ async function loadGameSettings(force = false) {
     else if (input.dataset.key === "bloom") input.disabled = bloomUnsupported;
     else if (input.dataset.key === "rumble_intensity") input.disabled = vibrationUnsupported;
     else if (input.dataset.key === "course_music") input.disabled = musicUnsupported;
+    else if (input.dataset.key === "stick_deadzone") input.disabled = deadzoneUnsupported;
     const value = data.values[input.dataset.key];
     if (!input.disabled && input.dataset.key in drafts && value === previousSettings[input.dataset.key]) {
       keptDraft = true;
@@ -678,6 +714,10 @@ document.querySelectorAll("[data-browse]").forEach((button) => {
       });
       if (!result.path) return { message: "Nenhum arquivo selecionado." };
       input.value = result.path;
+      if (input.id === "mod-zip") {
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        return viewOnly;
+      }
       if (input.id === "save-import-source") return { message: "Pasta selecionada." };
       if (input.id === "font-folder") return { message: "Pasta selecionada." };
       if (input.id === "game-folder") return selectGameFolder();
@@ -768,8 +808,249 @@ for (const button of addonTabs) {
       $(tab.getAttribute("aria-controls")).hidden = !selected;
     }
     if (button.dataset.playAddon === "fonts") loadFontSettings().catch(error => notice(error.message, true));
+    if (button.dataset.playAddon === "mods") refreshRomfsMods();
   };
 }
+let modsLocked = false;
+let savingMod = false;
+let modsRequest = 0;
+let modsImporting = false;
+let modsCrash = false;
+let editModId = null;
+let deleteModId = null;
+const modsList = $("romfs-mods-list");
+const modEditDialog = $("mod-edit-dialog");
+const modCrashDialog = $("mod-crash-dialog");
+let crashDialogShown = false;
+
+function showModCrash(result) {
+  if (!result) {
+    crashDialogShown = false;
+    return;
+  }
+  if (crashDialogShown || document.querySelector("dialog[open]")) return;
+  const detail = !result.disabled
+    ? "Estes mods estavam ativos durante a falha registrada no log do jogo. Confira-os na lista de mods RomFS."
+    : result.confirmed
+      ? "Os mods a seguir causaram uma falha que foi registrada no log do jogo. Eles foram desativados. Verifique se todos os mods são compatíveis com a versão mais recente do jogo."
+      : "Estes mods estavam ativos durante a falha registrada no log do jogo. A causa não pôde ser isolada, então eles foram desativados. Verifique se todos os mods são compatíveis com a versão mais recente do jogo.";
+  i18n.text($("mod-crash-detail"), detail);
+  $("mod-crash-list").replaceChildren(...result.mods.map(name => {
+    const item = document.createElement("li");
+    item.textContent = name;
+    return item;
+  }));
+  crashDialogShown = true;
+  modCrashDialog.showModal();
+}
+
+$("mod-crash-ok").onclick = () => modCrashDialog.close();
+$("mod-crash-log").onclick = () => {
+  modCrashDialog.close();
+  showTab("support");
+  const drawer = $("game-log").closest("details");
+  drawer.open = true;
+  drawer.scrollIntoView({ block: "start" });
+  drawer.querySelector("summary").focus({ preventScroll: true });
+};
+modCrashDialog.addEventListener("close", () => {
+  api("mods/crash/ack", {}).catch(error => notice(error.message, true));
+});
+const modDeleteDialog = $("mod-delete-dialog");
+
+function modButton(label, action, id, onclick, icon) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = action === "delete" ? "ghost mod-delete" : "ghost";
+  button.dataset.modId = id;
+  button.dataset.modAction = action;
+  if (icon) {
+    button.textContent = icon;
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    i18n.register(button);
+  } else i18n.text(button, label);
+  button.onclick = onclick;
+  return button;
+}
+
+function focusMod(id, action) {
+  if (!id || document.activeElement !== document.body) return;
+  const controls = [...$("romfs-mods-rows").querySelectorAll("[data-mod-id]")];
+  const available = controls.filter(control => control.dataset.modId === id && !control.matches(":disabled"));
+  (available.find(control => control.dataset.modAction === action) || available[0])?.focus();
+}
+
+function renderRomfsMods({ mods, crashed, recovery }) {
+  const focused = document.activeElement?.dataset;
+  const flagged = new Set(crashed);
+  $("romfs-mods-rows").replaceChildren(...mods.map(({ id, enabled }, index) => {
+    const row = document.createElement("tr");
+    const orderCell = row.insertCell();
+    const order = document.createElement("div");
+    order.className = "mod-order";
+    const position = document.createElement("span");
+    position.textContent = String(index + 1);
+    const up = modButton("Mover para cima", "up", id, () => updateRomfsMods({ action: "up", id }), "↑");
+    const down = modButton("Mover para baixo", "down", id, () => updateRomfsMods({ action: "down", id }), "↓");
+    up.disabled = index === 0;
+    down.disabled = index === mods.length - 1;
+    order.append(position, up, down);
+    orderCell.append(order);
+
+    const name = document.createElement("th");
+    name.scope = "row";
+    const modName = document.createElement("span");
+    modName.id = "romfs-mod-name-" + index;
+    modName.dataset.userContent = "";
+    modName.textContent = id;
+    name.append(modName);
+    if (flagged.has(id)) {
+      const flag = document.createElement("span");
+      flag.className = "mod-flag";
+      i18n.text(flag, "Ativo na última falha");
+      name.append(flag);
+    }
+    row.append(name);
+
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.className = "addon-switch";
+    toggle.setAttribute("role", "switch");
+    toggle.setAttribute("aria-labelledby", modName.id);
+    toggle.dataset.modId = id;
+    toggle.dataset.modAction = "toggle";
+    toggle.checked = enabled;
+    toggle.onchange = async () => {
+      if (!await updateRomfsMods({ id, enabled: toggle.checked })) toggle.checked = enabled;
+    };
+    row.insertCell().append(toggle);
+
+    const actions = document.createElement("div");
+    actions.className = "mod-actions";
+    actions.append(modButton("Renomear", "rename", id, () => openModEditor(id)),
+      modButton("Excluir", "delete", id, () => {
+        deleteModId = id;
+        $("mod-delete-error").hidden = true;
+        i18n.text($("mod-delete-warning"), `Tem certeza de que deseja excluir o mod ${id}? Isso não pode ser desfeito.`);
+        modDeleteDialog.showModal();
+      }));
+    row.insertCell().append(actions);
+    return row;
+  }));
+  $("mods-recovery").hidden = !recovery;
+  $("romfs-mods-table").hidden = !mods.length;
+  $("romfs-mods-empty").hidden = mods.length > 0;
+  modsList.disabled = modsLocked || savingMod;
+  focusMod(focused?.modId, focused?.modAction);
+}
+
+async function refreshRomfsMods() {
+  if (savingMod) return;
+  const request = ++modsRequest;
+  try {
+    const mods = await api("mods");
+    if (request === modsRequest) renderRomfsMods(mods);
+  } catch (error) {
+    if (request === modsRequest) notice(error.message, true);
+  }
+}
+
+async function updateRomfsMods(change, errorField) {
+  if (savingMod || modsLocked) return false;
+  savingMod = true;
+  ++modsRequest;
+  modsList.disabled = true;
+  renderStartButton();
+  try {
+    if (change.action === "import") {
+      await api("mods/import", { name: change.name, path: change.path });
+      updateModImport({ state: "running" });
+    } else {
+      renderRomfsMods(await api("mods", change));
+    }
+    return true;
+  } catch (error) {
+    if (errorField) {
+      errorField.hidden = false;
+      i18n.text(errorField, error.message, { translateFields: true });
+    } else notice(error.message, true);
+    return false;
+  } finally {
+    savingMod = false;
+    modsList.disabled = modsLocked || modsImporting;
+    renderStartButton();
+    focusMod(change.id, change.action || "toggle");
+  }
+}
+
+function updateModImport(job) {
+  if (!job) return;
+  const wasInstalling = modsImporting;
+  modsImporting = job.state === "running";
+  const status = $("romfs-mod-import-status");
+  status.hidden = !modsImporting && !["done", "failed"].includes(job.state);
+  status.classList.toggle("error", job.state === "failed");
+  const message = { running: "Instalando mod RomFS…", done: "Mod instalado. Ative-o na lista para usar.", failed: job.detail };
+  i18n.text(status, message[job.state] || "", { translateFields: true });
+  if (wasInstalling && !modsImporting) refreshRomfsMods();
+}
+
+function openModEditor(id = null) {
+  editModId = id;
+  $("mod-edit-error").hidden = true;
+  $("mod-zip-fields").hidden = id !== null;
+  $("mod-zip").disabled = id !== null;
+  $("mod-name").value = id || "";
+  $("mod-zip").value = "";
+  for (const field of [$("mod-name"), $("mod-zip")]) {
+    field.classList.remove("missing-field");
+    field.removeAttribute("aria-invalid");
+  }
+  i18n.text($("mod-edit-title"), id === null ? "Instalar de um ZIP" : "Renomear mod");
+  i18n.text($("mod-edit-submit"), id === null ? "Instalar" : "Salvar");
+  modEditDialog.showModal();
+  $("mod-name").focus();
+}
+
+$("install-mod").onclick = () => openModEditor();
+$("mod-edit-cancel").onclick = () => { if (!savingMod) modEditDialog.close(); };
+$("mod-delete-cancel").onclick = () => { if (!savingMod) modDeleteDialog.close(); };
+for (const dialog of [modEditDialog, modDeleteDialog])
+  dialog.addEventListener("cancel", event => { if (savingMod) event.preventDefault(); });
+for (const input of ["mod-name", "mod-zip"])
+  $(input).addEventListener("invalid", () => {
+    $("mod-edit-error").hidden = false;
+    i18n.text($("mod-edit-error"), "Preencha os campos obrigatórios.");
+  });
+$("mod-edit-form").onsubmit = async event => {
+  event.preventDefault();
+  const name = $("mod-name").value.trim();
+  const change = editModId === null ? { action: "import", name, path: $("mod-zip").value.trim() }
+    : { action: "rename", id: editModId, name };
+  if (await updateRomfsMods(change, $("mod-edit-error"))) {
+    modEditDialog.close();
+    focusMod(name, "rename");
+  }
+};
+$("mod-delete-confirm").onclick = async () => {
+  if (await updateRomfsMods({ action: "delete", id: deleteModId }, $("mod-delete-error"))) modDeleteDialog.close();
+};
+$("recover-mods").onclick = async () => {
+  if (await updateRomfsMods({ action: "recover" })) {
+    $("review-crashed-mods").hidden = true;
+    notice("Mods sinalizados desativados.");
+  }
+};
+$("review-crashed-mods").onclick = () => {
+  if ($("play-content-panel").hidden) $("play-content").click();
+  addonTabs.find(button => button.dataset.playAddon === "mods").click();
+  $("play-mods").scrollIntoView({ block: "nearest" });
+};
+$("refresh-mods").onclick = refreshRomfsMods;
+window.addEventListener("launchertabchange", event => {
+  if (event.detail === "play" && !$("play-content-panel").hidden && !$("play-mods").hidden) refreshRomfsMods();
+});
 let dlcReplace = false;
 let lastDlcImport = "idle";
 let dlcFilesVersion = 0;
@@ -1062,8 +1343,8 @@ function renderInstall(status) {
     if (build.state === "failed") $("build-idle").hidden = false;
   }
   i18n.text($("build-took"), build.duration_s && build.state === "candidate"
-    ? "Concluída em " + clock(build.duration_s) + ". Gameplay ainda experimental."
-    : "Build experimental; gameplay ainda em validação.");
+    ? "Concluída em " + clock(build.duration_s) + "."
+    : "Build do jogo pronta para jogar.");
   i18n.text($("build-detail"), dlcRunning || status.dlc_import?.state === "failed" ? status.dlc_import.detail
     : !setupRunning && (build.state === "failed" || build.state === "cancelled") ? build.detail : "", { translateFields: true });
   $("build-detail").classList.toggle("error", build.state === "failed");
@@ -1159,6 +1440,18 @@ async function loadNextendo() {
   } finally {
     nextendoLoading = false;
   }
+  loadNextendoPing().catch(() => {});
+}
+// (#283) TCP connect time to Nextendo's game server and account service, measured by the launcher.
+async function loadNextendoPing() {
+  const ping = await api("nextendo/ping");
+  const line = $("nextendo-ping");
+  line.dataset.quality = !ping.measured ? "" : ping.game_ms == null ? "down" : ping.game_ms < 80 ? "good" : ping.game_ms < 150 ? "fair" : "poor";
+  if (!ping.measured) i18n.text(line, "Medindo o ping do Nextendo…");
+  else if (ping.game_ms == null) i18n.text(line, "O servidor de jogo do Nextendo não respondeu.");
+  else if (ping.account_ms == null) i18n.text(line, `Ping do servidor de jogo: ${ping.game_ms} ms`);
+  else i18n.text(line, `Ping do servidor de jogo: ${ping.game_ms} ms · contas: ${ping.account_ms} ms`);
+  if (!ping.measured || ping.running) setTimeout(() => loadNextendoPing().catch(() => {}), 1500);
 }
 async function changeNextendoAccount(command) {
   await api(`nextendo/${command}`, {});
@@ -1251,7 +1544,15 @@ setInterval(loadNextendo, 2000);
 
 /* ---------- Jogar e suporte ---------- */
 const playSolo = () => api("play", { online: false });
-const playAuto = () => api("play", { startup: "auto" });
+async function playAuto(options = {}) {
+  const result = await api("play", { startup: "auto", ...options });
+  if (!result.nextendo_mod_prompt) return result;
+  $("nextendo-mods-remember").checked = false;
+  $("nextendo-mods-update").hidden = result.can_load_mods;
+  $("nextendo-mods-load").disabled = !result.can_load_mods;
+  $("nextendo-mods-dialog").showModal();
+  return viewOnly;
+}
 const playOffline = () => api("play", { startup: "offline" });
 const optionsPanel = $("play-options-panel");
 const optionsToggle = $("play-options");
@@ -1287,10 +1588,10 @@ function renderStartButton() {
   const text = launchPending || (stopping ? "Encerrando jogo…" : gamePid ? "Parar jogo" : "Iniciar jogo");
   const start = $("play-main");
   i18n.text(start, text);
-  start.disabled = !!launchPending || stopping || (!gamePid && !canStartGame);
+  start.disabled = savingMod || !!launchPending || stopping || (!gamePid && (!canStartGame || modsImporting));
   playSplit.dataset.running = String(!!gamePid);
   playSplit.setAttribute("aria-busy", String(!!launchPending || stopping));
-  const optionsDisabled = !canStartGame || !!gamePid || !!launchPending;
+  const optionsDisabled = savingMod || modsImporting || !canStartGame || !!gamePid || !!launchPending;
   optionsToggle.hidden = !!gamePid;
   optionsToggle.disabled = $("play-offline").disabled = optionsDisabled;
   if (optionsDisabled) showPlayOptions(false);
@@ -1318,7 +1619,7 @@ $("play-main").onclick = () => {
     });
   }
   return playAction("Iniciando jogo…", () => withPilot("play", () => {
-    if (nextendoSupported && !nextendoTrusted) return confirmNextendo(startAutoWithFeedback);
+    if (!ctgpOffline && nextendoSupported && !nextendoTrusted) return confirmNextendo(startAutoWithFeedback);
     return playAuto();
   }));
 };
@@ -1326,21 +1627,31 @@ $("play-offline").onclick = () => {
   showPlayOptions(false);
   return playAction("Iniciando jogo…", () => withPilot("play", playOffline));
 };
-async function startAutoWithFeedback() {
+async function startAutoWithFeedback(options) {
   launchPending = "Iniciando jogo…";
   renderStartButton();
   try {
-    const result = await playAuto();
-    await refresh();
+    const result = await playAuto(options);
+    if (result !== viewOnly) await refresh();
     return result;
   } finally {
     launchPending = "";
     renderStartButton();
   }
 }
+$("nextendo-mods-cancel").onclick = () => $("nextendo-mods-dialog").close();
+for (const [button, load] of [["nextendo-mods-load", true], ["nextendo-mods-skip", false]]) {
+  $(button).onclick = () => {
+    $("nextendo-mods-dialog").close();
+    return playAction("Iniciando jogo…", () => playAuto({
+      load_romfs_mods: load, remember_mods: $("nextendo-mods-remember").checked,
+    }));
+  };
+}
 $("play-online").onclick = () => action(() => withPilot("session", () => api("play", { online: true })));
 let nextendoSupported = false;
 let nextendoTrusted = false;
+let ctgpOffline = false;
 let nextendoAfterConsent;
 function confirmNextendo(start) {
   nextendoAfterConsent = start;
@@ -1348,7 +1659,7 @@ function confirmNextendo(start) {
   return viewOnly;
 }
 $("nextendo-cancel").onclick = () => $("nextendo-consent").close();
-$("community-links").onclick = event => {
+$("community-links").onclick = document.querySelector(".play-credits").onclick = event => {
   const link = event.target.closest("a");
   if (!link || (!window.__TAURI_INTERNALS__ && $("community-links").dataset.native !== "true")) return;
   event.preventDefault();
@@ -1367,7 +1678,7 @@ $("nextendo-accept").onclick = () => action(async () => {
   nextendoTrusted = true;
   return nextendoAfterConsent();
 });
-let lastReport = null, lastRefusal = null;
+let lastReport = null, lastRefusal = null, lastFallback = false;
 let update = null;
 function renderUpdate(result) {
   update = result;
@@ -1488,6 +1799,9 @@ async function updatePlayBanner(ready = bannerReady, toolsReady = bannerToolsRea
 
 async function refresh() {
   const status = await api("status");
+  ctgpOffline = !!status.ctgp?.enabled;
+  const resetModChoice = $("nextendo-mods-reset");
+  if (resetModChoice) resetModChoice.disabled = !status.nextendo_mod_choice_saved;
   const nextGamePid = status.game_pid || null;
   if (gamePid && gamePid !== nextGamePid) settingsSyncPending = true;
   gamePid = nextGamePid;
@@ -1508,6 +1822,19 @@ async function refresh() {
     showTab("session");
   }
   const running = status.build.state === "running";
+  updateModImport(status.mod_import);
+  const diagnosing = !!status.mod_diagnosing;
+  showModCrash(status.mod_crash_notice);
+  const nextModsLocked = running || status.setup?.state === "running" || dlcBusy || diagnosing
+    || modsImporting || !!status.game_pid || status.session.hosting || status.session.connected || status.session.steam_active;
+  const nextModsCrash = Boolean(status.mods_crash);
+  $("review-crashed-mods").hidden = !nextModsCrash || diagnosing || !!status.game_pid;
+  if ((modsLocked && !nextModsLocked || modsCrash !== nextModsCrash)
+      && !$("play").hidden && !$("play-content-panel").hidden && !$("play-mods").hidden)
+    refreshRomfsMods();
+  modsCrash = nextModsCrash;
+  modsLocked = nextModsLocked;
+  modsList.disabled = modsLocked || savingMod;
   $("save-import-fields").disabled = running || status.setup?.state === "running" || dlcBusy
     || !!status.game_pid || status.session.hosting || status.session.connected || status.session.steam_active;
   i18n.text($("version"), "v" + status.version);
@@ -1526,10 +1853,13 @@ async function refresh() {
   $("portable-update-help").hidden = !portable?.zip_updates;
   $("open-updates").hidden = !(status.windowed && $("portable-update-path").textContent);
   const refusal = status.nextendo_refusal_message;
+  const fellBack = !!status.nextendo_fell_back;
+  if (fellBack && !lastFallback) notice("O Nextendo não respondeu a tempo. Iniciando o jogo offline.");
+  lastFallback = fellBack;
   if (refusal && refusal !== lastRefusal && lastReport !== null) notice(refusal, true);
   lastRefusal = refusal;
   if (status.last_report && status.last_report !== lastReport) {
-    if (lastReport !== null && !refusal) notice("O jogo fechou com erro. Um relatório foi salvo em Suporte.", true);
+    if (lastReport !== null && !refusal && !fellBack) notice("O jogo fechou com erro. Um relatório foi salvo em Suporte.", true);
     lastReport = status.last_report;
     $("report-path").textContent = status.last_report;
   } else if (lastReport === null) lastReport = "";
@@ -1537,7 +1867,8 @@ async function refresh() {
   if (!$("play").hidden && !$("play-content-panel").hidden && !$("dlc-card").hidden && !$("dlc-files").hidden) await refreshDlcFiles();
   if (settingsSyncPending || !$("settings").hidden || !$("play").hidden) await loadGameSettings();
   const playReady = Boolean(status.installed || status.candidate);
-  const gameText = status.game_pid ? "Jogo em execução"
+  const gameText = diagnosing ? "Verificando quais mods RomFS causaram a falha…"
+    : status.game_pid ? "Jogo em execução"
     : status.game_exit && status.game_exit !== "exit code: 0" && status.game_exit !== "exit status: 0"
       ? refusal || "Processo encerrado: " + status.game_exit : "";
   $("game-state").hidden = !gameText;
@@ -1555,7 +1886,7 @@ async function refresh() {
     const completed = miiJobs.some(job => job.state === "done");
     notice(miiText || (completed ? "Modelos Mii prontos. Você já pode jogar." : ""), !!miiFailure);
   }
-  canStartGame = playReady && !running && status.setup.state !== "running" && !miiBusy && !dlcBusy;
+  canStartGame = playReady && !running && status.setup.state !== "running" && !miiBusy && !dlcBusy && !diagnosing;
   if (stopRequested?.pid !== gamePid) stopRequested = null;
   renderStartButton();
   $("play-online").hidden = !status.session.connected;
@@ -1570,7 +1901,7 @@ async function refresh() {
   const active = session.hosting || session.slot !== null;
   for (const id of ["steam-host", "steam-host-manual"]) {
     $(id).hidden = active;
-    $(id).disabled = !!status.game_pid || running || status.setup.state === "running" || miiBusy || dlcBusy;
+    $(id).disabled = ctgpOffline || !!status.game_pid || running || status.setup.state === "running" || miiBusy || dlcBusy;
   }
   if (!busy && document.activeElement !== $("steam-navigation")) {
     $("steam-navigation").value = session.steam_auto_join === false ? "manual" : "automatic";

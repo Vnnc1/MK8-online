@@ -116,7 +116,7 @@ int main(int argc,char **argv) {
         assert(g_bind_key[BIND_ZL]==SDL_SCANCODE_SPACE && g_bind_key[BIND_ZR]==SDL_SCANCODE_LALT);
         return 0;
     }
-    assert(mk8_settings_values_count(0)==16 && mk8_settings_values_count(1)==5 && mk8_settings_values_count(2)==22);
+    assert(mk8_settings_values_count(0)==17 && mk8_settings_values_count(1)==5 && mk8_settings_values_count(2)==22);
     Mk8Setting video_row;
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,0,&video_row) && video_row.id==MK8_MENU_THEME);
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,1,&video_row) && video_row.id==MK8_MENU_ASPECT);
@@ -188,6 +188,10 @@ int main(int argc,char **argv) {
     assert(rate.id==MK8_MENU_SPLIT_SCREEN_60FPS && !mk8_split_screen_60fps_enabled() && !strcmp(rate.value,"Off"));
     request(SETTINGS_STEP,rate.id,1);
     assert(mk8_split_screen_60fps_enabled() && !strcmp(find(0,"Split-screen 60 FPS").value,"On"));
+    Mk8Setting skip=find(0,"Frame skipping");
+    assert(skip.id==MK8_MENU_FRAME_SKIPPING && !g_settings.frame_skipping && !strcmp(skip.value,"Off"));
+    request(SETTINGS_STEP,skip.id,1);
+    assert(g_settings.frame_skipping && !strcmp(find(0,"Frame skipping").value,"On"));
     Mk8Setting bloom=find(0,"Bloom");
     assert(bloom.id==MK8_MENU_BLOOM && mk8_bloom_enabled() && !strcmp(bloom.value,"On"));
     request(SETTINGS_STEP,bloom.id,1);
@@ -376,6 +380,7 @@ int main(int argc,char **argv) {
             self.assertIn('aspect = ultrawide',text)
             self.assertIn('volume = 1.50',text)
             self.assertIn('split_screen_60fps = 1',text)
+            self.assertIn('frame_skipping = 1',text)
             self.assertIn('bloom = 0',text)
             self.assertIn('auto_hide_cursor = 0',text)
             self.assertIn('controller_vibration = 0',text)

@@ -124,6 +124,15 @@ class RaceScriptTests(unittest.TestCase):
         track = [s[1] for s in steps if 1820 < int(s[0]) < 2000]
         self.assertEqual(track, ['RIGHT'] * 3)
 
+    def test_both_modes_start_in_single_player(self):
+        # (05/12/2026) A DOWN on the main menu chose Multiplayer: two-player Grand Prix, and no Time Trials there.
+        for mode in ('grand-prix', 'time-trial'):
+            steps = [entry.split(':') for entry in race_input(mode, 4400).split(',')]
+            self.assertEqual(steps[:2], [['400', 'A', '6'], ['580', 'A', '6']])
+            self.assertFalse([s for s in steps if s[1] == 'DOWN' and int(s[0]) < 700], mode)
+        self.assertIn('760:A:6', race_input('grand-prix', 4400))
+        self.assertNotIn('760:A:6', race_input('time-trial', 4400))  # (Time Trials is chosen with the DOWN at 880)
+
     def test_grand_prix_keeps_existing_navigation(self):
         script = race_input('grand-prix', 5200)
         self.assertNotIn('RIGHT', script)

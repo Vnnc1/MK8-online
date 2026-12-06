@@ -85,7 +85,8 @@ static bool controller_cancelled;
 static int controller_count(void) { return controller_panel==ROW_ACTIONS ? 4 : (int)controller_rows; }
 static bool controller_compact(void) { return controller_panel!=ROW_ACTIONS && controller_rows>4; }
 static int controller_row_y(int row) { return (controller_compact() ? 195-row*50 : 145-row*70); }
-static int controller_hint_y(void) { return controller_compact() ? -215 : -115; }
+// Leave room for both rows of join instructions above the compact roster footer.
+static int controller_hint_y(void) { return controller_compact() ? -187 : -115; }
 static int controller_footer_y(void) { return controller_compact() ? -305 : -246; }
 static uint64_t controller_previous;
 
@@ -1182,7 +1183,8 @@ bool mk8_controller_pointer(int x,int y,int action) {
     int row_top=330-controller_row_y(0), pitch=controller_compact() ? 50 : 70;
     int row_height=controller_compact() ? 45 : 60;
     if(x>=200 && x<=1080 && y>=row_top && y<row_top+count*pitch && (y-row_top)%pitch<=row_height) hit=(y-row_top)/pitch;
-    int footer_top=controller_compact() ? 590 : 561, footer_bottom=controller_compact() ? 680 : 651;
+    int footer_center=360-controller_footer_y();
+    int footer_top=footer_center-45, footer_bottom=footer_center+45;
     if (controller_required && y>=footer_top && y<=footer_bottom) {
         // Keep a press on Cancel from confirming OK if the last player joins before release.
         if (x>=482 && x<=798) hit=controller_ready_button ? cancel+1 : cancel;

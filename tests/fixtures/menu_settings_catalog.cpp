@@ -58,9 +58,9 @@ static bool opt_toggle(const char *label,bool *field,bool,const char *) {
 static bool opt_int(const char *label,int *value,int lo,int hi,int step,int def,const char *,const char *,const char *) {
     int id=record(label);
     if (id==MK8_MENU_RUMBLE_INTENSITY)
-        assert(*value==g_settings.rumble_intensity && lo==0 && hi==100 && step==5 && def==100);
+        assert(*value==g_settings.rumble_intensity && lo==0 && hi==100 && step==5 && def==MK8_RUMBLE_DEFAULT);
     else
-        assert(id==MK8_MENU_STICK_DEADZONE && lo==0 && hi==50 && step==1 && def==0);
+        assert(id==MK8_MENU_STICK_DEADZONE && lo==0 && hi==50 && step==1 && def==MK8_STICK_DEADZONE_DEFAULT);
     if (!click || strcmp(click,label)) return false;
     *value=id==MK8_MENU_RUMBLE_INTENSITY ? 35 : *value+1;
     return true;
@@ -121,12 +121,12 @@ int main() {
     ImGuiIO &io=ImGui::GetIO(); io.IniFilename=nullptr; io.DisplaySize=ImVec2(1280,2160);
     unsigned char *pixels; int w,h; io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
     if(frame(nullptr)) return 1;
-    assert(g_settings.rumble_intensity==100);
+    assert(g_settings.rumble_intensity==MK8_RUMBLE_DEFAULT);
     if(frame("Rumble intensity")) return 1;
     assert(g_settings.rumble_intensity==35);
-    assert(mk8_stick_deadzone_percent()==0);
+    assert(mk8_stick_deadzone_percent()==MK8_STICK_DEADZONE_DEFAULT);
     if(frame("Stick dead zone")) return 1;
-    assert(mk8_stick_deadzone_percent()==1);
+    assert(mk8_stick_deadzone_percent()==MK8_STICK_DEADZONE_DEFAULT+1);
     main_menu=true; g_settings.res_mode=RES_Q75;
     assert(g_settings.auto_hide_cursor);
     if(frame("Auto-hide cursor")) return 1;

@@ -2,6 +2,18 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Linux FSR looked unavailable with frame generation on (#273)
+
+On Bazzite with 0.6.5 and a Radeon 8060S, the reporter built the FSR providers and saw only Bilinear and FSR 1 in Settings. On Linux that list always hides FSR 3, FSR 4 and DLSS, and the button next to it opens the FSR page, where the choice is made. `game.log` showed FSR 3 frame generation active and `MK8_FSR_FG is set: the FSR upscaler stays off`. With frame generation on, the runtime uses the native image and turns upscaling off. The 8060S is RDNA 3.5, so FSR 4 would not be available in any case.
+
+The FSR page now says so when frame generation is ready and an FSR upscaler is selected. The text is translated to English and Spanish, and `fsr.js` parses. The language catalog tests passed, except one that also fails on the baseline because it needs a built launcher.
+
+## Device loss at race start on NVIDIA Maxwell GPUs (#157, #234, #246)
+
+The GTX 960 (`10de:1406`, #157 on 0.6.5), GeForce 940MX (#234) and GeForce 840M (#246) lose the Vulkan device (`vkWaitSemaphores: -4`) while the first course loads. In #234 the synchronized trace ends on the shadow-mask draw, and skipping that shader avoids the crash. It is the same draw that the early `textureSize` read fixes on Pascal (#7, #114) and on the Quadro M5000M (#165). Until now the fix applied only to Pascal and to the M5000M ID.
+
+The early read preserves the values. It now covers the whole Maxwell family: GM108 (`0x1340-0x137f`, MX110/MX130 `0x174d-0x174e`), GM107, GM204, GM206 (`0x1380-0x143f`) and GM200 (`0x17c0-0x17ff`). `game.log` records `[mk8] texture size hoist on|off for vendor:device` once, so reports show whether the GPU received the fix. The native translator test covers nine Maxwell IDs and keeps Kepler, Volta, Turing and Ada on the original shader. The prepared `exec.c` compiles for Windows. A retest on a Maxwell GPU is still needed.
+
 ## Linux temporal upscaling controls (#273)
 
 The 0.6.5 Bazzite report showed FSR frame generation running and the runtime skipping the temporal upscaler. The general Video selector intentionally leaves the Linux temporal providers on the separate FSR page. Video settings now link directly to that page on Linux. Chromium with a Linux status fixture confirmed the link was absent before the change, then opened the existing version selector after the change. The reporter’s Radeon 8060S was not available for a hardware retest.
@@ -683,6 +695,48 @@ The native occlusion tests compile and execute the actual prepared code on Linux
 
 No Windows/hardware race or FPS improvement has been measured for this candidate. Repeat the same 30–60 second eight-player scene with `LARECOMP_VK_PROF=1` and `MK8_FRAME_TIMES=1`, alternating `MK8_OCCL_EAGER=0` and `1` on this same build. Compare presentation FPS, frame-time distribution, simulation speed, conditional waits, backend execution, submissions and draws; matching images and solo/1–4 player regression runs remain required. `gameplay_verified=false`.
 
+#### Matched Windows comparison and default (2026-12-05)
+
+On MK8 4.0.1 with eight virtual local controllers, Windows and an RTX 5070 Ti Laptop GPU, the same Mario Kart Stadium Grand Prix sequence was profiled from identical warmed caches with a 1920 × 1080 final composite in a 1280 × 720 window and Match Display scaling. Each sample covers frames 5650–6850, with screenshots outside the measured window. The on-demand path raised average presentation from 41.11 to 45.08 FPS, reduced p95 frame interval from 33.32 to 30.40 ms, and cut Vulkan submissions from 36.68 to 7.26 per frame. Conditional-sample waits increased from 2.40 to 3.16 ms/frame while the average backend work fell from 20.28 to 18.40 ms/frame. The race paths were comparable, with slightly different racer positions and 4,612 versus 4,531 draws/frame.
+
+Use the on-demand path by default for every player count. `MK8_OCCL_EAGER=1` still selects early submission for profiling. Exact conditional samples and the normal query and submission lifetime rules remain in effect. Five focused Windows tests passed, including pool rollover in both modes and unchanged cumulative results. The rebuilt host preserves the 4.0.1 guest library. The comparison measures presentation and backend work. Race-clock speed and physical-controller performance still need independent validation. `gameplay_verified=false`.
+
+#### Alternate the two groups of 5–8 player views (2026-12-05)
+
+The 4.0.1 renderer already uses a two-frame view schedule in the normal split race. Its native setup only assigns the first four groups. With eight views, the test process registered phases [0, 0, 1, 1, 255, 255, 255, 255], leaving players 5–8 on every frame. Following the Switch 2 footage, the adapted setup uses [0, 0, 0, 0, 1, 1, 1, 1] for the eight groups. The native full-rate transition resets every group to 255. Four-view layouts keep the original branch behavior. This changes view rendering cadence, while race updates follow the existing timing path.
+
+In the same warmed Windows Grand Prix replay as above, candidate 0654735925c0 averaged 53.74 presentation FPS, compared with 45.08 after the occlusion fix or 41.11 with early submission. P95 fell from 30.40 to 25.45 ms relative to the occlusion-only candidate. Mean draws fell from 4,531 to 3,030 per frame. The grouped run also logged eight-player diagnostics. Live renderer inspection confirmed all eight phases, and pixel differences across ten consecutive frames showed alternating redraws of the two rows. Each view can reach 30 FPS at 60 presentations/s. Presentation follows the existing host pacing. Physical controllers and Linux gameplay still need verification. `gameplay_verified=false`.
+
+On Battle Stadium with eight virtual controllers and the same grouped build, the visible Balloon Battle timer moved from 2:52 to 2:02 across frames 5100–8100, over 51.78 s by capture timestamps. The 50 s on the HUD is rounded to whole seconds. This measures clock progression independently of presentation under that match load.
+
+#### CPU and render-target scale in the eight-player replay (2026-12-05)
+
+The diagnostic host records one compact row per present with draw translation, conditional GPU waits, other execution waits, work-queue idle time, prefetch, submit and present timing. It reuses the existing Vulkan counters and logs the scale applied to eligible targets. The 1920 × 1080 figure in the presentation log is the size of the final composite. Match Display assigned 0.600× in the 1280 × 720 test window.
+
+In Mario Kart Stadium with eight virtual controllers, grouped views, warm cache and an RTX 5070 Ti Laptop GPU, the two 0.600× runs measured 57.03 and 58.02 FPS, each over 1,201 frames. The explicit 1.000× run measured 58.48 FPS and p95 20.82 ms. The game followed the same control script, with variation in race positions and draw counts. The isolated 0.600× replay at 57.03 FPS spent 12.50 ms in draw translation and 2.93 ms waiting for conditional samples in its slowest tenth of frames, compared with 7.83 ms and 1.69 ms in the fastest half. The slow frames averaged approximately 3,720 draws and 17 image views created, versus 2,776 draws and one view. Presentation stayed around 0.17 ms on average. At 1.000× the mean draw translation and conditional waits were 8.19 and 1.66 ms per frame. These measurements point to host render work and query dependencies in this one warmed race. GPU timings cover the main Vulkan command buffers. The diagnostic preserves simulation behavior.
+
+#### Descriptor setup in the eight-player replay (2026-12-05)
+
+Five Windows replays of the same Mario Kart Stadium Grand Prix sequence used eight virtual controllers, 1.000× render targets, a 1280 × 720 output window, the RTX 5070 Ti Laptop GPU, and copies of the same warm cache. Each sample covers frames 5650–6850. Race positions and draw counts varied across runs.
+
+| Variant | Presentation FPS | Descriptor setup (ms/frame) | P95 frame interval (ms) |
+| --- | ---: | ---: | ---: |
+| Control | 58.30 | 2.42 | 21.34 |
+| Reuse identical Vulkan sets | 57.31 | 2.50 | 22.56 |
+| Build writes only on cache misses | 58.13 | 2.41 | 21.31 |
+| Single binding scan and zero uniform sharing | 58.57 | 2.25 | 21.27 |
+| Single binding scan and graphics driver uniform cache | 57.79 | 2.31 | 21.58 |
+
+The Vulkan set caches reused 39.7% of draw sets. Lookup and payload preparation absorbed the saved driver calls in these replays. The single scan collects scale, tint and global-memory-map bindings, then writes them after textures and storage buffers have been resolved. The shared zero uniforms were unused in the measured segment. The private test branch retains the single reflection scan and immutable zero-uniform sharing. Presentation occasionally exceeded the 16.67 ms budget in both single-scan runs. Physical controllers and other GPUs remain unverified. `gameplay_verified=false`.
+
+#### Adaptive frame skipping in 5–8 player races (2026-12-05)
+
+Video → Frame skipping defaults to Off. On uses the existing cached-view path when several updates miss their budget, from a normal two-tick cycle to four ticks per view until the renderer can recover. It keeps the original simulation step and uses the native first-draw path when no image is cached.
+
+In the isolated Windows Balloon Battle test on Battle Stadium, eight virtual controllers used the same script and warm cache at 2× scale. With a synthetic 7 µs cost per draw, 33 seconds elapsed on the HUD clock over 61.2 seconds of real time with the option Off and 36.7 seconds with it On. From frames 5150–7148 the presentation rate rose from 32.7 to 54.4 FPS. The renderer returned to its normal cadence after the extra cost ended. The unperturbed runs both held about 59.6 FPS over the measured segment. The experiment measured one eight-player case. Physical input and Linux gameplay remain unverified. `gameplay_verified=false`.
+
+The 0.7.1 preview applies the same race scheduler to one through eight views. It doubles the active interval under sustained delays, from one to two ticks at full rate or two to four when views already alternate. Inactive views and unfinished caches follow the native scheduler. Compiled tests exercise all eight view counts at both intervals and check that detection resets when the layout changes.
+
 ### Eight-player original-view cadence (2026-12-06)
 
 Report `1796552341` records candidate `35f1863e…`, executable `3f5b892c…` and a normal exit. In frames 4986–5879, 894 frames average 40.683 ms total (24.58 presentation FPS), 34.669 ms execution, 3.033 ms prefetch and 0.333 ms presentation. Backend profiler intervals attribute 22.468 ms/frame to draw preparation, including 5.531 ms of descriptor work, plus 8.081 ms of waits; GPU time is 9.681 ms. The report has camera poses for eight active views, not per-view image-change timestamps. The user's top/bottom FPS figures were illustrative, not measured values.
@@ -692,3 +746,5 @@ Synchronous camera updates did not rule out guest rendering alternation. MK8 4.0
 The proposed same-submission GPU predicate was rejected before backend integration. Eager reports already put successive operands in separate submissions. More importantly, a GPU WAIT-based decision cannot reproduce the existing whole-submission unavailable-query recovery: a raw zero interval hides an object, while recovery counts a sample and keeps it visible. Exclusive report-memory ownership and side-effect-free preparation of GPU-skipped draws were also unproven. No GPU shortcut, stale visibility or altered query fallback was enabled. Compiled regressions now preserve both zero/unavailable decisions, modulo-2^64 equality and guest rewrites after report retirement.
 
 The cadence regression fails on the unchanged baseline and passes after the fix. Twenty focused tests pass across cadence/bloom, occlusion/capacity, eight-player integration and native compilation cache. They use synthetic fixtures with the actual prepared adapters and runtime helper, not private game code. The isolated Clang 18 Linux host-only build completed all 236 units and passed the existing game-library ABI check: candidate `392183b52ebde8195226f4bf070b92a9fbb26601b21883ae155085ec578a9d3f`, executable SHA-256 `5542c8b37078ef48d19e71ce0bd062b1a6f02a08814837992da6a01cceffb77d`. The compiled cadence object's receipt matches the edited source; the existing guest already imports the hook. Packaging initially rejected a shared data root, then passed with immutable inputs hard-linked inside the isolated folder, without changing the guard. The original candidate, executable and game library were verified unchanged. Python syntax and `git diff --check` pass. Real Windows per-view captures, a complete race/restart, image and lighting checks, solo/1–4 regressions and matched performance/simulation-clock measurements remain pending; this environment has no hardware GPU or Khronos validation layer. The requested drastic FPS improvement is not established. `gameplay_verified=false`.
+
+The subsequent merge of `fix-chore` at `72ce3c9` retains its shared race-rules traversal, all-view phase setup, optional adaptive frame skipping and on-demand occlusion default alongside this full-rate selection. With the mod active and 5–8 participants, the full-rate setup resets all active phases to `0xff`; enabling Frame skipping can still double the interval under sustained delays. The Windows measurements above describe earlier grouped-view builds, and the 236-unit build receipt describes the pre-merge cadence candidate, not this combined revision. Rebuild the affected guest units and runtime together before hardware retesting; no combined-build performance result is claimed.

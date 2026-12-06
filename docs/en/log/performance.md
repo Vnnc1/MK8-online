@@ -2,6 +2,46 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Process memory growing per course (#206) — 2026-12-05/06
+
+**Measurement (RX 580, 0.7.1 runtime, four-race Grand Prix, `MK8_TRACE_VRAM=1`).** Private memory goes from 4.4 to 6.5–6.7 GB and the working set from 2.4 to 3.6 GB. The growth comes in steps at each new course load and stays flat during races. The trace now splits committed memory by owner:
+- **Game window** (`GUEST_LO..GUEST_HI`): fixed at 3,164 MB from start to finish.
+- **Outside it:** 457 → 3,128 MB.
+- **Process default heap** (the runtime's `malloc`): 356 → 974 MB at the second course load alone. The other heaps, for drivers and libraries, stay around 1 MB. The VMA-managed system memory barely changes (32 MB).
+- **Default heap histogram:** the jump is in 64 KB–1 MB blocks, which go from 1,197 (206 MB) to 2,621 (700 MB), with varied sizes (many near 320 KB). It is not a fixed-size structure.
+
+**Hypotheses ruled out by measurement (none of this was kept in the code):**
+- **Graphics pipelines:** they track memory (660 → 1,675, r=0.93). Releasing those idle for 120 s kept only 560–1,000 alive, but private memory ended the same (6.45 GB). The driver does not give that memory back.
+- **Programs' GLSL source:** only 14 MB for 578 programs.
+- **Recorded command lists:** retiring the lists of finalized memory pools (5,527 lists in 49 pools) did not change the default heap (993 MB vs 974).
+
+**Cause found (2026-12-06).** A diagnostic build (`MK8_MALLOC_SITES=1` when preparing the runtime, `runtime/mk8/support/malloc_sites.c`) records the runtime's `malloc` by file and line. Almost all of it comes from a single line: the copy of each command list in `nvnCommandBufferEndRecording` (`cmdbuf.c:300`). It holds 57–79 MB during the first course and 555–597 MB after the second loads. The block count stays at ~25 thousand (about 20 thousand in the graveyard), but the second course's lists are much larger. The graveyard keeps retired lists by **count** (`GRAVE_DELAY` = 20,000 lists, about 3 s of play), not by bytes. So memory follows the course's command volume per frame.
+
+**Unsafe attempt, reverted:** freeing a retired list as soon as asynchronous translation passes its retirement ticket (256-list margin) crashed the game with `0xc0000005` at 46 s. Retired lists are still called (`CMD_CALL`) by other lists through the old copy's pointer after retirement. The 20,000-list delay masks that use, which also means the call reads stale content.
+
+**Fix (2026-12-06, `toolchain/list_graveyard.py`).** First I measured the re-reads. Every read of a list in the graveyard is now recorded: translation, prefetch scan, `CopyCommands` and fence scan. A four-race GP had 689,900 re-reads, between 0 and 1,325 lists after retirement. 98% came before 256 lists and none went past 4,000.
+
+The graveyard now frees a list when two conditions hold:
+- 5,000 lists have passed since its retirement or its last read;
+- with asynchronous translation, the translator has finished the newest item that was queued when the list was retired.
+
+A list read again after 5,000 lists (retired by the estimate but still in use) goes back to the end of the queue instead of being freed.
+
+Measured on the same four-race GP, on the RX 580:
+
+| | Before | After |
+|---|---|---|
+| Default heap at the end | 1,213 MB | 631 MB |
+| Memory outside the game window | 2,749 MB | 2,126 MB |
+| Process private memory | 6,207 MB | 5,338 MB |
+| Retired lists kept | ~17–20 thousand | ~6 thousand |
+
+The race stays at 60 FPS at the same pace (frame 46,000 at ~790 s in both), with no crash and a correct image. The remaining per-course growth is the driver's (pipelines), which this does not change.
+
+**Careful when measuring hitches with `MK8_TRACE_VRAM=1`.** The trace itself causes a long frame every 10 s, 110 to 190 ms, when it walks the process memory (VirtualQuery). Every 30 s the spike reaches 280–350 ms, because HeapWalk locks the heap. The spikes grow with the number of regions, and the exact cadence (t=38.6, 48.7, 58.7…) gives the source away. To measure real hitches, run without the trace or with `LARECOMP_VK_PROF=1`. In a four-race GP without the trace (2026-12-06, RX 580), the average was 59.67 FPS, with 13 frames over 100 ms in 13 minutes, against 82 with the trace. Eleven of those 13 fall on course loads, with shader compiles. The other two fall exactly on the frames where `scripts/test-race.py` saves its screenshot (`--shots`, GPU readback and PNG). No in-race hitch remained that did not come from the test.
+
+**Investigation (history):** measure the oldest age, in lists, at which a retired list is still executed or called, to shorten the delay with a proven margin or cap it by bytes. Another option is to make calls resolve to the newest list recorded at the same guest address, as on the console. The original first question was: identify the call site of these allocations. A diagnostic build can record the runtime's `malloc` by file and line in a side table, or VMMap/WPR can be used with the maintainer's permission. New trace lines: `host` (programs, source, pipelines, private), `committed` (game window, outside it, heaps) and `default heap blocks`/`common 64K-1M sizes` every 30 s.
+
 ## Texture uploads at track entry (28 November 2026)
 
 The Windows combined build showed a 532 ms frame at the start of Berlin Byways in Moon Cup. In a separate scripted 50 cc Grand Prix test, rearranging the game's tiled texture data for Vulkan uploads took 26–27 ms of the slowest frame even with a warm shader cache. Copying all four 16-byte sectors of a complete 64-byte row together reduced that work to 10–11 ms. Partial rows use the original copy loop.

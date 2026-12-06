@@ -12,6 +12,7 @@
 // para a seleção avisam por mk8_cup_select), os montadores de caminho Course/%s e Course/%s/%s (f_700089ed04,
 // f_700089ec04) pedem o nome a mk8_course_folder, que devolve a pasta dela no lugar do nome da pista original.
 #include "rt.h"
+#include "romfs_paths.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -114,6 +115,33 @@ int mk8_cups_parse(const char *spec, uint8_t *entries, int capacity, const uint8
     return cups;
 }
 
+// The CTGP importer records a console index for each course in the cups it changes.
+// Slot records store the platform label at +4 and the course name at +8.
+static void apply_ctgp_platforms(int added) {
+    const char *overlay = getenv("MK8_ROMFS_OVERLAY");
+    char path[4096];
+    if (!overlay || !*overlay ||
+        snprintf(path, sizeof path, "%s/mk8-ctgp-platforms.bin", overlay) >= (int)sizeof path) return;
+    FILE *file = mk8_romfs_input(path);
+    if (!file) return;
+    uint8_t data[10 + 64];
+    size_t n = fread(data, 1, sizeof data, file);
+    bool complete = fgetc(file) == EOF && !ferror(file);
+    fclose(file);
+    if (!complete || n < 10 || memcmp(data, "CTGPPLT1", 8)) return;
+    unsigned first = data[8], cups = data[9];
+    if (n != 10 + 4 * cups) return;
+    if (!(first == 0 && cups == 16 && added == 0) &&
+        !(first == 12 && cups == 12 && added == 0) &&
+        !(first == MK8_CUPS_ORIGINAL && cups == 16 && added == 16)) return;
+    for (unsigned i = 0; i < 4 * cups; ++i)
+        if (data[10 + i] > 8) return;
+    for (unsigned i = 0; i < 4 * cups; ++i) {
+        uint32_t console = data[10 + i] ? 1460 + data[10 + i] : UINT32_MAX;
+        memcpy(g_cups + (first + i / 4) * MK8_CUP_BYTES + (i % 4) * 16 + 4, &console, sizeof console);
+    }
+}
+
 // At the end of the cup builder (f_70003f96b0): its object's 25 entries, the added cups after them and empty ones.
 // The game's reverse map (course ID -> cup, position) and its count stay as they are: each course keeps its own cup.
 void mk8_cups_built(uint64_t object) {
@@ -124,6 +152,7 @@ void mk8_cups_built(uint64_t object) {
     int added = mk8_cups_parse(spec, g_cups + MK8_CUPS_ORIGINAL * MK8_CUP_BYTES, MK8_CUPS_ADDED,
                                (const uint8_t *)(uintptr_t)(object + MK8_CUPS_REVERSE), g_ids, g_folders, g_cup_labels);
     if (added < 0) FATAL("[mk8:cups] MK8_CUPS_EXTRA inválido: %s\n", spec);
+    if (added >= 0) apply_ctgp_platforms(added);
     if (g_cups_object != object || g_cups_added != added) {
         LOG("[mk8:cups] %d entradas + %d copa(s) acrescentada(s) em área de %d (objeto %llx)\n", MK8_CUPS_ORIGINAL,
             added, MK8_CUPS_CAPACITY, (unsigned long long)object);

@@ -146,7 +146,10 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
             } else if key == "rumble_intensity" {
                 rumble = rumble_percent(value);
             } else if let Some(slot) = values.get_mut(key) {
-                let value = if matches!(key, "split_screen_60fps" | "eight_players") && value != "1"
+                let value = if matches!(
+                    key,
+                    "split_screen_60fps" | "eight_players" | "frame_skipping"
+                ) && value != "1"
                 {
                     "0"
                 } else if (key == "bloom" || key == "course_music") && value != "0" {

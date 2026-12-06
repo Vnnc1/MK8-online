@@ -11,7 +11,7 @@ existing course slots:
   contents.dat and version.txt; the courses are in the base RomFS), so the DLC stays optional;
 - layout 'dlc': the 12 Booster Course Pass cups take CTGP cups 1-12 and the base game stays original: with the DLC
   enabled, the 48 original courses and 48 CTGP courses at once; 'dlc-late' places CTGP cups 5-16 there instead;
-- per slot: the course folder (minus CTGP's own sound bank, the slot's stays), its music (N/F and variants), its
+- per slot: the course folder and its sound banks, its music (N/F and variants), its
   course picture; the cup icons; and the names in every language's message.sarc (the 4.0.1 file with CTGP's course
   and cup names written into the slot's labels; CTGP's own message.sarc, built for 3.0.3, is not used);
 - CTGP's title/menu music, menu sounds and Lakitu model (verified to load on 4.0.1);
@@ -37,20 +37,42 @@ TITLE = '0100152000022000'
 CT_COUNT = 64
 # CTGPDX.nro 1.1.1 (sha256 of the plugin): CT index -> CTGPText.msbt course-name label (5001xx) and origin prefix
 # (50000x: GP, GP2, GPDX, -, DKR, RMX), recovered by reading the plugin's ARM code statically (docs/STATUS.md).
-# None: the plugin builds that label in a way the static read did not resolve; a neutral name is used.
+# Labels below 500000 reuse the localized game names (DK Jungle, Mario Circuit and Rainbow Road).
 PLUGIN_111 = '66771c3c609330649e95c30226528880e060ad649eadaf37db0356044d351345'
 CT_NAMES = [
     (500100, 500002), (500102, None), (500141, None), (500103, None), (500105, 500000), (500131, None),
-    (500106, None), (500152, None), (None, 500002), (500108, None), (None, None), (500110, 500004), (500125, None),
-    (None, None), (500113, None), (500151, None), (500148, None), (500118, None), (500115, None), (500117, None),
+    (500106, None), (500152, None), (1448, 500002), (500108, None), (1406, None), (500110, 500004), (500125, None),
+    (1406, None), (500113, None), (500151, None), (500148, None), (500118, None), (500115, None), (500117, None),
     (500134, None), (500119, None), (500120, None), (500116, 500004), (500121, None), (500122, None), (500123, None),
     (500124, None), (500107, None), (500127, 500005), (500140, None), (500142, None), (500130, None), (500147, None),
     (500101, 500002), (500137, None), (500133, None), (500149, None), (500128, None), (500126, None),
     (500111, 500004), (500146, None), (500112, None), (500104, 500005), (500135, None), (500136, None),
     (500150, 500000), (500145, None), (500143, None), (500144, 500002), (500114, None), (500101, None),
-    (500139, 500002), (500132, None), (500101, None), (None, None), (500127, None), (500129, 500004), (500101, None),
-    (None, None), (500153, None), (500107, None), (500154, None), (500109, None),
+    (500139, 500002), (500132, None), (500101, None), (1416, None), (500127, None), (500129, 500004), (500101, None),
+    (1416, None), (500153, None), (500107, None), (500154, None), (500109, None),
 ]
+# Original consoles for the CTGP 1.1.1 cup order, per the mod's track credits.
+# These indices select MK8's existing localized console labels 1461–1468.
+CT_CONSOLES = {
+    1: (28, 54),                         # Wii
+    2: (2, 16, 42, 55, 61),              # GBA
+    3: (14, 41, 59, 62),                 # DS
+    4: (10, 21, 50, 58),                 # 3DS
+    5: (9, 18, 20, 35, 51),              # N64
+    6: (1, 5, 12, 24, 45, 56),           # SNES
+    7: (13, 60),                         # GCN
+}
+# The CTGP 1.1.1 soundtrack assignments that reuse songs already in MK8.
+# https://www.ctgpdx.com/credits
+CT_STOCK_MUSIC = {
+    0x02: 'Cnsw_33',            # GBA Broken Pier: GBA Boo Lake
+    0x05: 'Cnsw_22',            # SNES Mario Circuit 2: SNES Mario Circuit 3
+    0x0A: 'Cnsw_12',            # 3DS Mario Circuit: 3DS Toad Circuit
+    0x0D: 'GC_YOSHICIRCUIT',    # GCN Mario Circuit: GCN Yoshi Circuit
+    0x2B: 'SFC_RAINBOWROAD',    # RMX Rainbow Road 1: SNES Rainbow Road
+    0x2D: 'SFC_DONUTS_PLAIN3',  # SNES Donut Plains 2: SNES Donut Plains 3
+    0x3D: 'AGB_MARIO_CIRCUIT',  # GBA Luigi Circuit: GBA Mario Circuit
+}
 CTGP_CUP_LABEL = 700000  # 16 cups, 700000..700015, four CT courses each in order
 CTGP_CUP_ICONS = ['Boo', 'Blooper', 'Penguin', 'Packun', 'CloudFlower', 'SuperCrown', 'GrandStar', 'MultiMoon',
                   'SuperLeaf', 'Squid', 'Heart', 'ShineSprite', 'ExtraMushroom', 'IceFlower', 'PranksterComet', 'Coin']
@@ -124,11 +146,13 @@ COURSE_ORDER = [
 COURSE_IDS = {name: 16 + i for i, name in enumerate(COURSE_ORDER)}
 ADDED_CUP_LABEL = 30000     # the added cups' names: 30000 + cup
 ADDED_COURSE_LABEL = 31000  # the CT courses' names: 31000 + CT index, and + 100 the race intro's
-PLATFORM_LABELS = range(1461, 1469)  # Wii, GBA, DS, 3DS, N64, SNES, GCN, Tour: retro prefixes shown before a name
 # CTGP files verified to load on 4.0.1 outside the course slots (race-time-trial-ssw00gbi, -lzz6p1u3)
 EXTRAS = ['Audio/Resource/Stream/BGM_MENU_LOCAL.bfstm', 'Audio/Resource/Stream/BGM_MENU_SINGLE_MULTI.bfstm',
           'Audio/Resource/Stream/BGM_TITLE.bfstm', 'Audio/Resource/Stream/BGM_TITLE_SHORT.bfstm',
           'Audio/Static/StaticSysMenu.bars', 'RaceCommon/JugemObj/JugemObj.bfres']
+BGM_BANK = 'Audio/Static/BGM.bars'
+PACK_REVISION = 5
+CONSOLE_FILE = 'mk8-ctgp-platforms.bin'
 LANGUAGES = ['CNzh', 'EUde', 'EUen', 'EUes', 'EUfr', 'EUit', 'EUnl', 'EUpt', 'EUru', 'JPja', 'KRko', 'TWzh', 'USen',
              'USes', 'USfr']
 
@@ -834,7 +858,8 @@ def icon_rgb565(rgba, width, height, size, block_height, out_w, out_h):
                     r, g, b, n = r + pr * pa, g + pg * pa, b + pb * pa, n + 1
             r, g, b = r // (255 * n), g // (255 * n), b // (255 * n)
             at = _gob(x, y, out_w * 2, 2, block_height)
-            struct.pack_into('<H', surface, at, (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3))
+            # BNTX 0x0701 stores red in the low five bits, like the original cup textures.
+            struct.pack_into('<H', surface, at, (b >> 3) << 11 | (g >> 2) << 5 | (r >> 3))
     return bytes(surface)
 
 
@@ -899,10 +924,22 @@ def slots(layout='base'):
         for k, course in enumerate(courses):
             folders, label, music = course[0], course[1], course[2]
             picture = course[3] if len(course) > 3 else folders
+            ct = 4 * (c + LAYOUT_FIRST_CUP[layout]) + k
+            if layout == 'added' and ct == 0x3B:
+                # DS Rainbow Road uses the six-channel event of 3DS Rainbow Road.
+                folders = music = 'Cnsw_38'
             folders = folders if isinstance(folders, tuple) else (folders,)
             music = music if isinstance(music, tuple) else (music,)
-            out.append((4 * (c + LAYOUT_FIRST_CUP[layout]) + k, c, folders, label, music, picture))
+            out.append((ct, c, folders, label, music, picture))
     return out
+
+
+def console_data(layout):
+    """First destination cup, cup count, then one console index per course in cup order."""
+    consoles = {ct: console for console, tracks in CT_CONSOLES.items() for ct in tracks}
+    first = {'base': 0, 'dlc': 12, 'dlc-late': 12, 'added': 25}[layout]
+    return b'CTGPPLT1' + bytes((first, len(LAYOUTS[layout]))) + bytes(
+        consoles.get(ct, 0) for ct, *_ in slots(layout))
 
 
 def rename_folder(source, target, attempts=20):
@@ -922,24 +959,6 @@ def added_folder(ct):
     return f'CTGP{ct + 1:02d}'
 
 
-def barslist_renamed(data, old, new):
-    """A course's sound bank list (ARSL) under another course name: Course_<old> and its own bank Course_<old>.bars
-    become Course_<new> and Course_<new>.bars; the other banks stay."""
-    if data[:6] != b'ARSL\xff\xfe' or struct.unpack_from('<HI', data, 6) != (1, 0):
-        raise PackError('barslist inválido')
-    count = struct.unpack_from('<I', data, 12)[0]
-    strings = data[16 + 4 * count:].split(b'\0')[:count + 1]
-    if len(strings) != count + 1 or strings[0] != f'Course_{old}'.encode():
-        raise PackError('barslist inesperado')
-    rename = {f'Course_{old}'.encode(): f'Course_{new}'.encode(), f'Course_{old}.bars'.encode(): f'Course_{new}.bars'.encode()}
-    strings = [rename.get(s, s) for s in strings]
-    offsets, at = [], len(strings[0]) + 1
-    for s in strings[1:]:
-        offsets.append(at)
-        at += len(s) + 1
-    return (data[:16] + b''.join(struct.pack('<I', o) for o in offsets) + b''.join(s + b'\0' for s in strings))
-
-
 def barslist(name, own=True):
     """A course's sound bank list (ARSL), as the game's: Course_<name>, then its banks (its own .bars, when it has
     one, and Course.bars)."""
@@ -950,6 +969,33 @@ def barslist(name, own=True):
         at += len(s) + 1
     head = b'ARSL\xff\xfe' + struct.pack('<HII', 1, 0, len(offsets)) + b''.join(struct.pack('<I', o) for o in offsets)
     return head + b''.join(s + b'\0' for s in strings)
+
+
+def course_audio_file(path, directory):
+    return path.parent == directory and (path.name == 'Course.bars' or
+        (path.name.startswith('Course_') and path.suffix in ('.bars', '.barslist')))
+
+
+def plan_course_audio(files, source, borrowed, destination, ct, layout):
+    banks = sorted(path for path in source.glob('Course_*.bars') if path.is_file())
+    named = source / f'Course_CT_{ct:02X}.bars'
+    bank = named if named.is_file() else banks[0] if len(banks) == 1 else None
+    if bank is None and banks:
+        raise PackError(f'Bancos de áudio ambíguos em {source.name}')
+    directory = f'Course/{destination}/'
+    common = source / 'Course.bars'
+    if not common.is_file():
+        common = borrowed / 'Course.bars'
+    if common.is_file():
+        files[directory + common.name] = common
+    for alias in dict.fromkeys((destination, borrowed.name)):
+        files[directory + f'Course_{alias}.barslist'] = barslist(alias, bank is not None)
+        filename = f'Course_{alias}.bars'
+        if bank is not None:
+            files[directory + filename] = bank
+        elif layout != 'added' and (borrowed / filename).is_file():
+            # Stock sound IDs can request the old slot bank directly, even with a common-only list.
+            files[directory + filename] = struct.pack('<4sIHHI', b'BARS', 16, 0xfeff, 0x0101, 0)
 
 
 def cups_extra():
@@ -973,10 +1019,10 @@ def _retag(old, new):
 def messages_added(target, ctgp_sarc, fallback):
     """The 4.0.1 message.sarc of one language with the added cups' and CT courses' names as new labels (the
     game's own texts unchanged); the race intro's form takes the tags of the game's (label 1501)."""
-    names, cups = ctgp_names(ctgp_sarc if Path(ctgp_sarc).is_file() else fallback)
     parsed = sarc_read(Path(target).read_bytes())
     common = next(blob for name, _, _, blob, _ in parsed['files'] if name == 'Common.msbt')
     labels, texts = msbt_read(common)
+    names, cups = ctgp_names(ctgp_sarc, fallback, {int(k): texts[v].rstrip('\0') for k, v in labels.items() if k.isdigit()})
     intro = texts[labels['1501']] if '1501' in labels else ''
     values = {str(ADDED_CUP_LABEL + c): cups[c] for c in range(16)}
     for ct in range(CT_COUNT):
@@ -985,28 +1031,77 @@ def messages_added(target, ctgp_sarc, fallback):
     return sarc_write(parsed, {'Common.msbt': msbt_add(common, values)})
 
 
-def plan_added(title, romfs, notes=None):
+def omit_music_prefetch(romfs, files, streams):
+    """Keep each stream's event metadata and let the game read its opening blocks from the stream."""
+    bank_path = romfs / BGM_BANK
+    if not streams or not bank_path.is_file():
+        return
+    bank = bytearray(bank_path.read_bytes())
+    if len(bank) < 16 or bank[:4] != b'BARS' or bank[8:12] != b'\xff\xfe\x01\x01':
+        raise PackError('Banco de música BARS inválido')
+    size, count = struct.unpack_from('<I4xI', bank, 4)
+    end = 16 + count * 12
+    if size != len(bank) or end > size:
+        raise PackError('Banco de música BARS truncado')
+    changed = False
+    for entry in range(16 + count * 4, end, 8):
+        meta, audio = struct.unpack_from('<II', bank, entry)
+        if audio == 0xffffffff:
+            continue
+        if not end <= audio <= size - 4:
+            raise PackError('Áudio fora do banco BARS')
+        if bank[audio:audio + 4] != b'FSTP':
+            continue
+        if not end <= meta <= size - 28 or bank[meta:meta + 4] != b'AMTA':
+            raise PackError('Metadados de música AMTA inválidos')
+        length = struct.unpack_from('<I', bank, meta + 8)[0]
+        strings = meta + struct.unpack_from('<I', bank, meta + 24)[0]
+        if not meta + 28 <= strings <= meta + length - 9 or meta + length > size or bank[strings:strings + 4] != b'STRG':
+            raise PackError('Nomes de música fora do banco AMTA')
+        start = strings + 8
+        stop = bank.find(b'\0', start, meta + length)
+        if stop < 0:
+            raise PackError('Nome de música inválido no banco AMTA')
+        if bytes(bank[start:stop]) in streams:
+            struct.pack_into('<I', bank, entry + 4, 0xffffffff)
+            changed = True
+    if changed:
+        files[BGM_BANK] = bytes(bank)
+
+
+def course_music(ct_romfs, base_stream, index, kind, stock_music):
+    custom = ct_romfs / f'Audio/Resource/Stream/pBGM_CT_{index:02X}_{kind}.bfstm'
+    if custom.is_file():
+        return custom
+    if index in stock_music:
+        stock = base_stream / f'pBGM_{stock_music[index]}_{kind}.bfstm'
+        if stock.is_file():
+            return stock
+        raise PackError(f'Música original ausente no RomFS: {stock.name}')
+    return None
+
+
+def plan_added(title, romfs, stock_music, notes=None):
     """The 'added' layout's overlay files (see LAYOUTS). Expects plan's validation done."""
-    ct_romfs, files = title / 'romfs', {}
-    for ct, _, folders, _, _, _ in slots('added'):
+    ct_romfs, files = title / 'romfs', {CONSOLE_FILE: console_data('added')}
+    base_stream = romfs / 'Audio/Resource/Stream'
+    streams = set()
+    for ct, _, folders, _, music_bases, _ in slots('added'):
         src, borrowed, name = ct_romfs / f'Course/CT_{ct:02X}', romfs / 'Course' / folders[0], added_folder(ct)
-        for tree, skip in ((borrowed, ()), (src, (f'Course_CT_{ct:02X}.bars', f'Course_CT_{ct:02X}.barslist'))):
+        for tree in (borrowed, src):
             for path in sorted(tree.rglob('*')):
-                if path.is_file() and path.name not in skip:
+                if path.is_file() and not course_audio_file(path, tree):
                     files[f'Course/{name}/{path.relative_to(tree).as_posix()}'] = path
-        bank = borrowed / f'Course_{folders[0]}.bars'  # (the course's own sound bank, under its new name as well)
-        if bank.is_file():
-            files[f'Course/{name}/Course_{name}.bars'] = bank
-        listed = borrowed / f'Course_{folders[0]}.barslist'
-        files[f'Course/{name}/Course_{name}.barslist'] = (
-            barslist_renamed(listed.read_bytes(), folders[0], name) if listed.is_file() else barslist(name, bank.is_file()))
+        plan_course_audio(files, src, borrowed, name, ct, 'added')
         for kind in ('N', 'F'):
-            music = ct_romfs / f'Audio/Resource/Stream/pBGM_CT_{ct:02X}_{kind}.bfstm'
-            if music.is_file():
+            music = course_music(ct_romfs, base_stream, ct, kind, stock_music)
+            if music is not None:
                 files[f'Audio/Resource/Stream/{name}_{kind}.bfstm'] = music
+                streams.update(f'pBGM_{base}_{kind}'.encode() for base in music_bases)
         pict = ct_romfs / f'UI/cmn/menu/ym_CoursePict_CT_{ct:02X}_00^u.bntx'
         if pict.is_file():
             files[f'UI/cmn/menu/ym_CoursePict_{name}_00^u.bntx'] = pict
+    omit_music_prefetch(romfs, files, streams)
     if (romfs / 'UI/cmn/menu.sarc').is_file():
         icons = [ct_romfs / f'UI/cmn/race/ym_CupIcon{CTGP_CUP_ICONS[c]}_130x130^h.bntx' for c in range(16)]
         files['UI/cmn/menu.sarc'] = cup_select_add_icons((romfs / 'UI/cmn/menu.sarc').read_bytes(), icons, 25, 24,
@@ -1030,28 +1125,35 @@ def plan(title, romfs, layout='base', notes=None):
                 raise PackError(f'CTGP incompleto: Course/CT_{i:02X}/{name}')
     if not (romfs / 'Course/Gu_FirstCircuit/course_model.szs').is_file():
         raise PackError('RomFS do MK8 4.0.1 não encontrado.')
+    plugin = ct_romfs / 'skyline/plugins/CTGPDX.nro'
+    stock_music = CT_STOCK_MUSIC if plugin.is_file() and sha256(plugin) == PLUGIN_111 else {}
     if layout == 'added':
-        return plan_added(title, romfs, notes)
-    files = {}
+        return plan_added(title, romfs, stock_music, notes)
+    files = {CONSOLE_FILE: console_data(layout)}
     stream = romfs / 'Audio/Resource/Stream'
+    streams = set()
     for ct, cup, folders, label, music, picture in slots(layout):
         src = ct_romfs / f'Course/CT_{ct:02X}'
         for folder in folders:
-            if not (romfs / 'Course' / folder).is_dir():
+            borrowed = romfs / 'Course' / folder
+            if not borrowed.is_dir():
                 raise PackError(f'Vaga ausente no 4.0.1: {folder}')
             for path in sorted(src.rglob('*')):
-                if path.is_file() and path.name not in (f'Course_CT_{ct:02X}.bars', f'Course_CT_{ct:02X}.barslist'):
+                if path.is_file() and not course_audio_file(path, src):
                     files[f'Course/{folder}/{path.relative_to(src).as_posix()}'] = path
+            plan_course_audio(files, src, borrowed, folder, ct, layout)
         for base in music:
             # the slot's every music stream (N, F, LAP2, REPLAY...) plays CTGP's normal or final-lap theme
             for target in sorted(stream.glob(f'pBGM_{base}_*.bfstm')):
                 kind = 'F' if target.stem.endswith('_F') else 'N'
-                ct_music = ct_romfs / f'Audio/Resource/Stream/pBGM_CT_{ct:02X}_{kind}.bfstm'
-                if ct_music.is_file():
+                ct_music = course_music(ct_romfs, stream, ct, kind, stock_music)
+                if ct_music is not None:
                     files[f'Audio/Resource/Stream/{target.name}'] = ct_music
+                    streams.add(target.stem.encode())
         pict = ct_romfs / f'UI/cmn/menu/ym_CoursePict_CT_{ct:02X}_00^u.bntx'
         if pict.is_file() and (romfs / f'UI/cmn/menu/ym_CoursePict_{picture}_00^u.bntx').is_file():
             files[f'UI/cmn/menu/ym_CoursePict_{picture}_00^u.bntx'] = pict
+    omit_music_prefetch(romfs, files, streams)
     for c, (_, icon, _) in enumerate(LAYOUTS[layout]):
         for variant in ICON_VARIANTS:
             src = ct_romfs / f'UI/cmn/race/ym_CupIcon{CTGP_CUP_ICONS[c + LAYOUT_FIRST_CUP[layout]]}{variant}'
@@ -1073,16 +1175,23 @@ def plan(title, romfs, layout='base', notes=None):
     return files
 
 
-def ctgp_names(ctgp_sarc):
+def ctgp_text(ctgp_sarc):
     files = {name: blob for name, _, _, blob, _ in sarc_read(Path(ctgp_sarc).read_bytes())['files']}
     if 'CTGPText.msbt' not in files:
         raise PackError('CTGPText.msbt ausente no message.sarc do CTGP')
     labels, texts = msbt_read(files['CTGPText.msbt'])
-    text = {int(k): texts[v].rstrip('\0') for k, v in labels.items() if k.isdigit()}
+    return {int(k): texts[v].rstrip('\0') for k, v in labels.items() if k.isdigit() and
+            texts[v].rstrip('\0') and not texts[v].startswith('-')}
+
+
+def ctgp_names(ctgp_sarc, fallback, common):
+    text = ctgp_text(fallback)
+    if ctgp_sarc != fallback and Path(ctgp_sarc).is_file():
+        text.update(ctgp_text(ctgp_sarc))
     names = []
     for i, (name, prefix) in enumerate(CT_NAMES):
-        value = text.get(name) if name else None
-        if not value or value.startswith('-'):
+        value = (common if name < 500000 else text).get(name)
+        if not value:
             value = f'CTGP {i + 1:02d}'
         elif prefix in (500000, 500001, 500002, 500004, 500005) and text.get(prefix):
             value = f'{text[prefix]} {value}'
@@ -1093,11 +1202,11 @@ def ctgp_names(ctgp_sarc):
 
 def messages(target, ctgp_sarc, fallback, layout='base'):
     """The 4.0.1 message.sarc of one language with CTGP's course and cup names in the slots' labels."""
-    names, cups = ctgp_names(ctgp_sarc if Path(ctgp_sarc).is_file() else fallback)
     parsed = sarc_read(Path(target).read_bytes())
     common = next(blob for name, _, _, blob, _ in parsed['files'] if name == 'Common.msbt')
-    # (the retro prefixes, Wii, GBA..., belong to the base game's slots: emptied only when CTGP takes them)
-    values = {str(label): '' for label in PLATFORM_LABELS} if layout == 'base' else {}
+    labels, texts = msbt_read(common)
+    names, cups = ctgp_names(ctgp_sarc, fallback, {int(k): texts[v].rstrip('\0') for k, v in labels.items() if k.isdigit()})
+    values = {}
     for c, (cup_label, _, _) in enumerate(LAYOUTS[layout]):
         values[str(cup_label)] = cups[c + LAYOUT_FIRST_CUP[layout]]
     for ct, _, _, label, _, _ in slots(layout):
@@ -1133,7 +1242,7 @@ def build(title, romfs, output, link=True, layout='base'):
             record[rel] = {'bytes': target.stat().st_size}
         plugin = title / 'romfs/skyline/plugins/CTGPDX.nro'
         manifest = {
-            'schema': 1, 'kind': 'ctgp-deluxe', 'title': TITLE, 'source': str(title),
+            'schema': 1, 'revision': PACK_REVISION, 'kind': 'ctgp-deluxe', 'title': TITLE, 'source': str(title),
             'plugin_sha256': sha256(plugin) if plugin.is_file() else None,
             'names_verified': sha256(plugin) == PLUGIN_111 if plugin.is_file() else False,
             'layout': layout, 'courses': len(slots(layout)),
@@ -1142,7 +1251,7 @@ def build(title, romfs, output, link=True, layout='base'):
         }
         if layout == 'added':
             manifest['cups_extra'] = cups_extra()  # (the launcher gives it to the game as MK8_CUPS_EXTRA)
-        manifest['identity'] = hashlib.sha256(json.dumps({k: manifest[k] for k in ('plugin_sha256', 'layout', 'files')},
+        manifest['identity'] = hashlib.sha256(json.dumps({k: manifest[k] for k in ('plugin_sha256', 'layout', 'revision', 'files')},
                                                          sort_keys=True).encode()).hexdigest()
         (stage / 'manifest.json').write_text(json.dumps(manifest, indent=1), encoding='utf-8')
         rename_folder(stage, output)

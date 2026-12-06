@@ -6,6 +6,13 @@ O MK8-online é **experimental**: ele chega ao menu, completa corridas e já rod
 
 Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá para testar · **[validação]** funciona em teste, falta provar no uso real.
 
+## Candidata 0.7.1
+
+- **[validação] Correções da 0.7.1.** Falta conferir em uso real: busca mundial do Nextendo no Windows (#252, #271, #303), corrida numa GPU Maxwell (#157, #234, #246), pacote DLC de um relator (#257) e preparação nova no Debian 13 (#258, #298).
+- **[visível] Controles com a Steam aberta.** Dois controles Xbox viram um só e o Pro Controller deixa de responder no jogo (#278, #291, #296). O runtime reconcilia de propósito os pads virtuais da Steam Input. Aguardando o teste A/B da #278 antes de mudar.
+- **[visível] Vibração chacoalhando no drift roxo** (#241). Proposta: segurar o pico e limitar a taxa de envio nos controles com motores comuns. Precisa de medição com pad virtual e de um controle Xbox físico.
+- **[visível] Mii 3D ausente nos lobbies** (#301). Aguardando o relatório do relator.
+
 ## Candidata 0.7.0
 
 - **Instalação pelo launcher.** Começar pelos arquivos do jogo e usar uma única ação para instalar as ferramentas que faltam e preparar o jogo. As atualizações da 0.6.5 recompilaram a biblioteca incompatível no Windows e no Linux. O pacote Windows também reaproveitou uma biblioteca compatível em uma atualização só do runtime.

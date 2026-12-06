@@ -25,6 +25,10 @@ pub struct Request {
     #[serde(default)]
     pub nextendo: bool,
     #[serde(default)]
+    pub nextendo_romfs_mods: bool,
+    #[serde(default)]
+    pub skip_romfs_mods: bool,
+    #[serde(default)]
     pub nextendo_session: Option<String>,
 }
 
@@ -209,6 +213,35 @@ pub fn run() -> Result<i32> {
         return Err("validate game mode: Nextendo não pode usar uma sala LAN/Steam.".into());
     }
     std::env::remove_var("MK8_NEXTENDO_CREDENTIAL");
+    std::env::remove_var("MK8_NEXTENDO_ROMFS_MODS");
+    if request.nextendo && request.nextendo_romfs_mods {
+        if !request.install.nextendo_romfs_mods_supported {
+            return Err("Atualize a build do jogo para usar mods no Nextendo.".into());
+        }
+        std::env::set_var("MK8_NEXTENDO_ROMFS_MODS", "1");
+    }
+    if request.skip_romfs_mods {
+        // The runtime supports an explicit RomFS folder in place of the managed mods.
+        let empty = request.local.join(".offline-no-romfs");
+        match std::fs::create_dir(&empty) {
+            Ok(()) => (),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
+            Err(error) => return Err(error.to_string()),
+        }
+        let meta = empty
+            .symlink_metadata()
+            .map_err(|error| error.to_string())?;
+        if !meta.is_dir()
+            || crate::romfs_mods::is_link(&meta)
+            || std::fs::read_dir(&empty)
+                .map_err(|error| error.to_string())?
+                .next()
+                .is_some()
+        {
+            return Err("Pasta vazia de recuperação de mods inválida.".into());
+        }
+        std::env::set_var("RECOMP_MOD_DIR", empty);
+    }
     let mut game = if request.nextendo {
         if let Some(name) = request.nextendo_session.as_ref() {
             std::env::set_var("MK8_NEXTENDO_SESSION", name);
@@ -369,6 +402,16 @@ pub fn nextendo_refusal_code(log: &str) -> Option<&str> {
     .then_some(code)
 }
 
+pub fn nextendo_startup_timeout(log: &str) -> bool {
+    log.lines()
+        .any(|line| line == "OAuth accepted; NEX token unavailable.")
+        && log.lines().any(|line| {
+            line.strip_prefix("[nextendo] refresh: no answer (")
+                .is_some_and(|reason| reason.contains("timed out") || reason.contains("timeout"))
+                || line == "[nextendo] game token: no answer 0"
+        })
+}
+
 pub fn nextendo_message(reason: &str, language: &str) -> String {
     let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
     match reason {
@@ -437,6 +480,15 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
             )
         ));
     }
+    if nextendo_startup_timeout(log)
+        && log.contains("[nextendo] game token: not requested (the sign-in refresh failed)")
+    {
+        return Some(pick(
+            "O Nextendo não respondeu a tempo ao renovar a sessão salva. Tente novamente ou inicie offline.",
+            "Nextendo did not respond in time to refresh the saved sign-in. Try again or start offline.",
+            "Nextendo no respondió a tiempo para renovar la sesión guardada. Inténtalo de nuevo o inicia sin conexión.",
+        ).to_owned());
+    }
     // (runtime/mk8/net/nextendo_probe.c: signed in, but Nextendo gave no game token in time, #125)
     if log.contains("OAuth accepted; NEX token unavailable.") {
         return Some(pick(
@@ -475,7 +527,7 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
 
 #[cfg(test)]
 mod tests {
-    use super::{exit_reason, nextendo_message, nextendo_refusal_code};
+    use super::{exit_reason, nextendo_message, nextendo_refusal_code, nextendo_startup_timeout};
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -510,6 +562,29 @@ mod tests {
             }
             assert!(cmd.status().unwrap().success());
         }
+    }
+
+    #[test]
+    fn detects_startup_timeouts_before_or_during_the_game_token_request() {
+        let ended = "OAuth accepted; NEX token unavailable.\n";
+        let refresh = "[nextendo] refresh: no answer (read timed out)";
+        let log = format!(
+            "{refresh}\n[nextendo] game token: not requested (the sign-in refresh failed)\n{ended}"
+        );
+        assert!(nextendo_startup_timeout(&log));
+        assert!(exit_reason(&log, Some(2), "en")
+            .unwrap()
+            .contains("refresh the saved sign-in"));
+        assert!(nextendo_startup_timeout(&format!(
+            "[nextendo] game token: no answer 0\n{ended}"
+        )));
+        assert!(!nextendo_startup_timeout(refresh));
+        assert!(!nextendo_startup_timeout(&format!(
+            "[nextendo] refresh: server answered 401 (session ended)\n{ended}"
+        )));
+        assert!(!nextendo_startup_timeout(&format!(
+            "[nextendo] game token: server answered 403\n{ended}"
+        )));
     }
 
     #[test]

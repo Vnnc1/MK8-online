@@ -176,11 +176,11 @@ Para mudar um mapeamento, selecione o comando em **Configurações → Configura
 4. Mantenha o launcher aberto para reutilizar a autorização em memória. Para sair da conta em **Online → Nextendo**, feche o jogo primeiro.
 5. No Mario Kart, abra **Online Play → Mundial → Corrida**.
 
-As sessões Nextendo usam as pistas originais; o CTGP fica desativado na sessão. A reconexão é experimental. Se o Nextendo retornar `discord_unlinked`, use **Online → Nextendo → Gerenciar conta** para vincular o Discord à mesma conta e tente **Iniciar jogo** novamente.
+Desative o CTGP Deluxe para jogar no Nextendo. Se o Nextendo não responder a tempo ao usar **Iniciar jogo**, o launcher abre offline e preserva a tentativa nos logs. A reconexão é experimental. Se o Nextendo retornar `discord_unlinked`, use **Online → Nextendo → Gerenciar conta** para vincular o Discord à mesma conta e tente **Iniciar jogo** novamente.
 
 ## Salas Steam com amigos
 
-Cada jogador precisa do próprio jogo preparado (mesma versão 4.0.1, mesmo estado de DLC e CTGP), de um Mii e da Steam aberta. Abra **Online → Steam** para ver convites e salas. A Steam mostra o launcher como **Spacewar** (AppID 480, o aplicativo de testes da Steam). O launcher lista as salas de MK8-online de amigos conforme a presença deles na Steam fica disponível. Escolha **Entrar** ou aceite um convite para se conectar à sala Steam antes de o anfitrião aparecer na lista LAN do jogo.
+Cada jogador precisa do próprio jogo preparado (mesma versão 4.0.1 e configuração de DLC, com CTGP Deluxe desativado), de um Mii e da Steam aberta. Abra **Online → Steam** para ver convites e salas. A Steam mostra o launcher como **Spacewar** (AppID 480, o aplicativo de testes da Steam). O launcher lista as salas de MK8-online de amigos conforme a presença deles na Steam fica disponível. Escolha **Entrar** ou aceite um convite para se conectar à sala Steam antes de o anfitrião aparecer na lista LAN do jogo.
 
 1. Como anfitrião, escolha **Online → Steam → Criar sala**, depois **Convidar** ao lado do amigo em **Amigos da Steam**, ou use **Convidar pela Steam**. O jogo do anfitrião abre e cria a sala LAN.
 2. **Amigo:** aceite o convite no launcher (**Aceitar**), no chat da Steam ou com **Entrar** na sala do amigo e escolha **um ou dois jogadores locais**. O jogo abre a lista de salas LAN e entra; com dois jogadores, o segundo se registra e escolhe o Mii antes.
@@ -209,13 +209,19 @@ O CTGP Deluxe 1.1.1 foi feito para o MK8 3.0.3. O MK8-online adapta seus recurso
    - **No lugar das copas do DLC** — 48 pistas ao lado das 48 originais; requer o Booster Course Pass.
 3. Em **Jogar → Conteúdo adicional → CTGP Deluxe**, ligue o interruptor depois que o launcher verificar a importação. Uma nova importação começa desativada. Desligue o interruptor para jogar o jogo original. Com o CTGP ligado, o jogo usa saves próprios, criados uma vez como cópia dos seus.
 
-Nas salas Steam, todos precisam do mesmo estado de CTGP. Os menus próprios e o botão aleatório do CTGP não estão disponíveis; os fantasmas de staff são os da pista original; as sessões online usam as copas do jogo. O MK8-online não distribui o CTGP.
+Com o CTGP Deluxe ativado, **Iniciar jogo** abre offline e mantém a configuração da DLC. Os menus próprios e o botão aleatório do CTGP não estão disponíveis. Os fantasmas de staff são os da pista original. O MK8-online não distribui o CTGP.
+
+Se você importou o pacote antes da 0.7.1, selecione a mesma pasta extraída do CTGP em **Importar novamente…** para atualizar as cores das copas, músicas, nomes localizados das pistas e rótulos dos consoles. Seu save do CTGP é preservado.
 
 ## Mods de RomFS
 
-Mods que só substituem arquivos do jogo (texturas, modelos, músicas, layouts) para o MK8 Deluxe 4.0.1 podem ser instalados à mão. Coloque os arquivos extraídos do mod em `<pasta de dados>/user-no-mii/mods/<nome do mod>/romfs/`, com os mesmos caminhos do RomFS do jogo. No jogo, abra **F1 → Configurações → Mods**, mude **Show** para **Installed**, selecione o mod, ative-o, feche e abra o jogo de novo. Para voltar aos arquivos originais, desative o mod e reinicie. Quando vários mods substituem o mesmo arquivo, vale o que estiver mais abaixo na lista de Mods.
+Use mods feitos para o MK8 Deluxe 4.0.1. Em **Jogar → Conteúdo adicional → Mods RomFS**, escolha **Instalar de um ZIP**, informe um nome e selecione o ZIP. Ele pode conter uma pasta `romfs/` ou pastas de recursos como `Driver/`, `Audio/` e `Model/`, inclusive dentro de outra pasta. Mods novos começam desativados. **Abrir pasta de mods** também permite instalar manualmente em `<nome do mod>/romfs/`.
 
-Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. As sessões do Nextendo começam sem os mods instalados. As salas Steam comparam o DLC e o CTGP, mas não os mods instalados à mão, então combine com os amigos. Para o CTGP Deluxe, use o importador acima.
+Use a tabela para ativar, renomear, excluir ou mudar a ordem dos mods. As mudanças valem na próxima execução. Os mods mais abaixo têm prioridade quando substituem o mesmo arquivo. Quando uma falha deixa um registro de mods, o launcher tenta reproduzi-la automaticamente até a tela de título, offline e num perfil de teste. Ele desativa o mod ou a combinação que conseguiu isolar e mostra o resultado com a opção **Abrir log**. Se o teste não isolar a falha, a mensagem lista todos os mods ativos que foram desativados para recuperar o jogo. Falhas durante uma corrida ou online podem exigir o cenário original para reprodução.
+
+Com Nextendo disponível e mods RomFS ativos, **Iniciar jogo** oferece a opção de carregá-los ou iniciar sem mods. **Não mostrar novamente** guarda a escolha. Use **Configurações → Configurações do launcher → Restaurar pergunta sobre mods no Nextendo** para voltar a perguntar. **Iniciar offline** carrega os mods ativos. Use apenas mods cosméticos no Nextendo. [Termos do Nextendo](https://nextendo.network/tos)
+
+Só arquivos de RomFS são carregados: patches de ExeFS, patches IPS, cheats e plugins executáveis não funcionam. Um mod que troca o layout do menu (`UI/cmn/common.sarc` ou `menu.sarc`) desliga a entrada nativa do Menu do launcher enquanto estiver ativo. Combine os mods instalados à mão com seus amigos da Steam. Para o CTGP Deluxe, use o importador acima.
 
 ## Fontes do console
 
@@ -246,4 +252,4 @@ Se o jogo travar, deixe a janela aberta e volte ao launcher com **Alt+Tab**. Use
 | Lista de amigos Steam vazia ou falta `SteamAPI_SteamFriends_v017` | Veja [DLL Steam](#salas-steam-com-amigos). |
 | `discord_unlinked` no Nextendo | Vincule o Discord à mesma conta Nextendo e tente de novo. |
 | O controle não responde | Informe o modelo e o tipo de conexão junto com o relatório de **Suporte**. |
-| Linux: **Ferramentas** diz que o Python 3.12 não foi encontrado | Instale o Python 3.12 (Ubuntu: `python3.12 python3.12-venv`; Arch/CachyOS: `python312` do AUR, pyenv ou uv) ou defina `MK8_PYTHON312` com o caminho dele e reabra o launcher. |
+| Linux: **Ferramentas** diz que o Python 3.12 não foi encontrado | Desde a 0.7.1, o launcher baixa um Python 3.12 privado quando o sistema não tem um. Se o erro aparecer, confira a conexão, ou defina `MK8_PYTHON312` com o caminho de um Python 3.12 e reabra o launcher. |

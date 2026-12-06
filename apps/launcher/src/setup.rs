@@ -138,12 +138,26 @@ fn find_python312() -> Result<PathBuf, String> {
 
 #[cfg(target_os = "linux")]
 pub fn steps(root: &Path) -> Result<Vec<Step>, String> {
-    let python = find_python312()?;
-    Ok(vec![Step::new(
-        "Ferramentas Linux",
-        python,
-        &[&"-u", &root.join("scripts/setup-linux.py")],
-    )])
+    let script = root.join("scripts/setup-linux.py");
+    let standalone = crate::python_standalone::interpreter(root);
+    let mut steps = Vec::new();
+    let python = match find_python312() {
+        Ok(python) => python,
+        // An explicit choice that is not Python 3.12 stays an error the player can fix.
+        Err(error) if std::env::var_os("MK8_PYTHON312").is_some() => return Err(error),
+        Err(_) if crate::python_standalone::ready(&standalone) => standalone,
+        // (#298) Debian 13 and others ship only a newer Python: fetch the pinned standalone 3.12.
+        Err(_) => {
+            steps.push(Step::new(
+                "Python 3.12 local (python-build-standalone verificado)",
+                std::env::current_exe().map_err(|e| e.to_string())?,
+                &[&"--setup-python", &root],
+            ));
+            standalone
+        }
+    };
+    steps.push(Step::new("Ferramentas Linux", python, &[&"-u", &script]));
+    Ok(steps)
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -275,6 +289,32 @@ impl Setup {
             step.args.push("--reinstall".into());
         }
         self.start_steps_guarded(root, local, vec![step], &local.join("ctgp.log"))
+    }
+
+    pub fn start_mod_import(
+        &mut self,
+        root: &Path,
+        local: &Path,
+        package: &Path,
+        target: &Path,
+    ) -> Result<(), String> {
+        let python = local_python(root);
+        if !python.is_file() {
+            return Err("Prepare as ferramentas antes de instalar um mod.".into());
+        }
+        let step = Step::new(
+            "Instalação de mod RomFS",
+            python,
+            &[
+                &"-I",
+                &"-u",
+                &"-c",
+                &include_str!("../../../toolchain/import_mod.py"),
+                &package,
+                &target,
+            ],
+        );
+        self.start_steps_guarded(root, local, vec![step], &local.join("mods-import.log"))
     }
 
     fn start_steps_guarded(

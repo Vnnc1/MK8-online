@@ -82,9 +82,13 @@ int main(void) {
     // Every Pascal GPU: GTX 1080 Ti, 1070 Ti, 1060 (GP104 and GP106), 1050 Ti, GT 1030, Tesla P100.
     for (unsigned i = 0; i < 7; i++)
         assert(mk8_use_texture_size_hoist(0x10de, (uint32_t[]){0x1b06, 0x1b82, 0x1b84, 0x1c03, 0x1c82, 0x1d01, 0x15f8}[i]));
-    // GTX 970 and Quadro M4000M (Maxwell), Volta, Turing and later keep the original shader.
+    // Every Maxwell GPU: 840M and 940MX (#246, #234), MX130, GTX 750 Ti, 970, M4000M, 960 (#157), 950, 980 Ti.
+    for (unsigned i = 0; i < 9; i++)
+        assert(mk8_use_texture_size_hoist(0x10de, (uint32_t[]){0x1341, 0x134d, 0x174d, 0x1380, 0x13c2, 0x13f9,
+                                                               0x1406, 0x1402, 0x17c8}[i]));
+    // Kepler, Volta, Turing and later keep the original shader.
     for (unsigned i = 0; i < 5; i++)
-        assert(!mk8_use_texture_size_hoist(0x10de, (uint32_t[]){0x13c2, 0x13f9, 0x1d81, 0x1e04, 0x2684}[i]));
+        assert(!mk8_use_texture_size_hoist(0x10de, (uint32_t[]){0x1187, 0x133f, 0x1d81, 0x1e04, 0x2684}[i]));
 #endif
     ShaderInfo *si = translate(true, 1, true);
     const char *main_fn = strstr(si->msl, "void main() {"), *loop = strstr(si->msl, "  for (uint guard");

@@ -36,7 +36,7 @@ class InstalledMods(unittest.TestCase):
                 asset(folder,path,content)
             def run(*args, **env):
                 clean = dict(os.environ, RECOMP_MOD_DIR='', MK8_ROMFS_OVERLAY='', MK8_NEXTENDO_TEST='0',
-                             MK8_SETTINGS_EXPERIMENT='0', MK8_SETTINGS_ROMFS='')
+                             MK8_NEXTENDO_ROMFS_MODS='0', MK8_SETTINGS_EXPERIMENT='0', MK8_SETTINGS_ROMFS='')
                 result = subprocess.run([str(exe),*args], cwd=cwd, env={**clean,**env}, capture_output=True,text=True)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             run('enable')  # Discover installed folders off by default, then toggle through the real Mods service.
@@ -50,6 +50,7 @@ class InstalledMods(unittest.TestCase):
             run('read','NewFolder/Sample.bin','added')
             run('read',path,'explicit',RECOMP_MOD_DIR='explicit')
             run('read',path,'base',MK8_NEXTENDO_TEST='1')
+            run('read',path,'second',MK8_NEXTENDO_TEST='1',MK8_NEXTENDO_ROMFS_MODS='1')
             common, menu = 'UI/cmn/common.sarc', 'UI/cmn/menu.sarc'
             asset('settings-menu/romfs',menu,'settings')
             asset('settings-menu/romfs',common,'settings-roster')

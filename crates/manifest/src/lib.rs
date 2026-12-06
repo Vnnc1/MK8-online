@@ -65,6 +65,8 @@ pub struct Installation {
     #[serde(default)]
     pub nextendo_launcher_supported: bool,
     #[serde(default)]
+    pub nextendo_romfs_mods_supported: bool,
+    #[serde(default)]
     pub live_settings_supported: bool,
     /// The host loads all three Menu themes from the shared INI and mounts the wrench for each.
     #[serde(default)]
@@ -85,6 +87,9 @@ pub struct Installation {
     pub controller_vibration_supported: bool,
     #[serde(default)]
     pub rumble_intensity_supported: bool,
+    /// The prepared runtime applies the stick dead zone setting (#238).
+    #[serde(default)]
+    pub stick_deadzone_supported: bool,
     #[serde(default)]
     pub course_music_supported: bool,
     #[serde(default)]

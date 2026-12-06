@@ -263,6 +263,9 @@ fn serve(
                 include_str!("../web/setup.css").to_string(),
                 "text/css; charset=utf-8",
             )),
+            ("GET", "/logo.svg") => {
+                Some((include_str!("../web/logo.svg").to_string(), "image/svg+xml"))
+            }
             _ => None,
         };
         if let Some((text, mime)) = page {

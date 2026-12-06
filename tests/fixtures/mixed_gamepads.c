@@ -167,8 +167,8 @@ static void set_extra_inputs(bool down) {
     pump();
 }
 static void check_extra_inputs(bool physically_held, bool visible) {
-    const int32_t expected[3][4]={{0,0,24000,0},{-20000,0,0,0},{0,-32000,0,0}};
-    const uint64_t buttons[]={1ull<<BIND_A,1ull<<BIND_A,1ull<<BIND_LEFT};
+    const int32_t expected[EXTRA_PADS][4]={{0,0,24000,0},{-20000,0,0,0},{0,-32000,0,0}};
+    const uint64_t buttons[EXTRA_PADS]={1ull<<BIND_A,1ull<<BIND_A,1ull<<BIND_LEFT};
     for(int i=0;i<EXTRA_PADS;i++) {
         uint64_t b=extra_buttons[i];
         int32_t axes[]={extra_lx[i],extra_ly[i],extra_rx[i],extra_ry[i]};
@@ -321,7 +321,7 @@ static void check_keyboard_splitter(void) {
     attach(PRO);
     attach_as(PAIR_L, PRO);
     pump();
-    SDL_JoystickID slots[4][2] = {{ids[PAIR_L]}, {ids[PRO]}};
+    SDL_JoystickID slots[1 + EXTRA_PADS][2] = {{ids[PAIR_L]}, {ids[PRO]}};
     assert(mk8_assign_layout(slots, 0, false));
 
     // A splitter can deliver one press as both a native key and a P2 gamepad button.
@@ -524,7 +524,7 @@ static void check_tips(SDL_Joystick *generic, SDL_JoystickID spare) {
     mk8_control_tips(false,&tips); assert(!strcmp(tips.label[MK8_TIP_CONFIRM],"B")); // Still the P1 Pro.
     fixed_navigation=false;
     g_bind_key[BIND_A]=SDL_SCANCODE_K; g_bind_pad[BIND_A]=SDL_GAMEPAD_BUTTON_EAST; g_bind_pad[BIND_B]=SDL_GAMEPAD_BUTTON_SOUTH;
-    SDL_JoystickID layout[4][2]={{spare,0},{ids[PRO],0},{ids[PAIR_L],ids[PAIR_R]},{ids[SOLO_L],0}};
+    SDL_JoystickID layout[1 + EXTRA_PADS][2]={{spare,0},{ids[PRO],0},{ids[PAIR_L],ids[PAIR_R]},{ids[SOLO_L],0}};
     assert(mk8_assign_layout(layout,1,false)); mk8_tip_sync();
     mk8_control_tips(false,&tips); assert(tips.source==MK8_TIP_GENERIC && !strcmp(tips.label[MK8_TIP_CONFIRM],"East"));
     mk8_tip_icon_choice(PROMPTS_XBOX);
@@ -592,7 +592,7 @@ static void check_tips(SDL_Joystick *generic, SDL_JoystickID spare) {
 }
 
 static void check_pair_split(void) {
-    SDL_JoystickID layout[4][2]={{ids[PAIR_L],ids[PAIR_R]},{ids[PRO]}};
+    SDL_JoystickID layout[1 + EXTRA_PADS][2]={{ids[PAIR_L],ids[PAIR_R]},{ids[PRO]}};
     for (int trial=0; trial<3; ++trial) {
         enum Device moved=trial==2 ? PAIR_R : PAIR_L, kept=moved==PAIR_L ? PAIR_R : PAIR_L;
         int keyboard=trial==2 ? 0 : -1;
@@ -652,7 +652,7 @@ static void check_pair_split(void) {
 }
 
 static void check_spare_seats(void) {
-    SDL_JoystickID layout[4][2]={{ids[PAIR_L],ids[PAIR_R]},{0},{ids[PRO]},{ids[SOLO_L],ids[SOLO_R]}};
+    SDL_JoystickID layout[1 + EXTRA_PADS][2]={{ids[PAIR_L],ids[PAIR_R]},{0},{ids[PRO]},{ids[SOLO_L],ids[SOLO_R]}};
     assert(mk8_assign_layout(layout,1,false));
     for (int apply=0; apply<2; ++apply) {
         assert(edit(MK8_EDIT_BEGIN,2,0)==MK8_EDIT_READY);
@@ -694,6 +694,13 @@ static void check_live_editor(void) {
     assert(edit(MK8_EDIT_APPLY,0,0)==MK8_EDIT_APPLIED);
     assert(mk8_assigned_keyboard()==0 && SDL_GetGamepadID(pad)==ids[PAIR_L]);
     assert(mk8_assign_gamepads(NULL));
+    // Keep this device unassigned until the editor opens it, even with spare seats.
+    SDL_JoystickID assigned[1 + EXTRA_PADS][2] = {0};
+    for (unsigned seat = 0; seat <= EXTRA_PADS; ++seat) {
+        assigned[seat][0] = SDL_GetGamepadID(*mk8_primary_slot(seat));
+        assigned[seat][1] = SDL_GetGamepadID(mk8_partner[seat]);
+    }
+    assert(mk8_assign_gamepads(assigned));
     SDL_VirtualJoystickDesc d;
     SDL_INIT_INTERFACE(&d);
     d.type=SDL_JOYSTICK_TYPE_GAMEPAD; d.vendor_id=0x1209; d.product_id=1; d.name="Spare USB pad";
@@ -702,6 +709,7 @@ static void check_live_editor(void) {
     SDL_Joystick *usb=SDL_OpenJoystick(spare); assert(usb); pump();
     assert(!SDL_GetGamepadFromID(spare));
     check_tips(usb,spare);
+    assert(mk8_assign_gamepads(assigned));
     assert(edit(MK8_EDIT_BEGIN,2,0)==MK8_EDIT_READY);
     assert(SDL_GetGamepadFromID(spare));
     assert(edit(MK8_EDIT_CLEAR,1,0)==MK8_EDIT_READY);
@@ -963,6 +971,20 @@ void check_gameinput_title(SDL_JoystickID first, SDL_JoystickID second, uint32_t
     assert(mk8_assigned_keyboard()==0 && title_pad_seat(second)>0);
 }
 
+static void check_eighth_sideways_controller(void) {
+    const unsigned seat = 7;
+    _Static_assert(EXTRA_PADS >= 7, "the test needs an eighth seat");
+    attach(SOLO_L);
+    pump();
+    SDL_JoystickID slots[1 + EXTRA_PADS][2] = {0};
+    slots[seat][0] = ids[SOLO_L];
+    assert(mk8_assign_layout(slots, 0, false));
+    assert(mk8_camera_sideways(seat));
+    assert(!mk8_camera_sideways(seat + 1));
+    detach_title_pad(SOLO_L);
+    assert(!mk8_camera_sideways(seat));
+}
+
 int steam_gamepads_title_test(void);
 int main(int argc, char **argv) {
     style_events[nstyle_events++]=&style_event;
@@ -977,6 +999,9 @@ int main(int argc, char **argv) {
     SDL_JoystickID *physical = SDL_GetJoysticks(&count);
     assert(physical && !count);
     SDL_free(physical);
+    if (!strcmp(argv[2], "eighth-sideways")) {
+        check_eighth_sideways_controller(); SDL_Quit(); return 0;
+    }
     if (!strcmp(argv[2], "lan-claim")) {
         check_lan_claim(argv[1]); SDL_Quit(); return 0;
     }
@@ -1073,7 +1098,7 @@ int main(int argc, char **argv) {
         }
     }
     pump();
-    SDL_JoystickID layout[4][2] = {
+    SDL_JoystickID layout[1 + EXTRA_PADS][2] = {
         {ids[PRO], 0}, {ids[PAIR_L], ids[PAIR_R]}, {ids[SOLO_L], 0}, {ids[SOLO_R], 0}
     };
     if (!strcmp(argv[2],"editor")) {
@@ -1094,7 +1119,7 @@ int main(int argc, char **argv) {
         assert(!SDL_GetHintBoolean(SDL_HINT_JOYSTICK_HIDAPI_COMBINE_JOY_CONS,true));
         assert(SDL_GetGamepadID(pad) == ids[PRO]);
         assert(SDL_GetGamepadID(extra_pad[2]) == ids[SOLO_L]);
-        assert(!SDL_GetGamepadFromID(ids[SOLO_R]));
+        assert(SDL_GetGamepadID(extra_pad[3]) == ids[SOLO_R]);
         assert(mk8_assign_gamepads(layout));
     }
     assert(extra_connected(0) && extra_connected(1) && extra_connected(2));
@@ -1168,19 +1193,19 @@ int main(int argc, char **argv) {
     assert(!mk8_camera_sideways(0) && !mk8_camera_sideways(1));
     assert(mk8_camera_sideways(2) && mk8_camera_sideways(3));
     check_camera_inputs=true;
-    int32_t lx=0, rx=0, ry=0;
+    int32_t rx=0, ry=0;
     uint64_t direction=1ull<<BTN_RIGHT;
-    camera_input(0,&direction,&lx,0,&rx,&ry,false);
+    camera_input(0,&direction,&rx,&ry,false);
     assert(camera_direction==0 && direction==(1ull<<BTN_RIGHT));
     rx=22000;
-    camera_input(0,&direction,&lx,0,&rx,&ry,false);
+    camera_input(0,&direction,&rx,&ry,false);
     assert(camera_direction==1 && rx==0 && direction==(1ull<<BTN_RIGHT));
-    direction=0; lx=-22000;
-    camera_input(2,&direction,&lx,0,&rx,&ry,false);
-    assert(camera_direction==0 && lx==-22000);
-    direction=1ull<<BTN_LSTICK;
-    camera_input(2,&direction,&lx,0,&rx,&ry,false);
-    assert(camera_direction==-1 && lx==0 && direction==0);
+    direction=0; rx=-22000;
+    camera_input(2,&direction,&rx,&ry,false);
+    assert(camera_direction==0 && rx==-22000);
+    direction=1ull<<BTN_LSTICK; rx=0;
+    camera_input(2,&direction,&rx,&ry,false);
+    assert(camera_direction==1 && direction==0);
     check_camera_inputs=false;
     check_motion(2, SOLO_R, false);
     check_pulse(2, 0, SOLO_R);

@@ -421,3 +421,7 @@ A synthetic native test runs both types, another type, normal/experimental mode,
 Real validation in `local/multiplayer-j2sdcvxw`: two launchers and two games with isolated copies of the saves. Captures 6600 show the voting of both participants; captures 9200 show Mario and Luigi on the same track, with the host visible to the guest, positions 1st/2nd and lap 1/3. The test ended after 211.1 s without the reported crash. It did not complete the race nor reproduce two machines/VPN. `protected-data.json` confirmed save preservation and the external check of the 12 protected files kept all hashes.
 
 Setup completed: `target/dist/MK8-online-0.1.9-test.1-setup.exe` (55,750,656 bytes), SHA-256 `4b5f94c7b82c4f63c87e316a1a761012401ee8adf3739ac7d85e42c877112181`. Shareable package `MK8-online-0.1.9-test.1-test-package.zip` includes instructions, checksum and FFmpeg sources/notices. Payload verified with 916 files, portrait adaptation present and no private entries. Two browser tests against the packaged executable passed (invites/connection and report/updates). Installing and preparing the build again on both PCs is mandatory; do not delete data or saves.
+
+## Retry after a library download fails (#301)
+
+Opening Mii Profile again retries a failed library download. The launcher shares any download already in progress and reuses a ready library. Reopening the profile after a simulated connection failure reproduces the old one-attempt behavior and verifies that the new launch flow retries.

@@ -423,3 +423,7 @@ Validação real em `local/multiplayer-j2sdcvxw`: dois launchers e dois jogos co
 Setup concluído: `target/dist/MK8-online-0.1.9-test.1-setup.exe` (55.750.656 bytes), SHA-256 `4b5f94c7b82c4f63c87e316a1a761012401ee8adf3739ac7d85e42c877112181`. Pacote compartilhável `MK8-online-0.1.9-test.1-test-package.zip` inclui instruções, checksum e fontes/avisos FFmpeg. Payload verificado com 916 arquivos, adaptação de retratos presente e sem entradas privadas. Dois testes de navegador contra o executável empacotado passaram (convites/conexão e relatório/atualizações). Instalar e preparar novamente a build nos dois PCs é obrigatório; não apagar dados nem saves.
 
 
+
+## Nova tentativa após falha no download da biblioteca (#301)
+
+Reabrir Perfil Mii tenta novamente baixar a biblioteca após uma falha. O launcher reaproveita o download em andamento e a biblioteca que já estiver pronta. Reabrir o perfil após simular uma falha de conexão reproduz o comportamento anterior de tentativa única e verifica que o novo fluxo tenta novamente.

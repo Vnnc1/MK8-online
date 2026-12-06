@@ -166,7 +166,8 @@ REPORT_NEW = '''            bool reset_samples = r->x[0] == 0x100000001ull;
                     static int eager = -1;
                     if (eager < 0) {
                         const char *mode = getenv("MK8_OCCL_EAGER");
-                        eager = mode ? strcmp(mode, "0") != 0 : getenv("MK8_EIGHT_PLAYERS") != NULL;
+                        // Keep normal report batching unless an early-submit experiment is requested.
+                        eager = mode && strcmp(mode, "0") != 0;
                     }
                     vk_end_pass();  // (queries are begun and ended outside render passes: they may span several)
                     VkCommandBuffer qcb = vk_cmd();

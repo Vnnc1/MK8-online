@@ -30,9 +30,56 @@
       <p>Autorize o acesso no navegador. Enquanto o launcher estiver aberto, você poderá reabrir o jogo com a mesma conta. No jogo, selecione Online Play.</p>
       <div class="cta"><button class="ghost" id="nextendo-cancel" autofocus>Cancelar</button><button class="primary" id="nextendo-accept">Confiar e entrar</button></div>
     </dialog>
+    <dialog id="nextendo-mods-dialog" class="confirmation-dialog" aria-labelledby="nextendo-mods-heading" aria-describedby="nextendo-mods-warning">
+      <h2 id="nextendo-mods-heading">Carregar mods com o Nextendo?</h2>
+      <p id="nextendo-mods-warning">Há mods RomFS ativados. Use apenas mods cosméticos no Nextendo.</p>
+      <p id="nextendo-mods-update" hidden>Atualize a build do jogo para usar mods no Nextendo.</p>
+      <label><input id="nextendo-mods-remember" type="checkbox"><span>Não mostrar novamente</span></label>
+      <div class="row">
+        <button type="button" class="ghost" id="nextendo-mods-cancel">Cancelar</button>
+        <button type="button" class="ghost" id="nextendo-mods-skip" autofocus>Iniciar sem mods</button>
+        <button type="button" class="primary" id="nextendo-mods-load">Carregar mods</button>
+      </div>
+    </dialog>
+    <dialog id="mod-crash-dialog" class="confirmation-dialog" aria-labelledby="mod-crash-title" aria-describedby="mod-crash-detail">
+      <h2 id="mod-crash-title">Falha com mods RomFS</h2>
+      <p id="mod-crash-detail"></p>
+      <ul id="mod-crash-list" data-user-content></ul>
+      <div class="row">
+        <button id="mod-crash-log" type="button" class="ghost">Abrir log</button>
+        <button id="mod-crash-ok" type="button" class="primary" autofocus>OK</button>
+      </div>
+    </dialog>
+    <dialog id="mod-edit-dialog" class="confirmation-dialog" aria-labelledby="mod-edit-title">
+      <form id="mod-edit-form">
+        <h2 id="mod-edit-title">Instalar de um ZIP</h2>
+        <label for="mod-name">Nome do mod</label>
+        <input id="mod-name" type="text" maxlength="95" required autofocus>
+        <div id="mod-zip-fields">
+          <label for="mod-zip">Arquivo ZIP</label>
+          <div class="row">
+            <input id="mod-zip" type="text" spellcheck="false" required>
+            <button type="button" class="ghost" data-browse="mod-zip" data-kind="mod-zip" aria-label="Escolher arquivo ZIP" hidden>Escolher</button>
+          </div>
+        </div>
+        <p id="mod-edit-error" class="hint error" role="alert" hidden></p>
+        <div class="row">
+          <button id="mod-edit-cancel" type="button" class="ghost">Cancelar</button>
+          <button id="mod-edit-submit" type="submit" class="primary">Instalar</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="mod-delete-dialog" class="confirmation-dialog" aria-labelledby="mod-delete-title" aria-describedby="mod-delete-warning">
+      <h2 id="mod-delete-title">Excluir mod</h2>
+      <p id="mod-delete-warning"></p>
+      <p id="mod-delete-error" class="hint error" role="alert" hidden></p>
+      <div class="row">
+        <button id="mod-delete-cancel" type="button" class="ghost" autofocus>Cancelar</button>
+        <button id="mod-delete-confirm" type="button" class="danger">Excluir mod</button>
+      </div>
+    </dialog>
     <header class="topbar">
-      <div class="brand"><span class="logo" aria-hidden="true">8</span>MK8<b>online</b></div>
-      <span class="tag">experimental</span>
+      <div class="brand"><img class="logo" src="/logo.svg" alt="" width="40" height="40" />MK8<b>online</b></div>
       <span class="spacer"></span>
       <label class="language-picker"><span>Idioma</span><select id="language" aria-label="Idioma"><option value="es">Español</option><option value="en">English</option><option value="pt-BR">Português (Brasil)</option></select></label>
       <button id="update-chip" class="chip accent" data-goto="support" hidden>Atualização disponível</button>
@@ -235,7 +282,7 @@
               <div id="mii-options" class="mii-options" role="tabpanel"></div>
             </div>
           </div>
-          <dialog id="mii-delete-dialog" aria-labelledby="mii-delete-warning">
+          <dialog id="mii-delete-dialog" class="confirmation-dialog" aria-labelledby="mii-delete-warning">
             <p id="mii-delete-warning"></p>
             <form method="dialog" class="row">
               <button type="submit" id="mii-delete-cancel" class="ghost" autofocus>Cancelar</button>
@@ -409,6 +456,7 @@
               </div>
               <button id="play-prepare" type="button" class="ghost" data-goto="install" hidden>Preparar jogo</button>
               <p id="game-state" class="hint" role="status" hidden></p>
+              <button id="review-crashed-mods" type="button" class="ghost" hidden>Revisar mods após a falha</button>
               <p id="mii-preparation-state" class="hint" role="status" aria-live="polite" hidden></p>
             </div>
           </div>
@@ -526,10 +574,35 @@
               </fieldset>
             </article>
             <article id="play-mods" class="card" aria-label="Mods RomFS" hidden>
-              <p class="hint">Adicione cada mod em uma pasta com romfs/ e ative-o no menu F1 do jogo.</p>
-              <button type="button" class="ghost" id="open-mods" hidden>Abrir pasta de mods</button>
+              <fieldset id="romfs-mods-list" aria-label="Mods RomFS" disabled>
+                <div class="row">
+                  <button type="button" class="ghost" id="install-mod">Instalar de um ZIP</button>
+                  <button type="button" class="ghost" id="open-mods" hidden>Abrir pasta de mods</button>
+                  <button type="button" class="ghost" id="refresh-mods">Atualizar lista</button>
+                </div>
+                <div id="mods-recovery" hidden>
+                  <p class="hint">Os mods sinalizados estavam ativos durante a falha. Desative-os e reative um de cada vez para testar.</p>
+                  <button id="recover-mods" type="button" class="ghost">Desativar mods sinalizados</button>
+                </div>
+                <div id="romfs-mods-table" hidden>
+                  <p id="romfs-mods-order" class="hint">Os mods mais abaixo na lista têm prioridade quando substituem o mesmo arquivo.</p>
+                  <div class="mods-table-scroll">
+                    <table aria-label="Mods RomFS" aria-describedby="romfs-mods-order">
+                      <thead><tr><th scope="col">Ordem</th><th scope="col">Mod</th><th scope="col">Ativo</th><th scope="col">Ações</th></tr></thead>
+                      <tbody id="romfs-mods-rows"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </fieldset>
+              <p id="romfs-mods-empty" class="hint" hidden>Nenhum mod RomFS encontrado.</p>
+              <p id="romfs-mod-import-status" class="hint" role="status" hidden></p>
             </article>
           </section>
+          <aside class="play-credits" aria-label="Créditos">
+            <p><span>Criado por</span><a href="https://github.com/Vnnc1" target="_blank" rel="noopener noreferrer">Vnnc1</a></p>
+            <p><span>Desenvolvimento</span><a href="https://github.com/Vnnc1" target="_blank" rel="noopener noreferrer">Vnnc1</a><a href="https://github.com/PlugNChug" target="_blank" rel="noopener noreferrer">PlugNChug</a></p>
+            <p><span>Contribuições</span><a href="https://github.com/tbarnavon" target="_blank" rel="noopener noreferrer">tbarnavon</a><a href="https://github.com/yurimg31" target="_blank" rel="noopener noreferrer">yurimg31</a><a href="https://github.com/SoyArtemis" target="_blank" rel="noopener noreferrer">SoyArtemis</a><a href="https://github.com/lorenzo-zurini" target="_blank" rel="noopener noreferrer">lorenzo-zurini</a><a href="https://github.com/mitch030504" target="_blank" rel="noopener noreferrer">mitch030504</a><a href="https://github.com/Gohanlevi7" target="_blank" rel="noopener noreferrer">Gohanlevi7</a></p>
+          </aside>
         </section>
 
         <!-- Online -->
@@ -543,6 +616,7 @@
             <div class="online-block">
               <h2>Conta Nextendo</h2>
               <p id="nextendo-profile" role="status"></p>
+              <p id="nextendo-ping" class="nextendo-ping hint" aria-live="polite"></p>
               <div class="row online-account-links" id="nextendo-account-links">
                 <button id="nextendo-login" type="button" disabled>Entrar no Nextendo</button>
                 <button id="nextendo-logout" type="button" hidden>Sair do Nextendo</button>
@@ -651,7 +725,7 @@
             <p id="portable-external-data" class="hint" hidden>A pasta de dados fica fora da pasta portable. Ela inclui seus saves e não acompanha a mudança.</p>
             <button id="open-portable" class="ghost" hidden>Abrir pasta portátil</button>
           </div>
-          <footer>MK8 online é um projeto experimental sem vínculo com a Nintendo.</footer>
+          <footer>MK8 online é um projeto da comunidade, sem vínculo com a Nintendo.</footer>
         </section>
       </main>
       <div id="main-scrollbar" aria-hidden="true" hidden><div id="main-scroll-thumb"></div></div>

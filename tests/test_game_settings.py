@@ -76,7 +76,7 @@ class RuntimeSettingsTests(unittest.TestCase):
                 with self.subTest(language=code):
                     self.assertIn(f"language={code}\n", run({"language": code}))
                     self.assertIn(f"language = {code}", (folder / "mk8d.ini").read_text().splitlines())
-            self.assertIn("rumble_intensity=100\n", baseline)
+            self.assertIn("rumble_intensity=25\n", baseline)  # (MK8_RUMBLE_DEFAULT since 0.7.0)
             for values, expected in (
                 ({"controller_vibration": "0 \t"}, 0),
                 ({"controller_vibration": "1"}, 100),
@@ -85,8 +85,8 @@ class RuntimeSettingsTests(unittest.TestCase):
                 ({"rumble_intensity": "00037", "controller_vibration": "0"}, 37),
                 ({"rumble_intensity": "0", "controller_vibration": "1"}, 0),
                 ({"controller_vibration": "0", "rumble_intensity": "101"}, 0),
-                ({"rumble_intensity": "-1"}, 100),
-                ({"rumble_intensity": "+35"}, 100),
+                ({"rumble_intensity": "-1"}, 25),
+                ({"rumble_intensity": "+35"}, 25),
             ):
                 with self.subTest(values=values):
                     self.assertIn(f"rumble_intensity={expected}\n", run(values))

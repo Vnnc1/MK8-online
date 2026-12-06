@@ -57,7 +57,8 @@ static void set_clamp_capability(VkBool32 supported) {
     CHECK(enabled.depthClamp==supported && available.depthClamp==supported);
     CHECK(g_vk.depth_clamp==(supported!=VK_FALSE));
 }
-typedef struct { ShaderInfo *vi,*fi,*gi; ShaderKey fkey; VkShaderModule vs,fs,gs; VkPipelineLayout layout; uint64_t code[3], cmax[3]; } Prog;  // (code: toolchain/pipeline_warm.py)
+typedef struct { ShaderInfo *vi,*fi,*gi; ShaderKey vkey,fkey,gkey; VkShaderModule vs,fs,gs; VkDescriptorSetLayout set_layout[3];
+    VkPipelineLayout layout; uint64_t code[3], cmax[3]; _Atomic int state; bool async; } Prog;  // (the fields the pipeline build reads: exec.c)
 static _Atomic int stat_compiles;
 static unsigned creations,async_finishes;
 static VkBool32 observed_clamp;
@@ -163,6 +164,9 @@ int main(int argc,char **argv) {
             CHECK(!memcmp(&key,(values[i]&1)?&on:&off,sizeof key));
             ExecState before=st;
             CHECK(apply_state(&st,append_clamp(cpu,values[i])));
+            /* pipeline_key_cache.py counts every clamp record as a possible key change; the state itself is unchanged. */
+            CHECK(st.pipe_revision==before.pipe_revision+1);
+            before.pipe_revision=st.pipe_revision;
             CHECK(!memcmp(&before,&st,sizeof st));
         }
         CHECK(apply_state(&st,append_clamp(cpu,1)));
@@ -276,9 +280,9 @@ class DepthClampTests(unittest.TestCase):
                 'BLEND': between(text,'static VkBlendFactor blend_factor(','static VkCompareOp compare_fn('),
                 'RT_KIND': between(text,'static int rt_kind(','// ================================================================== graphics pipelines'),
                 'DYNAMIC': between(text,'static const VkDynamicState DYN[]','// Fixed-function state'),
-                # (the pipeline warm-up recorder sits after the build; it has its own tests)
-                'BUILD': between(text,'static VkPrimitiveTopology topo_class_base(','// ================================================================== feedback snapshots')
-                    .replace(pipeline_warm.WARM, '')
+                # (the pipeline warm-up sits after the build and has its own tests: the chunk ends where it starts, since
+                # later patches edit its body and an exact match of the whole block would silently stop removing it)
+                'BUILD': between(text,'static VkPrimitiveTopology topo_class_base(',pipeline_warm.WARM[:120])
                     .replace('    if (r == VK_SUCCESS) mk8_pipe_record(&pp->k);  // MK8 (toolchain/pipeline_warm.py)\n', ''),
                 'KEY': between(text,'static float fixed_point_key(','static void pipe_key(')
                     +between(text,'static void pipe_key(','\n}\n')+'\n}\n',

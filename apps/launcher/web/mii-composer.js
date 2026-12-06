@@ -351,8 +351,8 @@ el('mii-save').onclick=async()=>{
 el('mii-name').oninput=()=>{if(!creating){dirty=true;status('Alterações não salvas.');}};
 for(const b of document.querySelectorAll('.mii-view [data-view]'))b.onclick=()=>stage&&frame(b.dataset.view);
 
-// ---- parts library (once) and the game's Mii resources ------------------------------------------------------
-let libraryDownloadAttempted=false,libraryDownload=null,libraryReady=false,creatorReady=false;
+// ---- parts library and the game's Mii resources ------------------------------------------------------
+let libraryDownload=null,libraryReady=false,creatorReady=false;
 function downloadLibrary(){
   if(libraryReady)return;
   if(!libraryDownload)libraryDownload=fetchLibrary().finally(()=>{libraryDownload=null;});
@@ -378,8 +378,6 @@ async function fetchLibrary(){
 async function autoLibrary(){
   if(!creatorReady||el('miis').hidden)return;
   if(libraryReady)return prepareForGame({onlyMissing:true});
-  if(libraryDownloadAttempted)return;
-  libraryDownloadAttempted=true;
   await downloadLibrary();
 }
 el('mii-library-download').onclick=downloadLibrary;

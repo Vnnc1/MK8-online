@@ -183,6 +183,10 @@ extern "C" void mk8_suppress_settings_buttons(SDL_JoystickID id,uint32_t buttons
 extern "C" int mk8_pause_owner(SDL_JoystickID id) { return (int)id-1; }
 extern "C" void mk8_release_pause_button(SDL_JoystickID,unsigned) {}
 extern "C" bool mk8_settings_shared_race() { if (checks_before_race && !--checks_before_race) shared_race=true; return shared_race; }
+// (0.7.0 amiibo picker: F2 opens it while the game searches for a figure; never in this test.)
+extern "C" bool mk8_nfp_is_searching(void) { return false; }
+static bool mk8_amiibo_popup_active(void) { return false; }
+static void mk8_amiibo_open_popup(void) {}
 extern "C" void mk8_controller_names(uint16_t out[4][80]) {
     std::memset(out,0,4*80*sizeof(uint16_t));
     std::memcpy(out[0],u"Joy-Con (R)",sizeof(u"Joy-Con (R)"));

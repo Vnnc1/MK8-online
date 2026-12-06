@@ -225,7 +225,7 @@ pub fn launch(
     username: &str,
 ) -> Result<Child> {
     validate_installation(install, local)?;
-    spawn_game(install, local, network, username, false)
+    spawn_game(install, local, network, username, false, None)
 }
 
 pub fn launch_candidate(
@@ -235,7 +235,25 @@ pub fn launch_candidate(
     username: &str,
 ) -> Result<Child> {
     validate_candidate(install, local)?;
-    spawn_game(install, local, network, username, false)
+    spawn_game(install, local, network, username, false, None)
+}
+
+/// Test startup with the installed assets and a separate writable profile.
+pub fn launch_mod_probe(
+    install: &Installation,
+    local: &Path,
+    scratch: &Path,
+    username: &str,
+    nextendo_crash: bool,
+) -> Result<Child> {
+    spawn_game(
+        install,
+        local,
+        None,
+        username,
+        nextendo_crash,
+        Some(scratch),
+    )
 }
 
 pub const NEXTENDO_GAME_KEY: &str =
@@ -281,7 +299,7 @@ pub fn launch_nextendo(
     } else {
         validate_installation(install, local)?;
     }
-    spawn_game(install, local, None, username, true)
+    spawn_game(install, local, None, username, true, None)
 }
 
 /// Number of previous game logs kept in `logs/` (the current one stays at `game.log`).
@@ -347,6 +365,7 @@ fn spawn_game(
     network: Option<(String, u8)>,
     username: &str,
     nextendo: bool,
+    probe: Option<&Path>,
 ) -> Result<Child> {
     let mii_directory = mii_resources::launch_directory(local)?;
     let native_head = mii_native::launch_directory(local, network.is_some() || nextendo)?;
@@ -370,10 +389,11 @@ fn spawn_game(
             None => ctgp::launch_cups(local, install)?,
         }
     };
-    let saves = local.join("user-no-mii");
-    save_import::recover(local, save_import::Target::Regular)?;
+    let writable = probe.unwrap_or(local);
+    let saves = writable.join("user-no-mii");
+    save_import::recover(writable, save_import::Target::Regular)?;
     if pack.is_some() {
-        save_import::recover(local, save_import::Target::Ctgp)?;
+        save_import::recover(writable, save_import::Target::Ctgp)?;
     }
     fs::create_dir_all(&saves).map_err(|e| e.to_string())?;
     // The CTGP pack keeps its own saves (records and ghosts of its courses), seeded once from the regular ones.
@@ -381,9 +401,12 @@ fn spawn_game(
         Some(_) => ctgp::save_folder(&saves)?,
         None => save_import::Target::Regular.folder(&saves),
     };
-    rotate_game_log(local)?;
-    let log = fs::File::create(local.join("game.log")).map_err(|e| e.to_string())?;
+    if probe.is_none() {
+        rotate_game_log(writable)?;
+    }
+    let log = fs::File::create(writable.join("game.log")).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(&install.executable.path);
+    let nextendo = nextendo && probe.is_none();
     cmd.env_remove("MK8_NEXTENDO_COMMUNITY");
     cmd.env("MK8_NEXTENDO_TEST", if nextendo { "1" } else { "0" });
     if nextendo {
@@ -426,8 +449,8 @@ fn spawn_game(
         .env("SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT", "")
         .env("MK8_EXPERIMENTAL_NO_MII", "1")
         .env("RECOMP_USER_NAME", username)
-        .env("MK8_ROOM_MENU_SIGNAL", local.join("open-rooms"))
-        .env("MK8_HANG_REPORT_SIGNAL", local.join("hang-request"))
+        .env("MK8_ROOM_MENU_SIGNAL", writable.join("open-rooms"))
+        .env("MK8_HANG_REPORT_SIGNAL", writable.join("hang-request"))
         .env("LARECOMP_DATA_ROOT", &saves)
         .env("LARECOMP_SAVE_DIR", &save_dir)
         .env("LARECOMP_GAME_LIB", &install.files["gamelib"].path)
@@ -485,7 +508,32 @@ fn spawn_game(
         cmd.env("MK8_MII_RESOURCE_DIR", directory)
             .env("MK8_EXPERIMENTAL_NO_MII", "0");
     }
-    cmd.env("MK8_MII_MENU_SIGNAL", local.join("open-miis"));
+    cmd.env("MK8_MII_MENU_SIGNAL", writable.join("open-miis"));
+    if let Some(scratch) = probe {
+        for (name, _) in std::env::vars_os() {
+            if name.to_str().is_some_and(|name| {
+                ["LARECOMP_", "RECOMP_", "MK8_AUTO_", "MK8_NEXTENDO_"]
+                    .iter()
+                    .any(|prefix| name.starts_with(prefix))
+            }) && !matches!(
+                name.to_str(),
+                Some(
+                    "LARECOMP_GAME_LIB"
+                        | "LARECOMP_DATA_ROOT"
+                        | "LARECOMP_SAVE_DIR"
+                        | "RECOMP_USER_NAME"
+                        | "MK8_NEXTENDO_TEST"
+                )
+            ) {
+                cmd.env_remove(name);
+            }
+        }
+        cmd.env("LARECOMP_HIDDEN", "1")
+            .env("LARECOMP_WINDOW", "1280x720")
+            .env("LARECOMP_WINDOW_SHOT", "360")
+            .env("LARECOMP_SHOT_PATH", scratch.join("title.png"))
+            .env("LARECOMP_EXIT_AFTER_SHOT", "1");
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -583,6 +631,7 @@ mod tests {
             romfs_long_paths_supported: false,
             nextendo_session_supported: false,
             nextendo_launcher_supported: false,
+            nextendo_romfs_mods_supported: false,
             live_settings_supported: false,
             menu_themes_supported: false,
             menu_light_themes_supported: false,
@@ -591,6 +640,7 @@ mod tests {
             bloom_supported: false,
             controller_vibration_supported: false,
             rumble_intensity_supported: false,
+            stick_deadzone_supported: false,
             course_music_supported: false,
             direct_lan_guest_supported: false,
         };

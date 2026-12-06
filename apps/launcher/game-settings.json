@@ -57,6 +57,12 @@
           "kind": "bool"
         },
         {
+          "key": "frame_skipping",
+          "label": "Pular quadros",
+          "default": "0",
+          "kind": "bool"
+        },
+        {
           "key": "show_fps",
           "label": "Mostrar FPS",
           "default": "0",

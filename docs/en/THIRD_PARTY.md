@@ -174,6 +174,8 @@ Consulted Ryubing's [decoders](https://github.com/Leuconoe/Ryubing/blob/7231e00e
 
 [CTGP Deluxe](https://www.ctgpdx.com/download) (CTGP Deluxe Team and the authors of each course and song, credited in the pack itself) is a personal-use mod, not for sale or redistribution. None of it is in this repository, public tests, releases or the setup: `toolchain/import_ctgp.py` reads the copy the player downloaded and assembles the overlay only in their data folder. The repository stores only numbers (which name label each CT course uses, obtained by statically reading the user's 1.1.1 plugin, without running it) and file names. SARC, MSBT and BYAML are read/written by an original implementation (`toolchain/ctgp_pack.py`); tests use only synthetic files.
 
+The course origins and the seven reused soundtrack assignments follow the [CTGP Deluxe track credits](https://www.ctgpdx.com/credits). The importer uses the locally prepared 4.0.1 music files.
+
 ## Local manual and OfflineWeb — 2026-11-13
 
 Consulted [libnx web.h](https://github.com/switchbrew/libnx/blob/master/nx/include/switch/applets/web.h) for the Offline shim TLVs and the WebCommonReturnValue layout, and Nintendo's official [basics](https://www.nintendo.com/jp/ichikara/aabpa/index_en.html) and [techniques](https://www.nintendo.com/jp/ichikara/aabpa/02_en.html) guides to check controls/actions. The local manual's text, UI, adapter and viewer are original; they incorporate no HTML, images or implementation code from these pages. Existing WebView/Tauri/SDL and dependency licenses remain preserved.

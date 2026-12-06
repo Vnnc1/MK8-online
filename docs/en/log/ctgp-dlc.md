@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/ctgp-dlc.md)
 
+## Repacked DLC with NCAs of other sizes (#257, #225, #250, #185)
+
+The #257 `dlc.log` (0.6.5) shows a package with the Booster Course Pass ticket and two NCAs, `712be8….cnmt.nca` and `9bad13….nca`. Neither had the pinned sizes (114,688 and 3,584 bytes). The importer only passed NCAs of those sizes to the native tool, even though the tool already identifies the content by header and cnmt.
+
+The default behaviour is unchanged. When the sizes don't match and the package doesn't contain only tickets for other titles, the importer now passes every NCA/NCZ up to 64 MiB, at most 16 of them. The tool picks the content by header and requires v65536. The extracted RomFS files stay pinned by hash. The package listing in the log now shows each member's size. The tool's own messages, such as the cnmt version found or how many NCAs matched, now also reach `dlc.log`. A package with only the game's or the update's ticket still gets the "select the DLC" error. Tests: `test_dlc` (13) and `test_import_mk8`. A retest with a reporter's real package is still needed.
+
 ## Disabling damaged Booster Course Pass files
 
 On the Windows 0.7.0 base at `40defe28`, changing one byte in an isolated Booster Course Pass installation disabled its checkbox. The launcher refused to turn the DLC off and blocked the base game even with the preference set to off.
@@ -431,3 +437,41 @@ Interface validation: tests written first reproduced the absence of persistence,
 Two runs through the real interface/API, with copied saves, reached the captures at 2,000 frames and exited with code zero. Disabled: `aoc:u` returned zero and the selection showed the DLC purchase notice. Enabled after restarting the launcher: the disabled preference was recovered, the control could be turned on and Paris Promenade became selectable; there was real preparation and mounting of the content. Attempts to toggle during the sessions were refused. The hashes of the original development user files remained identical. The idempotent import of the real NSP through the API/supervisor completed, with candidate and settings identical. An earlier attempt lost the capture to Vulkan swapchain errors (`VK_ERROR_OUT_OF_DATE_KHR`); the private process was terminated, without counting that attempt as a pass or changing graphics code.
 
 Limits: there is no toggling during a game session, automatic update/removal, generic support for other NSPs/NSZs or qualification of the 48 tracks. Audio, physical controller, clock speed and multiplayer with DLC were not qualified in this round; the 60 FPS indicator in the captures does not replace those measurements. Pre-existing visual defects remain visible. `gameplay_verified` remains false. The DLC changes are recorded on the `explore/dlc-support` branch for review; there was no PR or release. Instructions in `README.md`.
+
+In the local Windows 0.7.1 runtime, selecting **Online Play** with CTGP Deluxe mounted shows a notice to disable the pack to restore online play. The MK8 4.0.1 check reached Online Play with the same guest library with and without CTGP. The original offline notice appeared with CTGP disabled.
+
+## 0.7.1 cup colors and course music
+
+The 4.0.1 cup-select BNTX stores RGB565 red in bits 0–4. The CTGP converter now matches that order when generating icons for replacement and added cups.
+
+CTGP imports retain the event metadata in the 4.0.1 music bank and clear the optional prefetch reference for the streams they replace. Added cups share stock course IDs, so those streams now start from their files for both the stock and custom courses in that layout. Other bank entries are preserved. Existing packs can be reimported. [BARS resource format](https://nintendo-formats.com/libs/aal/bars.html)
+
+On Windows in Omatsuri Circuit Time Trial, process audio in the control run matched the borrowed Mario Kart Stadium track for approximately 1.5 seconds. The corrected import matched Omatsuri Circuit from the opening in both replacement and added cups. All runs used the same host and private 4.0.1 data. The updated cup menu showed the new icons in their expected colors.
+
+Five tracks reuse localized names from the base game's `Common.msbt`, including Mario Circuit. The importer preserves the base game's console labels and supplies each CTGP cup record's platform field via a small versioned file in the overlay. The runtime applies it only to the imported cups. In the Windows Penguin Suit Cup, the menu showed Mario Circuit with the 3DS badge and Frappe Snowland with the N64 badge. The Time Trial loaded the Mario Circuit CTGP course. All 64 names were checked in each of the 15 languages in the imported pack. [CTGP Deluxe track credits](https://www.ctgpdx.com/credits)
+
+## DS Rainbow Road and GBA Lakeside Park audio
+
+Revision 3 borrowed course sound banks alongside course IDs. DS Rainbow Road therefore loaded Waluigi Pinball's bank, and Lakeside Park loaded Moo Moo Meadows' bank. Revision 4 creates bank lists from each CTGP course's own bank, when present, and keeps the shared `Course.bars` bank. It writes the lists under the custom name and the borrowed slot alias because the game requests both. Replacement layouts cover a direct request to the original course bank with an empty bank when CTGP has no course-specific one.
+
+The added-cup DS Rainbow Road now uses 3DS Rainbow Road's six-channel event, consistent with the `Course_Cnsw_38.barslist` shipped by CTGP for this course. The 4.0.1 Waluigi Pinball event shares Wario Stadium's four-channel stream. Reducing the custom stream to four channels did not restore sustained playback in that slot. Using the compatible event preserved the authored normal and final-lap streams without changing their channels or sample rate.
+
+Windows Time Trial captures on MK8 4.0.1 compared the rendered audio with the CTGP stream. DS Rainbow Road matched throughout the first ten seconds after the change. Lakeside Park matched before and after. Both courses loaded only their shared course bank with revision 4. The ordinary kart boost sound shares its opening with Pinball's custom cue. Comparing only that opening cannot distinguish the two.
+
+Windows 100cc VS Race separately verified both full flyovers and the start of each race. The game loaded the shared flyover music and did not open Pinball's or Moo Moo Meadows' course banks. The race audio matched the custom themes. This pass did not cover the final lap or the full set of CTGP courses.
+
+### Courses that reuse Mario Kart 8 Deluxe music
+
+The verified CTGP 1.1.1 pack ships 57 normal/final-lap stream pairs. Its seven other courses use music from Mario Kart 8 Deluxe. Revision 4 had no redirected file for these courses, so the inherited event played the tune assigned to the borrowed slot. Revision 5 uses the assigned Mario Kart 8 Deluxe stream from the prepared RomFS for each missing file. The existing stream redirect retains the course IDs, and the importer clears the borrowed event's prefetch so it starts on the assigned stream. Explicit CTGP files take precedence. [CTGP Deluxe track credits](https://www.ctgpdx.com/credits)
+
+| CTGP course | Assigned music |
+| --- | --- |
+| GBA Broken Pier | GBA Boo Lake |
+| SNES Mario Circuit 2 | SNES Mario Circuit 3 |
+| 3DS Mario Circuit | 3DS Toad Circuit |
+| GCN Mario Circuit | GCN Yoshi Circuit |
+| RMX Rainbow Road 1 | SNES Rainbow Road |
+| SNES Donut Plains 2 | SNES Donut Plains 3 |
+| GBA Luigi Circuit | GBA Mario Circuit |
+
+Windows Time Trial recordings matched the assigned music at the start of all seven races. The revision 4 control played Sweet Sweet Canyon's music on Broken Pier. In revision 5, the original Sweet Sweet Canyon still played that music with CTGP enabled. The verified overlay has the original course IDs and all 128 expected audio files. The final-lap files were compared to their sources by hash.

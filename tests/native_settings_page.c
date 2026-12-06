@@ -1240,12 +1240,14 @@ static void check_controller_footer(uint64_t manager) {
         assert(!strcmp(rendered[row+1],device_names[row]));
     }
     float roster_bottom=pane_float(HEAP_BASE+12400+8*128,0x34)-60*.82f/2;
-    float hint_center=pane_float(HEAP_BASE+14400,0x34);
-    float footer_top=pane_float(HEAP_BASE+14500,0x34)+112/2;
-    assert(hint_center==-215);
-    assert(roster_bottom>hint_center+112*.55f/2);
-    assert(hint_center-112*.55f/2>footer_top);
+    // The two-line checker is top-anchored and the footer's visible button is 90 units tall.
+    float hint_top=pane_float(HEAP_BASE+14400,0x34)+2*.55f;
+    float footer_top=pane_float(HEAP_BASE+14500,0x34)+90/2;
+    assert(roster_bottom>hint_top);
+    assert(hint_top-112*.55f>footer_top);
     assert(pane_float(HEAP_BASE+14500,0x34)==-305);
+    assert(mk8_controller_pointer(640,595,1) && mk8_controller_pointer(640,595,2));
+    assert(atomic_load(&controller_click)==-1);
     for(int row=5;row<8;row++) {
         edit_row=row; mk8_settings_page_frame(manager);
         assert(controller_focus==row && cursor_y==195-row*50);
@@ -1253,7 +1255,7 @@ static void check_controller_footer(uint64_t manager) {
     assert(!text16cmp(shown_title,u"Player 8: choose how to join"));
     editor_state=MK8_EDIT_READY; edit_row=-1; mk8_settings_page_frame(manager);
     assert(controller_focus==8 && cursor_x==0 && cursor_y==-305);
-    assert(mk8_controller_pointer(640,635,1) && mk8_controller_pointer(640,635,2));
+    assert(mk8_controller_pointer(640,700,1) && mk8_controller_pointer(640,700,2));
     button_done=false;
     mk8_settings_page_frame(manager);
     assert(controller_visible && last_edit==MK8_EDIT_APPLY);

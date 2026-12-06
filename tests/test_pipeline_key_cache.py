@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, TARGET_FLAGS, WINDOWS, cc, compiler_env
 
 
 class PipelineKeyCacheTests(unittest.TestCase):
@@ -140,8 +140,8 @@ int main(void) {
     return 0;
 }
 '''.replace('VK_FORMAT_R8G8B8A8_UNORM', '44'), encoding='utf-8')
-            exe = out/'pipeline_key_cache'
-            built = subprocess.run([str(DEFAULT_COMPILER), '-std=c11', '-O2', '-UNDEBUG', '-pthread',
+            exe = out/('pipeline_key_cache.exe' if WINDOWS else 'pipeline_key_cache')
+            built = subprocess.run([*cc(), *TARGET_FLAGS, '-std=c11', '-O2', '-UNDEBUG', '-pthread',
                                     str(source), '-o', str(exe)], env=compiler_env(), capture_output=True,
                                    text=True, timeout=120)
             self.assertEqual(built.returncode, 0, built.stderr)

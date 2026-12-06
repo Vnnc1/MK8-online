@@ -291,7 +291,7 @@ class LanguageTests(unittest.TestCase):
             else:
                 file = WEB / ("index.html" if path == "/" else path.split("?", 1)[0][1:])
                 text = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".cjs": "text/javascript",
-                        ".json": "application/json", ".css": "text/css"}
+                        ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml"}
                 if file.suffix in text:
                     body = file.read_text(encoding="utf-8").replace("__TOKEN__", "test").replace("__LANGUAGE__", language)
                     # Same rewrite as apps/launcher/src/server.rs for the vendored FFL.js modules.
@@ -411,7 +411,8 @@ class LanguageTests(unittest.TestCase):
                 request.fulfill(json={"ok": True, "data": {"version": "0.2.0", "app": "C:\\Apps\\MK8-online", "data": "D:\\Games\\MK8-online", "desktop": True, "update": False, "needed_gib": 30}})
                 return
             file = WEB / ("setup.html" if path == "/" else path[1:])
-            mime = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css"}[file.suffix]
+            mime = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
+                    ".svg": "image/svg+xml"}[file.suffix]
             request.fulfill(body=file.read_text(encoding="utf-8").replace("__TOKEN__", "test").replace("__LANGUAGE__", ""), content_type=mime + "; charset=utf-8")
 
         try:
@@ -466,7 +467,8 @@ class LanguageTests(unittest.TestCase):
                 request.fulfill(json={"ok": True, "data": data})
                 return
             file = WEB / ("setup.html" if path == "/" else path[1:])
-            mime = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css"}[file.suffix]
+            mime = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
+                    ".svg": "image/svg+xml"}[file.suffix]
             request.fulfill(body=file.read_text(encoding="utf-8").replace("__TOKEN__", "test").replace("__LANGUAGE__", ""), content_type=mime + "; charset=utf-8")
 
         try:
@@ -505,7 +507,8 @@ class LanguageTests(unittest.TestCase):
                 request.fulfill(json={"ok": True, "data": data})
             else:
                 file = WEB / ("setup.html" if path == "/" else path[1:])
-                mime = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css"}[file.suffix]
+                mime = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
+                    ".svg": "image/svg+xml"}[file.suffix]
                 request.fulfill(body=file.read_text(encoding="utf-8").replace("__TOKEN__", "test").replace("__LANGUAGE__", ""), content_type=mime + "; charset=utf-8")
 
         try:

@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/ctgp-dlc.md)
 
+## DLC reempacotada com NCAs de outros tamanhos (#257, #225, #250, #185)
+
+O `dlc.log` da #257 (0.6.5) mostra um pacote com o ticket do Booster Course Pass e dois NCAs, `712be8….cnmt.nca` e `9bad13….nca`. Nenhum deles tinha os tamanhos fixados (114.688 e 3.584 bytes). O importador só repassava à ferramenta nativa os NCAs desse tamanho, embora a ferramenta já identifique o conteúdo pelo cabeçalho e pelo cnmt.
+
+O comportamento padrão continua igual. Quando os tamanhos não batem e o pacote não traz apenas tickets de outros títulos, o importador agora repassa todos os NCA/NCZ de até 64 MiB, no máximo 16. A ferramenta escolhe o conteúdo pelo cabeçalho e exige v65536. Os arquivos extraídos do RomFS continuam fixados por hash. A listagem do pacote no log passou a mostrar o tamanho de cada membro. As mensagens da ferramenta, como a versão do cnmt encontrada ou quantos NCAs casaram, também entram no `dlc.log`. Um pacote com só o ticket do jogo ou da atualização continua recebendo o aviso para escolher a DLC. Teste: `test_dlc` (13) e `test_import_mk8`. Falta repetir com o pacote real de um relator.
+
 ## Desativar arquivos danificados do Booster Course Pass
 
 Na base Windows da 0.7.0 em `40defe28`, alterar um byte de uma instalação isolada do Booster Course Pass desabilitava a opção na interface. O launcher recusava desativar o DLC e impedia a abertura do jogo base mesmo com a preferência desativada.
@@ -432,3 +438,41 @@ Duas execuções pela interface/API reais, com saves copiados, chegaram às capt
 
 Limites: não há alternância durante uma sessão do jogo, atualização/remoção automática, suporte genérico a outros NSPs/NSZs ou qualificação das 48 pistas. Áudio, controle físico, velocidade do relógio e multiplayer com DLC não foram qualificados nesta rodada; o indicador de 60 FPS nas capturas não substitui essas medições. Defeitos visuais preexistentes continuam visíveis. `gameplay_verified` permanece falso. As mudanças de DLC ficam registradas na branch `explore/dlc-support` para revisão; não houve PR ou release. Instruções em `README.pt-BR.md`.
 
+
+No runtime Windows local da 0.7.1, selecionar **Online Play** com o CTGP Deluxe montado mostra um aviso para desativar o pacote e voltar a jogar online. O ensaio do MK8 4.0.1 chegou ao Online Play com a mesma biblioteca guest, com e sem CTGP. O aviso offline original apareceu com o CTGP desativado.
+
+## Cores das copas e músicas das pistas na 0.7.1
+
+O BNTX de seleção de copas do 4.0.1 guarda o canal vermelho de RGB565 nos bits 0–4. O conversor CTGP segue essa ordem ao gerar ícones para copas substituídas ou acrescentadas.
+
+A importação do CTGP mantém os metadados dos eventos no banco de músicas do 4.0.1 e desativa a referência opcional de pré-carregamento dos streams substituídos. As copas acrescentadas compartilham os IDs das pistas originais, então nesse layout os dois tipos de pista leem desde o início dos arquivos correspondentes. As outras entradas do banco são preservadas. Pacotes existentes podem ser importados novamente. [Formato de recursos BARS](https://nintendo-formats.com/libs/aal/bars.html)
+
+No contra o relógio de Omatsuri Circuit no Windows, o áudio do processo no ensaio de controle correspondeu à música de Mario Kart Stadium por cerca de 1,5 segundo. Com a importação corrigida, o áudio correspondeu à música de Omatsuri desde o início, tanto em copas substituídas quanto acrescentadas. Todos os ensaios usaram o mesmo host e dados privados 4.0.1. O menu de copas mostrou os ícones com as cores esperadas.
+
+Cinco pistas reutilizam nomes localizados do `Common.msbt` do jogo base, entre elas Mario Circuit. O importador preserva os rótulos de console do jogo base e grava o campo de plataforma de cada pista CTGP em um pequeno arquivo versionado na sobreposição. O runtime só o aplica às copas importadas. Na Copa do Pinguim no Windows, o menu mostrou Mario Circuit com o rótulo 3DS e Frappe Snowland com N64. O contra o relógio carregou Mario Circuit do CTGP. Foram conferidos os 64 nomes em cada um dos 15 idiomas do pacote importado. [Créditos das pistas do CTGP Deluxe](https://www.ctgpdx.com/credits)
+
+## Áudio de DS Rainbow Road e GBA Lakeside Park
+
+A revisão 3 aproveitava os bancos de som junto com os IDs das pistas-base. Assim, DS Rainbow Road carregava o banco de Waluigi Pinball e Lakeside Park carregava o de Moo Moo Meadows. A revisão 4 gera listas com o banco da pista CTGP, quando disponível, e o `Course.bars` compartilhado. Gera as listas com o nome novo e com o da pista-base porque o jogo solicita os dois. Nos layouts de substituição, um banco vazio atende à solicitação direta do banco da pista-base quando a pista CTGP não traz um banco próprio.
+
+Nas copas acrescentadas, DS Rainbow Road usa o evento de seis canais de 3DS Rainbow Road, de acordo com o `Course_Cnsw_38.barslist` que o CTGP fornece para essa pista. Na versão 4.0.1, Waluigi Pinball e Wario Stadium compartilham o stream de quatro canais. Reduzir o stream para quatro canais não restaurou a reprodução contínua nessa vaga. O evento compatível preservou os streams normais e de última volta na contagem de canais e na taxa originais.
+
+Capturas no Contra o Relógio do MK8 4.0.1 no Windows compararam o áudio reproduzido com o stream do CTGP. DS Rainbow Road correspondeu nos primeiros dez segundos após a correção. Lakeside Park correspondeu antes e depois. Ambas carregaram somente o banco compartilhado de pista na revisão 4. O impulso normal do kart tem o mesmo início do efeito personalizado de Pinball. Só esse trecho não permite distinguir os dois.
+
+Em Corrida VS de 100cc no Windows, o ensaio verificou separadamente as duas apresentações das pistas e o início das corridas. O jogo carregou a música comum da apresentação e não abriu os bancos de Pinball ou de Moo Moo Meadows. O áudio da corrida correspondeu às músicas personalizadas. O ensaio não cobriu a última volta nem todas as pistas do CTGP.
+
+### Pistas que reaproveitam músicas de Mario Kart 8 Deluxe
+
+O pacote CTGP 1.1.1 verificado inclui 57 pares de streams para a corrida e para a última volta. As outras sete pistas usam músicas de Mario Kart 8 Deluxe. Na revisão 4, sem redirecionamento para essas pistas, o evento herdado tocava a música da vaga emprestada. A revisão 5 usa o stream selecionado de Mario Kart 8 Deluxe na RomFS preparada para cada arquivo ausente. O redirecionamento existente mantém os IDs das pistas, e o importador retira o pré-carregamento do evento emprestado para tocar o stream correto desde o início. Arquivos fornecidos pelo CTGP têm prioridade. [Créditos das pistas do CTGP Deluxe](https://www.ctgpdx.com/credits)
+
+| Pista do CTGP | Música selecionada |
+| --- | --- |
+| GBA Broken Pier | GBA Boo Lake |
+| SNES Mario Circuit 2 | SNES Mario Circuit 3 |
+| 3DS Mario Circuit | 3DS Toad Circuit |
+| GCN Mario Circuit | GCN Yoshi Circuit |
+| RMX Rainbow Road 1 | SNES Rainbow Road |
+| SNES Donut Plains 2 | SNES Donut Plains 3 |
+| GBA Luigi Circuit | GBA Mario Circuit |
+
+As gravações do Contra o Relógio no Windows corresponderam às músicas selecionadas no início das sete corridas. No controle da revisão 4, Broken Pier tocou a música de Sweet Sweet Canyon. Na revisão 5, a Sweet Sweet Canyon original continuou tocando sua própria música com o CTGP ativo. A sobreposição verificada mantém os IDs das pistas e contém os 128 arquivos de áudio esperados. Os arquivos da última volta foram comparados às fontes pelo hash.

@@ -154,7 +154,10 @@
     const fg = settings.frame_generation;
     text('fsr-fg-state', fg === 'fsr3'
       ? data.framegeneration?.present
-        ? 'Frame generation FSR 3 pronta para o jogo.'
+        // (#273) The runtime keeps the FSR upscaler off while frame generation runs (fsr.cpp).
+        ? settings.upscaling !== 'off'
+          ? 'Frame generation FSR 3 pronta para o jogo. Com ela ligada, o jogo usa a imagem nativa e a ampliação FSR fica desligada.'
+          : 'Frame generation FSR 3 pronta para o jogo.'
         : 'O provedor de frame generation ainda não está instalado.'
       : 'Nenhum quadro intermediário é gerado.');
     get('fsr-fg-state').classList.toggle('error', fg === 'fsr3' && !data.framegeneration?.present);

@@ -87,7 +87,7 @@ int main(void) {
         assert(out[i][1]==123);
     }
     const char *eager_mode = getenv("MK8_OCCL_EAGER");
-    bool eager = eager_mode ? strcmp(eager_mode, "0") != 0 : getenv("MK8_EIGHT_PLAYERS") != NULL;
+    bool eager = eager_mode && strcmp(eager_mode, "0") != 0;
     assert(submits==(eager ? 802 : 4));
     assert(flushes==(eager ? 1 : 4));
     carry=false; mk8_oq[0].pool=0;

@@ -665,7 +665,7 @@ static void check_prerace_pair_split(void) {
 static void check_prerace_sparse_seats(void) {
     title_ready(true); title_key(SDL_SCANCODE_K,false); title_accepted();
     attach(PRO); attach(SOLO_L); attach(SOLO_R); pump();
-    SDL_JoystickID slots[4][2]={{ids[PRO]},{ids[SOLO_L]},{0},{ids[SOLO_R]}};
+    SDL_JoystickID slots[1 + EXTRA_PADS][2]={{ids[PRO]},{ids[SOLO_L]},{0},{ids[SOLO_R]}};
     assert(mk8_assign_layout(slots,2,false));
     detach_title_pad(PRO);
     assert(input_players()==4 && mk8_live_seats()==14);

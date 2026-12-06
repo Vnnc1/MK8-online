@@ -25,6 +25,7 @@ extern uint64_t arena[1024];
 #define HEAP_BASE ((uintptr_t)arena)
 #define LD32(p) (*(uint32_t *)(uintptr_t)(p))
 #define LD8(p) (*(uint8_t *)(uintptr_t)(p))
+#define ST8(p, v) (LD8(p) = (uint8_t)(v))
 uint64_t test_load64(uint64_t p);
 #define LD64(p) test_load64(p)
 uint64_t kernel_heap_size(void);
@@ -39,9 +40,11 @@ typedef struct { uint64_t x[32]; bool other_layout, valid_view; } Cpu;
 #define COND_NE(c) ((c)->other_layout)
 #define COND_HI(c) ((c)->valid_view)
 '''
-SOURCE = (HEADER + cadence.ENTRY + cadence.BOUNDARY + '''    c->x[0] = 2; return;
+SOURCE = (HEADER + cadence.ENTRY + cadence.BOUNDARY + '''    c->x[10] = 0x4239;
+''' + cadence.HALF_INTERVAL + '''    c->x[0] = 2; return;
 L_70003cd688:;
-    c->x[0] = 1;
+    c->x[11] = 0x4239;
+''' + cadence.FULL_INTERVAL + '''    c->x[0] = 1;
 }
 ''')
 
@@ -60,6 +63,9 @@ HARNESS = r'''
 #include <assert.h>
 #include <stdlib.h>
 #include "settings.h"
+static uint64_t now_ns;
+uint64_t plat_now_ns(void) { return now_ns; }
+unsigned mk8_frame_skip_cadence(uint64_t, uint32_t, unsigned);
 const char *const g_tunic_colours[N_TUNIC_COLOURS] = {0};
 const char *const g_heart_colours[N_HEART_COLOURS] = {0};
 void rt_log(const char *fmt, ...) { (void)fmt; }
@@ -69,17 +75,39 @@ int mk8_eight_players(void) { return eight_players; }
 int mk8_8p_trace(void) { return 1; }
 uint64_t arena[1024], root = MAIN_BASE + 0x133ebd0;
 static uint64_t node, context;
+static uint64_t synthetic_group_address, synthetic_groups;
 uint64_t kernel_heap_size(void) { return sizeof arena; }
 uint64_t test_load64(uint64_t p) {
     if (p == MAIN_BASE + 0x1358c70) return root;
     if (p == root + 0x20) return node;
     if (p == root + 0x28) return context;
+    if (p == synthetic_group_address) return synthetic_groups;
     assert(p >= HEAP_BASE && p <= HEAP_BASE + sizeof arena - 8);
     return *(uint64_t *)(uintptr_t)p;
 }
 static unsigned interval(bool other_layout) {
     Cpu c = {.other_layout = other_layout};
-    c.x[8] = HEAP_BASE - 0x4230;  // The unmodified branch reads one view pointer.
+    static uint64_t renderer[0x4240 / 8];
+    c.x[8] = (uintptr_t)renderer;
+    static uint8_t groups[9 * 0x410];
+    uint64_t ref = (uintptr_t)groups;
+    synthetic_group_address = c.x[8] + 0x4230;
+    synthetic_groups = ref;
+    for (uint32_t count = 4; count <= 9; ++count) {
+        LD32(c.x[8] + 0x4228) = count;
+        for (unsigned view = 0; view < 9; ++view) {
+            ST8(ref + view * 0x410 + 0x409, view < 4 ? view / 2 : 255);
+        }
+        f_70003cd5c8(&c);
+        assert(c.x[0] == LD8(c.x[8] + 0x4239));
+        for (unsigned view = 0; view < 9; ++view) {
+            const unsigned stock = view < 4 ? view / 2 : 255;
+            const unsigned wide = c.x[0] == 2 ? view / 4 : 255;
+            assert(LD8(ref + view * 0x410 + 0x409) ==
+                   (count > 4 && count <= 8 && view < count ? wide : stock));
+        }
+    }
+    LD32(c.x[8] + 0x4228) = 0;
     f_70003cd5c8(&c);
     return (unsigned)c.x[0];
 }
@@ -126,6 +154,33 @@ int main(int argc, char **argv) {
             }
         }
     }
+    assert(!g_settings.frame_skipping);
+    for (unsigned i = 0; i < 10; ++i) {
+        now_ns += 25000000;
+        assert(mk8_frame_skip_cadence(0x100, 8, 2) == 0);
+    }
+    __atomic_store_n(&g_settings.frame_skipping, true, __ATOMIC_RELAXED);
+    assert(mk8_frame_skip_cadence(0x100, 8, 2) == 0);
+    for (unsigned i = 0; i < 4; ++i) {
+        now_ns += 25000000;
+        assert(mk8_frame_skip_cadence(0x100, 8, 2) == (i == 3 ? 4 : 0));
+    }
+    for (unsigned i = 0; i < 120; ++i) {
+        now_ns += 16666667;
+        assert(mk8_frame_skip_cadence(0x100, 8, 2) == (i == 119 ? 0 : 4));
+    }
+    for (unsigned views = 1; views <= 8; ++views) {
+        for (unsigned stock = 1; stock <= 2; ++stock) {
+            now_ns += 16666667;
+            assert(mk8_frame_skip_cadence(0x100, views, stock) == 0);
+            for (unsigned i = 0; i < 4; ++i) {
+                now_ns += 25000000;
+                assert(mk8_frame_skip_cadence(0x100, views, stock) == (i == 3 ? stock * 2 : 0));
+            }
+            now_ns += 16666667;
+            assert(mk8_frame_skip_cadence(0x100, views, stock) == stock * 2);
+        }
+    }
     eight_players = 1;
     LD32(rules + 0x19c) = 4;
     __atomic_store_n(&g_settings.split_screen_60fps,!enabled,__ATOMIC_RELAXED);
@@ -136,6 +191,7 @@ int main(int argc, char **argv) {
     assert(interval(false) == 2);
     eight_players = 1;
     LD32(scene + 0x184) = 0;
+    assert(mk8_frame_skip_cadence(0x100, 8, 2) == 0);
     assert(interval(false) == 2);
     assert(bloom_depth(0x801, true, false, true) == 1);
     LD32(scene + 0x184) = 4;

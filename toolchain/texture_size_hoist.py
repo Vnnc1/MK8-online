@@ -18,12 +18,24 @@ DIALECT = '    vkey->glsl = fkey->glsl = 1;'
 AHEAD_KEY = '    f.flip_y = fkey->flip_y, f.depth_minus_one = fkey->depth_minus_one;'
 # NVIDIA Pascal: GP100 (0x15f0-0x15ff) and GP102-GP108 (0x1b00-0x1d7f; Volta starts at 0x1d81). The GTX 1070 (#7)
 # was measured; the GTX 1060 (#114) loses the device at the first race with the same driver family.
-# Quadro M5000M (#165) also loses the device at the first race. Apply the same shader rewrite to its PCI ID.
+# Maxwell loses the device on the same shadow-mask draw: Quadro M5000M (#165), GeForce 940MX (#234, the synchronized
+# trace ends on that draw and skipping its shader avoids the crash), GeForce 840M (#246) and GTX 960 (#157).
+# The rewrite is value-preserving, so it covers the whole family: GM108 (0x1340-0x137f, MX110/MX130 0x174d-0x174e),
+# GM107 (0x1380-0x13bf), GM204 (0x13c0-0x13ff), GM206 (0x1400-0x143f) and GM200 (0x17c0-0x17ff).
 DEVICE_CHECK = '''static inline bool mk8_use_texture_size_hoist(uint32_t vendor, uint32_t device) {
-    return vendor == 0x10de && (device == 0x13f8 || (device >= 0x15f0 && device <= 0x15ff) ||
+    return vendor == 0x10de && ((device >= 0x1340 && device <= 0x143f) || device == 0x174d || device == 0x174e ||
+                                (device >= 0x17c0 && device <= 0x17ff) || (device >= 0x15f0 && device <= 0x15ff) ||
                                 (device >= 0x1b00 && device <= 0x1d7f));
 }
 '''
+# Reports show whether the selected GPU takes the workaround (once per process).
+HOIST_LOG = r'''
+    static bool texture_size_hoist_logged;
+    if (!texture_size_hoist_logged) {
+        texture_size_hoist_logged = true;
+        LOG("[mk8] texture size hoist %s for %04x:%04x\n", fkey->texture_size_hoist ? "on" : "off",
+            g_vk.props.vendorID, g_vk.props.deviceID);
+    }'''
 
 
 def prepare(runtime):
@@ -47,7 +59,7 @@ def prepare(runtime):
     keys = keys.replace(KEY, '    bool texture_size_hoist;  // fragment GLSL workaround for the selected Vulkan device\n'+KEY)
     header.write_text(keys+'\n'+DEVICE_CHECK, encoding='utf-8')
     executor.write_text(exec_text.replace(DIALECT, DIALECT+'\n'
-        '    fkey->texture_size_hoist = mk8_use_texture_size_hoist(g_vk.props.vendorID, g_vk.props.deviceID);'),
+        '    fkey->texture_size_hoist = mk8_use_texture_size_hoist(g_vk.props.vendorID, g_vk.props.deviceID);' + HOIST_LOG),
         encoding='utf-8')
     ahead.write_text(ahead_text.replace(AHEAD_KEY, AHEAD_KEY+'\n'
         '    f.texture_size_hoist = fkey->texture_size_hoist;'), encoding='utf-8')

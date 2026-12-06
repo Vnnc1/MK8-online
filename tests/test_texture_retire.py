@@ -105,6 +105,13 @@ class TextureRetireTests(unittest.TestCase):
             # uses stamped always; a backend made now is not idle; another shape over the storage marks the old one
             self.assertIn('        b->mk8_used = renderer_present_count();  // MK8 (toolchain/vram_trace.py, texture_retire.py)\n', textures)
             self.assertNotIn('if (mk8_vram_traced()) b->mk8_used', textures)
+            # (#206) the traced report also names the host side: shader tables and the process's private memory
+            execute = (vulkan/'exec.c').read_text(encoding='utf-8')
+            self.assertIn('graphics pipelines, process private %.0f MB', execute)
+            self.assertIn('MB of shader source', execute)
+            self.assertIn('committed: game window', execute)
+            self.assertIn('static void mk8_default_heap_sizes(void)', execute)
+            self.assertIn('static double mk8_process_private_bytes(void)', execute)
             self.assertIn('b->mk8_used = renderer_present_count();  // MK8 (toolchain/texture_retire.py): made now', textures)
             self.assertIn('if (a->addr == t->addr && !alias_match(a, t)) a->b->mk8_superseded = renderer_present_count();', textures)
             # the existing re-creation of an image-less backend still comes first in tex_backend

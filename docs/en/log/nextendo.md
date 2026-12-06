@@ -2,6 +2,16 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/nextendo.md)
 
+## Nextendo ping on the Online page (#283)
+
+The Online page shows the Nextendo ping in the account panel. The launcher measures the TCP connect time, best of three attempts with a 1.5 s limit, to the game server the runtime uses (`51.178.29.194:443`, from `net/netcfg.c`) and to `nextendo.network:443`. Measuring runs on its own thread, at most every 10 s, and only while the page asks (`GET /api/nextendo/ping`). Nothing is sent beyond the handshake. Up to 80 ms the indicator is green, up to 150 ms yellow, and above that or with no answer, red. A real measurement from Brazil gave 193 ms to the game server and 54 ms to the account service. Tests: two Rust tests with a local listener and `test_online_page_shows_nextendo_ping`.
+
+## Error 2618-0006 in Worldwide search on Windows (#252, #271, #303)
+
+The socket trace from #271 (0.6.5, Windows) shows the game opening the matchmaking UDP socket and setting `setsockopt IPPROTO_IP IP_TTL` before each send. These are PIA's low-TTL NAT probes. A `recvfrom` on that socket returned `errno 102` (`ENETRESET`), and the search ended with 2618-0006. On Windows, an ICMP *time exceeded* makes the next `recvfrom` on a UDP socket fail with `WSAENETRESET`, and a *port unreachable* makes it fail with `WSAECONNRESET`. The console's socket service does not report ICMP on unconnected UDP, so the game does not expect these errors.
+
+The runtime now turns off `SIO_UDP_CONNRESET` and `SIO_UDP_NETRESET` on every UDP socket the game creates on Windows (`toolchain/udp_icmp_reset.py`, `runtime/mk8/services/udp_icmp_reset.inc`). If one of these errors still arrives, `recv` drops the report and reads the next datagram. With `RECOMP_BSD_TRACE=1` the drop is logged as `ICMP report … dropped`. The native test sends a datagram to a closed loopback port. Without the fix Windows returned `WSAECONNRESET` (10054); with it, `WSAEWOULDBLOCK` (10035). A full Nextendo Worldwide search on a reporter's PC still needs confirmation.
+
 ## Missing account country in the race roster (#212)
 
 On Windows at `4aff3ac8`, the local player's row after a Worldwide VS course vote had neither a flag nor a country name. Other racers in the same room displayed both. The game asks account service command 130 for a fixed 0x68-byte record and reads the two-letter country at offset 0x20. The runtime had returned an empty record.
@@ -173,3 +183,7 @@ The MK8 4.0.1 host called Friends command 10610 with a 224-byte input buffer bef
 As a comparison, Nextendo Ryujinx 1.10.7 hosted a private room in MK8 4.0.1. The recompiled guest again saw the correct title and status 2 with an empty `app_field`, and selecting the host in the native Friends menu left Join disabled. The documented app publishing path uses the `presence` permission. A prior MK8-online consent request for it was refused. [Nextendo developer documentation](https://wiki.nextendo.network/developers)
 
 The same two accounts also tested a private room using only Nextendo Ryujinx 1.10.7 (`40f1d6749`) on one Windows PC. Both game windows reported MK8 4.0.1 and used separate emulator data folders. The guest opened the host's card in Online Play → Friends and found Join disabled. The guest then entered by the Room ID, and both players reached the same lobby. This confirms the symptom in the reference client even though the room itself was reachable. The cause within the friend-join path remains open.
+
+## Saved-session refresh timeout at startup
+
+On 2026-12-05, four launches of the local Windows preview stopped with exit code 2. Each log reported an HTTP read timeout during the saved sign-in refresh, before the game-token request. Earlier launches had completed both steps with the same runtime. The launcher's default Start game path now opens offline after a startup timeout, preserves the failed online attempt in the log history and keeps the chosen RomFS mod policy. A test that injected the observed timeout reached the title screen through the offline fallback without repeating the refresh or changing the mod selection on disk.

@@ -2,6 +2,16 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Notice when DLSS/FSR does not upscale
+
+The runtime only applies FSR 3, FSR 4 or DLSS when the display is larger than the internal resolution. Otherwise it logs `display ... is smaller than render ...: not an upscale`, as in the #303 log (1920x1080 render in a 1280x720 window). The launcher accepted that combination without a notice. It now shows a notice under the upscaler in two cases. With a fixed resolution (1x to 4x) at or above the screen height, it says upscaling has no effect. With "Match display", it says upscaling only smooths edges. In both cases it suggests 50% or 75%. FSR 1, the default, never shows the notice. Test: `test_upscaler_hint_flags_resolutions_without_upscaling`.
+
+## Gray launcher on Linux with WebKitGTK DMA-BUF rendering (#258)
+
+On Debian 13 with XFCE/X11, Intel Xe and WebKitGTK 2.54.3, the AppImage opened a gray window. The terminal showed `GBM-DRV error` and `DRM_IOCTL_MODE_CREATE_DUMB failed: Permission denied`. With `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` the launcher drew normally, on both 0.6.5 and 0.7.0.
+
+On Linux the launcher now sets `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` at startup, unless the player already set that variable or `WEBKIT_DISABLE_DMABUF_RENDERER`. Shared-memory buffers work on every driver, and the launcher UI is light. The decision function passed a `rustc --test` run in WSL. The integrated Linux build is left to CI, because this machine has no WebKitGTK development files. A retest by the reporter is still needed.
+
 ## Play startup and Linux import space (0.7.0)
 
 The Play ellipsis leaves space above Start game and stays visible long enough to read even when a cached image or a missing image returns immediately. The banner fades in once per launcher session. Returning to Play keeps the banner and buttons in place. The launcher preloads its bundled Orbitron font and waits briefly for it before painting the button label. A prepared profile retries banner generation when tool setup finishes. Cached art remains available during tool setup. Mii preparation shows progress or errors in Play and clears the status line when it finishes successfully.
@@ -413,3 +423,15 @@ The 16:9 Bloom previews use two 1280 × 720 Time Trial captures supplied by the 
 The launcher adapts Gohanlevi7’s controller diagrams, single volume slider and sticky desktop preview from [PR #277](https://github.com/Vnnc1/MK8-online/pull/277). The volume slider has 1% steps and keeps the exact saved volume when saving an unrelated setting. The save bar occupies its own space below the scrolling settings. On game exit or restart, the launcher reloads the saved values and retains drafts for settings the game did not change.
 
 Game settings have short descriptions and each bindings group explains how to capture input. Play uses the same heading style for the three add-on switches. The Mii selector confirms deletion by name. Deleting the active Mii selects the first remaining saved profile or opens creation when the library is empty. The operation validates the target profile folder and leaves game saves and shared Mii resources in place.
+
+## Windows RomFS mods and the Nextendo launch choice
+
+The released 0.7.0 launcher opened Documents when it passed the mixed-separator mods path to Explorer. A packaged test using the Windows installer layout under Local AppData reproduced it, then confirmed Explorer opened `data/user-no-mii/mods` after normalizing the directory. The installed log showed an enabled mod omitted from a Nextendo session. The 0.7.1 candidate offers an explicit choice at launch, and only a compatible runtime accepts the opt-in. Browser and synthetic process tests cover cancellation, the remembered preference across restarts and the reset. The compiled RomFS reader applied the test asset with the opt-in and left it out by default on Nextendo. An offline Windows launch with the updated runtime and reused game library indexed 6,598 files with the test mod and 6,597 with it off. Live Nextendo racing with mods remains untested.
+
+The launcher Mod list uses the same ordered `mods.ini` as the runtime. Newly copied RomFS mods start disabled, and switches are read-only during play. The Nextendo warning shares the Mii confirmation dialog's style and follows the corner setting. In the packaged Windows launcher, both switches were checked against the running game in an isolated installed profile. The enabled test mod added one path to the RomFS index (6,598 files versus 6,597 when switched off).
+
+The 0.7.1 manager adds a load-order table, rename, delete, and ZIP import. ZIPs may wrap files under `romfs` or contain loose game folders such as `Driver` and `Audio`. Imports start disabled. Regression tests exercise both layouts and reject unsafe or ambiguous archives on Windows and Linux. Browser tests on the packaged Windows launcher cover import, order, rename, delete confirmation, enable switches, and recovery. An offline MK8 4.0.1 test reproduced a title-screen crash using the original Tank Engine mod alongside Burger. The launcher flagged both active mods. After disabling that set and re-enabling Burger alone, the game reached the title screen and exited with code 0 at frame 360. The runtime and guest library were reused.
+
+After a supervised game crash, a fresh RomFS marker starts offline tests with disposable saves and the original mod order. The launcher checks the original crash signature and a clean startup without mods, then retries subsets. It verifies that the remaining set reaches the title checkpoint before naming and disabling the isolated mods. An inconclusive check disables the flagged set and explains the result. In the packaged Windows test with MK8 4.0.1, it disabled the original Tank Engine and kept Burger enabled. **Open log** displayed the unchanged crash log. The next launch reached frame 360 and exited with code 0. Chromium also verified checkbox and label alignment in the Nextendo warning.
+
+In the 0.7.1 Windows preview, **Start game** now starts CTGP Deluxe in offline mode and reports the active DLC state. Four isolated starts reached frame 360 with exit code 0, covering the base game and CTGP Deluxe with DLC on and off. The CTGP checks used the default Start game route with Nextendo available and verified that opening a Steam room was blocked while the pack was enabled. Chromium verified the startup notice and first-time consent behavior.

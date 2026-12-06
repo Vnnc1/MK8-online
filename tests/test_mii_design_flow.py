@@ -282,6 +282,25 @@ class MiiDesignFlowTests(unittest.TestCase):
         self.assertEqual(generated, ['POST', 'POST'])
         self.assertEqual(downloads, ['POST'])
 
+    def test_reopening_profile_retries_a_failed_library_download(self):
+        page = self.page
+        page.unroute('**/api/mii/composer/download')
+        downloads = []
+        offline = 'Falha de rede de teste.'
+
+        def download(route):
+            downloads.append(route.request.method)
+            job = {'state': 'failed', 'detail': offline} if len(downloads) == 1 else {'state': 'done'}
+            route.fulfill(json={'ok': True, 'data': job})
+
+        page.route('**/api/mii/composer/download', download)
+        page.reload()
+        expect(page.locator('#mii-library-status')).to_have_text(offline)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[data-tab="miis"]').click()
+        expect(page.locator('#mii-library-status')).to_have_text('')
+        self.assertEqual(downloads, ['POST', 'POST'])
+
     def test_library_downloads_preserve_disabled_game_models(self):
         page = self.page
         page.locator('#mii-name').fill('Piloto')

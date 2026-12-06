@@ -16,8 +16,8 @@ body.setup { flex-direction: row; min-height: 100vh; }
 @keyframes enter { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
 .screen h1 { font-size: 1.75rem; }
 .lead { color: var(--muted); font-size: 1rem; margin: 0 0 0.6rem; }
-.hero-eight { display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 2.4rem; font-weight: 850;
-  box-shadow: 0 10px 40px -8px color-mix(in srgb, var(--accent) 70%, transparent); margin-bottom: 0.4rem; }
+.hero-logo { display: block; width: 5.25rem; height: 5.25rem; margin-bottom: 0.4rem;
+  filter: drop-shadow(0 12px 32px color-mix(in srgb, var(--accent) 38%, transparent)); }
 .perks { list-style: none; margin: 0.3rem 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
 .perks li { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0.85rem 0.95rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .perks b { font-size: 0.98rem; }

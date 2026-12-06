@@ -21,12 +21,17 @@ mod language;
 mod managed;
 mod manual;
 mod mii_download;
+mod mod_diagnosis;
+mod nextendo_ping;
 mod nextendo_session;
 mod portable;
 #[cfg(windows)]
 mod python_setup;
+#[cfg(target_os = "linux")]
+mod python_standalone;
 mod relay;
 mod report;
+mod romfs_mods;
 mod server;
 mod setup;
 mod startup;
@@ -113,12 +118,44 @@ pub(crate) fn fatal(message: &str) {
         .show();
 }
 
+#[cfg(target_os = "linux")]
+fn webview_shared_memory(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
+    [
+        "WEBKIT_DMABUF_RENDERER_FORCE_SHM",
+        "WEBKIT_DISABLE_DMABUF_RENDERER",
+    ]
+    .iter()
+    .all(|key| var(key).is_none())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod webview_tests {
+    #[test]
+    fn shared_memory_is_default_and_player_choice_wins() {
+        assert!(super::webview_shared_memory(|_| None));
+        for key in [
+            "WEBKIT_DMABUF_RENDERER_FORCE_SHM",
+            "WEBKIT_DISABLE_DMABUF_RENDERER",
+        ] {
+            assert!(!super::webview_shared_memory(
+                |k| (k == key).then(|| "0".into())
+            ));
+        }
+    }
+}
+
 fn main() {
     #[cfg(target_os = "linux")]
     unsafe {
         game_session::record_steam_launch();
         // Steam reads its application ID from the process environment.
         mk8_session::steam::configure_process();
+        // (#258) WebKitGTK's DMA-BUF renderer leaves the window gray on some drivers (GBM "permission
+        // denied", seen on Intel Xe/X11). Shared-memory buffers draw everywhere and the launcher UI is
+        // light; setting either variable keeps the player's own choice.
+        if webview_shared_memory(|key| std::env::var_os(key)) {
+            std::env::set_var("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1");
+        }
     }
     let args: Vec<String> = std::env::args().collect();
     let headless = args
@@ -167,6 +204,22 @@ fn main() {
         }
         return;
     }
+    // (#298) Linux without a system Python 3.12: install the pinned standalone interpreter.
+    #[cfg(target_os = "linux")]
+    if args.get(1).is_some_and(|arg| arg == "--setup-python") {
+        let result = args
+            .get(2)
+            .ok_or_else(|| "Raiz das ferramentas ausente".to_string())
+            .and_then(|root| python_standalone::install(Path::new(root)));
+        match result {
+            Ok(python) => println!("Python 3.12 local: {}", python.display()),
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     if args.get(1).is_some_and(|arg| arg == "--check-vulkan") {
         // Driver worker threads may still notify after SDL_Quit; retain until process exit.
         let _thread_names = match vulkan::ThreadNameHandler::register() {
@@ -200,6 +253,20 @@ fn main() {
             }
         };
         std::process::exit(code);
+    }
+    if args
+        .get(1)
+        .is_some_and(|mode| mode == "--diagnose-mod-crash")
+    {
+        let result = args
+            .get(2)
+            .ok_or_else(|| "Dados do diagnóstico ausentes.".to_owned())
+            .and_then(|input| mod_diagnosis::run(Path::new(input)));
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
     }
     if let Some(mode) = args
         .get(1)

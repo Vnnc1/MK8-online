@@ -174,11 +174,11 @@ In the launcher, **In-game settings** covers video, audio, button icons, and inp
 4. Keep the launcher open to reuse its in-memory authorization. You can sign out in **Online → Nextendo** after closing the game.
 5. In Mario Kart, open **Online Play → Worldwide → Race**.
 
-Nextendo sessions use the original courses; CTGP is disabled for the session. Reconnection is experimental. If Nextendo returns `discord_unlinked`, use **Online → Nextendo → Manage account** to link Discord to the same account and try **Start game** again.
+Turn CTGP Deluxe off before playing on Nextendo. If Nextendo times out during **Start game**, the launcher opens offline and preserves the failed attempt in the game logs. Reconnection is experimental. If Nextendo returns `discord_unlinked`, use **Online → Nextendo → Manage account** to link Discord to the same account and try **Start game** again.
 
 ## Steam rooms with friends
 
-Each player needs their own prepared game (same 4.0.1 version, same DLC and CTGP state), a Mii and Steam open. Open **Online → Steam** for invites and rooms. Steam shows the launcher as **Spacewar** (AppID 480, Steam's test app). The launcher lists marked MK8-online rooms from friends as their Steam presence becomes available. Choose **Join** or accept an invite to connect to that Steam room before its host appears in the game's LAN list.
+Each player needs their own prepared game (same 4.0.1 version and DLC setting, with CTGP Deluxe off), a Mii and Steam open. Open **Online → Steam** for invites and rooms. Steam shows the launcher as **Spacewar** (AppID 480, Steam's test app). The launcher lists marked MK8-online rooms from friends as their Steam presence becomes available. Choose **Join** or accept an invite to connect to that Steam room before its host appears in the game's LAN list.
 
 1. As host, choose **Online → Steam → Create room**, then **Invite** next to a friend under **Steam friends**, or use **Invite through Steam**. The host's game opens and creates the LAN room.
 2. **Friend:** accept the invite in the launcher (**Accept**), in Steam chat, or with **Join** under the friend's room, and choose **one or two local players**. The game opens the LAN room list and joins; with two players, the second one registers and picks a Mii first.
@@ -207,13 +207,19 @@ CTGP Deluxe 1.1.1 targets MK8 3.0.3. MK8-online adapts its course resources to 4
    - **Replace the DLC's cups** — 48 courses next to the 48 originals; needs the Booster Course Pass.
 3. In **Play → Additional Content → CTGP Deluxe**, turn on the switch after the launcher verifies the import. A new import starts disabled. Turn it off to play the original game. With CTGP on, the game uses its own saves, created once as a copy of yours.
 
-In Steam rooms everyone needs the same CTGP state. CTGP's own menus and random button are unavailable; Time Trial staff ghosts are the original course's; online sessions use the game's cups. MK8-online does not distribute CTGP.
+When CTGP Deluxe is enabled, **Start game** opens offline and keeps your DLC setting. CTGP's own menus and random button are unavailable. Time Trial staff ghosts are the original course's. MK8-online does not distribute CTGP.
+
+If you imported the pack before 0.7.1, choose the same extracted CTGP folder with **Import again…** to refresh the cup colors, course music, localized names and console labels. Your CTGP save is kept.
 
 ## RomFS mods
 
-Mods that only replace game files (textures, models, music, layouts) for MK8 Deluxe 4.0.1 can be installed by hand. Put the mod's extracted files in `<data folder>/user-no-mii/mods/<mod name>/romfs/`, with the same paths as the game's RomFS. In the game, open **F1 → Settings → Mods**, set **Show** to **Installed**, select the mod, enable it, then close and restart the game. To go back to the original files, turn the mod off and restart again. When several mods replace the same file, the one later in the Mods list wins.
+Use mods for MK8 Deluxe 4.0.1. In **Play → Additional Content → RomFS mods**, choose **Install from ZIP**, enter a name, and choose the ZIP. It can contain a `romfs/` folder or loose asset folders such as `Driver/`, `Audio/`, or `Model/`, including inside a wrapper folder. New mods start disabled. **Open mods folder** also supports manual installs in `<mod name>/romfs/`.
 
-Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod that replaces the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Nextendo sessions start without installed mods. Steam rooms compare the DLC and CTGP state, not manually installed mods, so agree on them with your friends. Use the importer above for CTGP Deluxe.
+Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file. When a crash leaves a mod report, the launcher automatically tries to reproduce it through the title screen in an offline test profile. It disables the mod or combination it isolates and shows the result with **Open log**. If the startup check cannot isolate the crash, the message lists all the active mods it disabled for recovery. Crashes during a race or online may need the original scenario to reproduce.
+
+When Nextendo is available and RomFS mods are enabled, **Start game** lets you load them or start without them. **Don't show this again** remembers the choice. To ask again, use **Settings → Launcher settings → Reset Nextendo mods prompt**. **Start offline** loads enabled mods. Use only cosmetic mods on Nextendo. [Nextendo terms](https://nextendo.network/tos)
+
+Only RomFS files are loaded: ExeFS patches, IPS patches, cheats and executable plugins are not supported. A mod that replaces the menu layout (`UI/cmn/common.sarc` or `menu.sarc`) turns off the launcher's native Menu entry while it is on. Agree on any manually installed mods with your Steam friends. Use the importer above for CTGP Deluxe.
 
 ## Console fonts
 
@@ -244,4 +250,4 @@ If the game freezes, leave its window open and switch back to the launcher with 
 | Steam friends list is empty or `SteamAPI_SteamFriends_v017` is missing | See [Steam DLL](#steam-rooms-with-friends). |
 | `discord_unlinked` on Nextendo | Link Discord to the same Nextendo account and try again. |
 | Controller does not respond | Include its model and connection type with the report from **Support**. |
-| Linux: **Tools** says Python 3.12 was not found | Install Python 3.12 (Ubuntu: `python3.12 python3.12-venv`; Arch/CachyOS: `python312` from the AUR, pyenv or uv), or set `MK8_PYTHON312` to its path, then reopen the launcher. |
+| Linux: **Tools** says Python 3.12 was not found | Since 0.7.1 the launcher downloads a private Python 3.12 when the system has none. If the error still appears, check the connection, or set `MK8_PYTHON312` to a Python 3.12 path and reopen the launcher. |

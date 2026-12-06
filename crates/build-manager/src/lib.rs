@@ -283,7 +283,7 @@ impl Manager {
                     let ok = exit.success();
                     self.status.state = if ok { "candidate" } else { "failed" }.into();
                     self.status.detail = if ok {
-                        "Build experimental ligada. Teste solo disponível; gameplay ainda não validado.".into()
+                        "Build do jogo pronta. Teste solo disponível.".into()
                     } else {
                         // O processo já saiu e terminou de escrever o diagnóstico.
                         let log = self

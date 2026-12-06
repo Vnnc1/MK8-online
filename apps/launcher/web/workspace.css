@@ -64,8 +64,8 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
 .launcher-color-row { display: grid; grid-template-columns: 1fr minmax(130px, .75fr); align-items: center; gap: 1rem; max-width: 32rem; padding-block: .65rem; }
 .binding-button { min-width: 0; overflow-wrap: anywhere; background: var(--bg); text-align: start; }
 .binding-help { margin: .4rem 0 .75rem; }
-:is(#binding-dialog, #mii-delete-dialog) { width: min(28rem, 90vw); padding: 1.25rem; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); }
-:is(#binding-dialog, #mii-delete-dialog)::backdrop { background: rgb(0 0 0 / 65%); }
+:is(#binding-dialog, .confirmation-dialog) { width: min(28rem, 90vw); padding: 1.25rem; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); }
+:is(#binding-dialog, .confirmation-dialog)::backdrop { background: rgb(0 0 0 / 65%); }
 .config-controller-preview { width: min(100%, 20rem); margin: .4rem auto .7rem; }
 .config-controller-preview svg { width: 100%; height: auto; display: block; }
 .config-controller-preview [data-pad] { fill: url(#config-pad-rubber); stroke: #777c85; stroke-width: 1.2; }
@@ -150,8 +150,12 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
 .mii-delete svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .mii-delete:hover:not(:disabled), #mii-delete-confirm { color: var(--bad); border-color: var(--bad); }
 #mii-delete-warning { margin: 0; overflow-wrap: anywhere; }
-#mii-delete-dialog { border-radius: var(--control-radius); }
-#mii-delete-dialog .row { justify-content: flex-end; }
+.confirmation-dialog { border-radius: var(--control-radius); }
+.confirmation-dialog .row { justify-content: flex-end; }
+:is(#nextendo-mods-dialog, #mod-crash-dialog) h2 { margin-top: 0; }
+#nextendo-mods-dialog label { display: inline-grid; grid-template-columns: auto 1fr; align-items: center; gap: .5rem; }
+#nextendo-mods-remember { width: 1.1rem; height: 1.1rem; margin: 0; padding: 0; accent-color: var(--accent); }
+#mod-crash-list { max-height: 35vh; overflow: auto; overflow-wrap: anywhere; }
 .mii-creation-steps, .mii-area-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mii-identity, #mii-workshop { padding-inline: clamp(.6rem, 1.2vw, 1rem); }
 .mii-identity .mii-name { max-width: 24rem; font-size: .85rem; }

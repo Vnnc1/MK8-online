@@ -2,6 +2,16 @@
 
 [Índice](README.md) · [English](../../en/log/nextendo.md)
 
+## Ping do Nextendo na página Online (#283)
+
+A página Online mostra o ping do Nextendo no painel da conta. O launcher mede o tempo de conexão TCP, o melhor de três tentativas com limite de 1,5 s, até o servidor de jogo que o runtime usa (`51.178.29.194:443`, de `net/netcfg.c`) e até `nextendo.network:443`. A medição roda numa thread própria, no máximo a cada 10 s, e só enquanto a página pede (`GET /api/nextendo/ping`). Nenhum dado é enviado além do handshake. Até 80 ms o indicador fica verde, até 150 ms amarelo, e acima disso ou sem resposta, vermelho. Numa medição real a partir do Brasil, o servidor de jogo respondeu em 193 ms e o serviço de contas em 54 ms. Testes: dois testes Rust com listener local e `test_online_page_shows_nextendo_ping`.
+
+## Erro 2618-0006 na busca mundial pelo Windows (#252, #271, #303)
+
+No log com rastreio de sockets da #271 (0.6.5, Windows), o jogo abre o socket UDP da busca e, antes de cada envio, aplica `setsockopt IPPROTO_IP IP_TTL`. São as sondas de NAT do PIA com TTL baixo. Um `recvfrom` desse socket voltou com `errno 102` (`ENETRESET`), e a busca terminou em 2618-0006. No Windows, um ICMP *time exceeded* faz o próximo `recvfrom` de um socket UDP falhar com `WSAENETRESET`, e um *port unreachable* faz falhar com `WSAECONNRESET`. O serviço de sockets do console não reporta ICMP em UDP sem conexão, então o jogo não espera esses erros.
+
+O runtime agora desliga `SIO_UDP_CONNRESET` e `SIO_UDP_NETRESET` em todo socket UDP criado pelo jogo no Windows (`toolchain/udp_icmp_reset.py`, `runtime/mk8/services/udp_icmp_reset.inc`). Se um desses erros ainda chegar, o `recv` descarta o aviso e lê o próximo datagrama. Com `RECOMP_BSD_TRACE=1` o descarte aparece como `ICMP report … dropped`. O teste nativo envia um datagrama a uma porta fechada em loopback. Sem a correção, o Windows devolveu `WSAECONNRESET` (10054); com a correção, `WSAEWOULDBLOCK` (10035). Falta confirmar uma busca mundial completa no Nextendo no PC de um relator.
+
 ## País da conta ausente na lista de pilotos (#212)
 
 No Windows, em `4aff3ac8`, a linha do jogador local após a votação de pista no modo VS mundial não exibia a bandeira nem o nome do país. Outros pilotos na mesma sala exibiam os dois. O jogo solicita ao serviço de contas, pelo comando 130, um registro fixo de 0x68 bytes e lê o país de duas letras no deslocamento 0x20. O runtime devolvia o registro vazio.
@@ -174,3 +184,7 @@ O anfitrião do MK8 4.0.1 chamou o comando 10610 do serviço de amigos com um bu
 Para comparação, o Nextendo Ryujinx 1.10.7 hospedou uma sala privada no MK8 4.0.1. O convidado recompilado voltou a receber o título correto e o estado 2 com `app_field` vazio. Ao selecionar o anfitrião no menu nativo de amigos, o botão de entrar permaneceu desativado. A publicação documentada para aplicações usa a permissão `presence`. Um pedido anterior dessa permissão pelo MK8-online foi recusado. [Documentação para desenvolvedores do Nextendo](https://wiki.nextendo.network/developers)
 
 As mesmas duas contas também testaram uma sala privada usando apenas o Nextendo Ryujinx 1.10.7 (`40f1d6749`) em um PC Windows. As duas janelas exibiam MK8 4.0.1 e usavam pastas de dados separadas. O convidado abriu o cartão do anfitrião em Online → Amigos e encontrou o botão de entrar desativado. Em seguida, o convidado usou o ID da sala e ambos chegaram ao mesmo lobby. O teste confirma o sintoma no cliente de referência com a sala acessível. A causa no fluxo de entrada pelo amigo continua em aberto.
+
+## Tempo esgotado ao renovar a sessão salva na inicialização
+
+Em 2026-12-05, quatro execuções da prévia local no Windows terminaram com código 2. Todos os logs indicaram tempo esgotado na leitura HTTP durante a renovação da sessão salva, antes do pedido do token do jogo. Inicializações anteriores no mesmo runtime haviam concluído as duas etapas. Agora a opção **Iniciar jogo** abre offline após um timeout na inicialização, guarda a tentativa online no histórico de logs e respeita a escolha de mods RomFS. Um ensaio que simulou o timeout observado chegou à tela de título pelo caminho offline sem repetir a renovação nem alterar a seleção de mods no disco.

@@ -2,6 +2,46 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Memória do processo crescendo por pista (#206) — 05–06/12/2026
+
+**Medição (RX 580, runtime 0.7.1, GP de 4 corridas, `MK8_TRACE_VRAM=1`).** A memória privada vai de 4,4 para 6,5–6,7 GB e o working set de 2,4 para 3,6 GB. O crescimento acontece em degraus na carga de cada pista nova e fica estável durante a corrida. O rastreio agora divide a memória comprometida por dono:
+- **Janela do jogo** (`GUEST_LO..GUEST_HI`): fixa em 3.164 MB do início ao fim.
+- **Fora dela:** 457 → 3.128 MB.
+- **Heap padrão do processo** (o `malloc` do runtime): 356 → 974 MB só na carga da 2ª pista. Os outros heaps, de driver e bibliotecas, ficam em cerca de 1 MB. A memória do sistema gerenciada pela VMA quase não muda (32 MB).
+- **Histograma do heap padrão:** o salto está em blocos de 64 KB a 1 MB, que passam de 1.197 (206 MB) para 2.621 (700 MB), com tamanhos variados (muitos perto de 320 KB). Não é uma estrutura de tamanho fixo.
+
+**Hipóteses descartadas por medição (nada disso foi mantido no código):**
+- **Pipelines gráficos:** acompanham a memória (660 → 1.675, r=0,93). Liberar os ociosos por 120 s manteve só 560–1.000 vivos, mas a memória privada terminou igual (6,45 GB). O driver não devolve essa memória.
+- **Código-fonte GLSL dos programas:** só 14 MB para 578 programas.
+- **Listas de comandos gravadas:** aposentar as listas dos memory pools finalizados (5.527 listas em 49 pools) não mudou o heap padrão (993 MB contra 974).
+
+**Causa encontrada (06/12/2026).** Uma build de diagnóstico (`MK8_MALLOC_SITES=1` na preparação do runtime, `runtime/mk8/support/malloc_sites.c`) registra o `malloc` do runtime por arquivo e linha. Quase tudo vem de uma linha só: a cópia de cada lista de comandos em `nvnCommandBufferEndRecording` (`cmdbuf.c:300`). Ela ocupa 57–79 MB durante a 1ª pista e 555–597 MB depois da carga da 2ª. O número de blocos fica em ~25 mil (cerca de 20 mil no cemitério), mas as listas da 2ª pista são muito maiores. O cemitério guarda as listas aposentadas por **contagem** (`GRAVE_DELAY` = 20.000 listas, uns 3 s de jogo), não por bytes. Então a memória acompanha o volume de comandos por quadro da pista.
+
+**Tentativa insegura, desfeita:** liberar a lista aposentada assim que a tradução assíncrona passa do ticket da aposentadoria (margem de 256 listas) derrubou o jogo com `0xc0000005` aos 46 s. Listas aposentadas ainda são chamadas (`CMD_CALL`) por outras listas pelo ponteiro da cópia antiga depois de aposentadas. O atraso de 20.000 listas encobre esse uso, que também significa que a chamada lê conteúdo velho.
+
+**Correção (06/12/2026, `toolchain/list_graveyard.py`).** Primeiro medi as releituras. Toda leitura de uma lista no cemitério passou a ser registrada: tradução, varredura de prefetch, `CopyCommands` e varredura de fences. Num GP de 4 corridas houve 689.900 releituras, entre 0 e 1.325 listas depois da aposentadoria. 98% vieram antes de 256 listas e nenhuma passou de 4.000.
+
+O cemitério agora libera uma lista quando duas condições valem:
+- passaram 5.000 listas desde a aposentadoria ou desde a última leitura;
+- com tradução assíncrona, o tradutor já terminou o item mais novo que estava na fila quando a lista foi aposentada.
+
+Uma lista lida de novo depois de 5.000 listas (aposentada pela estimativa, mas ainda em uso) volta para o fim da fila em vez de ser liberada.
+
+Medição no mesmo GP de 4 corridas, na RX 580:
+
+| | Antes | Depois |
+|---|---|---|
+| Heap padrão no fim | 1.213 MB | 631 MB |
+| Memória fora da janela do jogo | 2.749 MB | 2.126 MB |
+| Memória privada do processo | 6.207 MB | 5.338 MB |
+| Listas aposentadas guardadas | ~17–20 mil | ~6 mil |
+
+A corrida segue a 60 FPS, no mesmo ritmo (quadro 46.000 aos ~790 s nos dois), sem crash e com imagem correta. O restante do crescimento por pista é do driver (pipelines) e não muda com isso.
+
+**Cuidado ao medir soluços com `MK8_TRACE_VRAM=1`.** O próprio rastreio causa um quadro longo a cada 10 s, de 110 a 190 ms, quando percorre a memória do processo (VirtualQuery). A cada 30 s o pico chega a 280–350 ms, porque o HeapWalk trava o heap. Os picos crescem com o número de regiões, e a cadência exata (t=38,6, 48,7, 58,7…) denuncia a origem. Para medir soluços de verdade, rode sem o rastreio ou com `LARECOMP_VK_PROF=1`. Num GP de 4 corridas sem rastreio (06/12, RX 580), a média foi de 59,67 FPS, com 13 quadros acima de 100 ms em 13 min, contra 82 com o rastreio. Desses 13, onze ficam no carregamento das pistas, com compilação de shaders. Os outros dois caem exatamente nos quadros em que `scripts/test-race.py` salva a captura (`--shots`, leitura da GPU e PNG). Não sobrou nenhum soluço de corrida que não viesse do teste.
+
+**Investigação (histórico):** medir a maior idade, em listas, com que uma lista aposentada ainda é executada ou chamada, para encurtar o atraso com margem comprovada ou limitá-lo por bytes. Outra opção é fazer a chamada resolver para a lista mais nova gravada no mesmo endereço guest, como no console. A primeira pergunta original era: identificar o ponto de chamada dessas alocações. Uma build de diagnóstico pode registrar o `malloc` do runtime por arquivo e linha numa tabela lateral, ou o VMMap/WPR pode ser usado com permissão do mantenedor. Linhas novas do rastreio: `host` (programas, código-fonte, pipelines, privada), `committed` (janela do jogo, fora dela, heaps) e `default heap blocks`/`common 64K-1M sizes` a cada 30 s.
+
 ## Envio de texturas no início da pista (28 de novembro de 2026)
 
 A build combinada para Windows registrou um quadro de 532 ms no início de Berlin Byways, na Moon Cup. Em um teste separado de Grand Prix automatizado a 50 cc, reorganizar as texturas do jogo para enviá-las ao Vulkan consumiu 26–27 ms do quadro mais lento, mesmo com o cache de shaders aquecido. Copiar juntos os quatro setores de 16 bytes de cada linha completa de 64 bytes reduziu esse trabalho para 10–11 ms. As linhas parciais usam o laço de cópia original.

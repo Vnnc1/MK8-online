@@ -18,8 +18,16 @@
   const launcher = document.createElement('section');
   launcher.id = 'config-panel-launcher';
   launcher.className = 'config-module-panel';
-  i18n.html(launcher, '<label class="launcher-color-row" for="launcher-color">Esquema de cores<select id="launcher-color"><option value="classic">Clássico</option><option value="orange">Laranja</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label><label class="launcher-color-row" for="launcher-corners">Cantos arredondados<input id="launcher-corners" type="checkbox" role="switch"></label>');
+  i18n.html(launcher, '<label class="launcher-color-row" for="launcher-color">Esquema de cores<select id="launcher-color"><option value="classic">Clássico</option><option value="blue">Azul</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label><label class="launcher-color-row" for="launcher-corners">Cantos arredondados<input id="launcher-corners" type="checkbox" role="switch"></label>');
   game.after(launcher);
+  const resetMods = document.createElement('button');
+  resetMods.type = 'button';
+  resetMods.id = 'nextendo-mods-reset';
+  resetMods.className = 'ghost';
+  resetMods.disabled = true;
+  i18n.text(resetMods, 'Restaurar pergunta sobre mods no Nextendo');
+  resetMods.onclick = () => action(() => api('nextendo/mods/reset', {}));
+  launcher.append(resetMods);
   for (const section of [game, launcher]) {
     section.setAttribute('role', 'tabpanel');
     section.setAttribute('aria-labelledby', section.id.replace('panel', 'tab'));
@@ -37,7 +45,7 @@
   };
 
   const corners = get('launcher-corners');
-  corners.checked = page.dataset.corners === 'rounded';
+  corners.checked = page.dataset.corners !== 'square';
   corners.onchange = async () => {
     const previous = page.dataset.corners;
     page.dataset.corners = corners.checked ? 'rounded' : 'square';
@@ -94,6 +102,7 @@
     eight_players: 'Ativa a tela dividida local experimental para 5 a 8 jogadores na próxima abertura do jogo.',
     bloom: 'Cria um halo ao redor de objetos brilhantes.',
     auto_hide_cursor: 'Oculta o cursor parado em tela cheia.',
+    frame_skipping: 'Reduz a frequência de atualização das vistas quando a renderização da corrida atrasa.',
     show_fps: 'Mostra as taxas de quadros do jogo e da imagem exibida.',
     show_memory: 'Mostra quanto de memória o jogo está usando.',
     resolution: 'Equilíbrio entre detalhe e custo de renderização.',

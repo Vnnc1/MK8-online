@@ -14,12 +14,12 @@ use std::{
     path::{Path, PathBuf},
     process::Child,
     sync::{Arc, OnceLock},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 use tiny_http::{Header, Method, Request, Response, Server};
 
 use crate::{
-    console,
+    console, mod_diagnosis,
     relay::{self, InternetRoom},
     report, setup, update,
 };
@@ -77,11 +77,14 @@ pub struct App {
     gateway: Option<Gateway>,
     game: Option<Child>,
     game_runtime_pid: Option<u32>,
+    game_started: Option<SystemTime>,
     offline_play: bool,
     nextendo_session: crate::nextendo_session::Session,
     game_exit: Option<String>,
     nextendo_log: Option<fs::File>,
     nextendo_refusal: Option<String>,
+    nextendo_auto_mods: Option<bool>,
+    nextendo_fell_back: bool,
     username: String,
     browser_language: String,
     // The pending preparation's preference for a runtime update.
@@ -101,6 +104,10 @@ pub struct App {
     resources_state: &'static str,
     resources_detail: String,
     mii_download: crate::mii_download::Download,
+    nextendo_ping: crate::nextendo_ping::Ping,
+    mod_import: setup::Setup,
+    mod_diagnosis: Option<mod_diagnosis::Job>,
+    mod_crash_notice: Option<mod_diagnosis::Notice>,
     graphics: crate::graphics::Components,
     /// The child running the terms-gated FSR SDK download/build.
     fsr_job: Option<crate::fsr::install::Job>,
@@ -222,11 +229,14 @@ impl App {
             gateway: None,
             game: None,
             game_runtime_pid: None,
+            game_started: None,
             offline_play: false,
             nextendo_session: Default::default(),
             game_exit: None,
             nextendo_log: None,
             nextendo_refusal: None,
+            nextendo_auto_mods: None,
+            nextendo_fell_back: false,
             username,
             browser_language: String::new(),
             prepare_after_setup: None,
@@ -244,6 +254,10 @@ impl App {
             resources_state: "idle",
             resources_detail: String::new(),
             mii_download: Default::default(),
+            nextendo_ping: Default::default(),
+            mod_import: Default::default(),
+            mod_diagnosis: None,
+            mod_crash_notice: None,
             graphics: Default::default(),
             fsr_job: None,
             steam_invites: Vec::new(),
@@ -399,6 +413,11 @@ impl App {
     }
 
     fn check_room_preparation(&mut self) -> Result<()> {
+        if mk8_installer::ctgp::enabled(&self.local)? {
+            return Err(
+                "O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.".into(),
+            );
+        }
         if self.setup.running()
             || self.build.poll().state == "running"
             || self.imports_running()
@@ -451,7 +470,7 @@ impl App {
                 self.pending_play = None;
             } else if self.gateway.as_ref().is_some_and(|g| g.connected()) {
                 self.pending_play = None;
-                if let Err(error) = self.start_game(true, Some(play), false) {
+                if let Err(error) = self.start_game(true, Some(play), false, false, false) {
                     self.steam_error = Some(error);
                 }
             }
@@ -460,7 +479,7 @@ impl App {
 
     /// Starts the game (in the connected room when `online`); `auto_lan` makes it enter the LAN room by itself.
     pub fn play_direct(&mut self) -> Result<()> {
-        self.start_game(false, None, false)?;
+        self.start_game(false, None, false, false, false)?;
         let mut child = self.game.take().ok_or("O jogo não iniciou")?;
         let status = child.wait().map_err(|e| e.to_string())?;
         let shown = self.finish_game(status);
@@ -584,7 +603,17 @@ impl App {
         online: bool,
         play: Option<PendingPlay>,
         nextendo: bool,
+        nextendo_romfs_mods: bool,
+        skip_romfs_mods: bool,
     ) -> Result<u32> {
+        if self.mod_diagnosis.is_some() {
+            return Err("Aguarde o diagnóstico de mods RomFS.".into());
+        }
+        if (online || nextendo) && mk8_installer::ctgp::enabled(&self.local)? {
+            return Err(
+                "O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.".into(),
+            );
+        }
         let pilot = self.mii_name()?;
         if nextendo && (!mk8_installer::nextendo_trusted(&self.local) || online || play.is_some()) {
             return Err("Nextendo indisponível nesta sessão.".into());
@@ -594,6 +623,10 @@ impl App {
         }
         self.dlc_import.poll();
         self.ctgp_import.poll();
+        self.mod_import.poll();
+        if self.mod_import.running() {
+            return Err("Aguarde a instalação do mod RomFS.".into());
+        }
         if self.imports_running() {
             return Err("Aguarde a importação do DLC ou do CTGP.".into());
         }
@@ -629,6 +662,7 @@ impl App {
             Some(install) => install,
             None => load(&self.local.join("candidate.json"))?,
         };
+        let started = SystemTime::now();
         let (child, runtime_pid) = crate::game_session::spawn(&crate::game_session::Request {
             root: self.root.clone(),
             local: self.local.clone(),
@@ -642,6 +676,8 @@ impl App {
             auto_lan: play.and_then(PendingPlay::auto_lan).map(str::to_owned),
             two_player_guest: play.is_some_and(|p| p.two_player_guest),
             nextendo,
+            nextendo_romfs_mods,
+            skip_romfs_mods,
             nextendo_session: if nextendo {
                 self.nextendo_session.name(&self.local)?
             } else {
@@ -651,6 +687,7 @@ impl App {
         let pid = child.id();
         self.game_exit = None;
         self.nextendo_refusal = None;
+        self.nextendo_fell_back = false;
         // Keep this session's log even if another launcher later rotates game.log.
         self.nextendo_log = if nextendo {
             fs::File::open(self.local.join("game.log")).ok()
@@ -659,6 +696,8 @@ impl App {
         };
         self.game = Some(child);
         self.game_runtime_pid = Some(runtime_pid);
+        self.game_started = Some(started);
+        self.mod_crash_notice = None;
         Ok(pid)
     }
 
@@ -926,6 +965,12 @@ impl App {
             .is_none_or(|game| game.rumble_intensity_supported)
     }
 
+    fn stick_deadzone_supported(&self) -> bool {
+        self.installation()
+            .or_else(|| self.candidate())
+            .is_none_or(|game| game.stick_deadzone_supported)
+    }
+
     fn course_music_supported(&self) -> bool {
         self.installation()
             .or_else(|| self.candidate())
@@ -955,14 +1000,62 @@ impl App {
             })
     }
     fn poll_game(&mut self) {
+        if let Some(result) = self
+            .mod_diagnosis
+            .as_mut()
+            .and_then(mod_diagnosis::Job::poll)
+        {
+            self.mod_diagnosis = None;
+            self.mod_crash_notice = Some(result);
+        }
         if let Some(exit) = self.game.as_mut().and_then(|c| c.try_wait().ok().flatten()) {
             self.game = None;
             self.game_runtime_pid = None;
+            let started = self.game_started.take();
+            let nextendo = self.nextendo_log.is_some();
             self.finish_game(exit);
+            if let Some(started) = started.filter(|_| !exit.success() && self.game.is_none()) {
+                let mods = mod_diagnosis::crashed_since(&self.local, started);
+                if !mods.is_empty() {
+                    self.start_mod_diagnosis(mods, nextendo);
+                }
+            }
+        }
+    }
+
+    fn start_mod_diagnosis(&mut self, mods: Vec<String>, nextendo: bool) {
+        let install = self.installation();
+        let candidate = install.is_none();
+        let Some(install) = install.or_else(|| self.candidate()) else {
+            self.mod_crash_notice = Some(mod_diagnosis::Notice::pending(mods));
+            return;
+        };
+        let request = mod_diagnosis::Request {
+            local: self.local.clone(),
+            install,
+            candidate,
+            username: self.username.clone(),
+            nextendo,
+            mods,
+        };
+        match mod_diagnosis::Job::start(&self.root, &request) {
+            Ok(job) => {
+                self.mod_diagnosis = Some(job);
+                if let Some(window) = self.window.as_ref().and_then(|parent| parent.get()) {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                }
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                self.mod_crash_notice = Some(mod_diagnosis::Notice::pending(request.mods));
+            }
         }
     }
 
     fn finish_game(&mut self, exit: std::process::ExitStatus) -> String {
+        let automatic_mods = self.nextendo_auto_mods.take();
+        self.nextendo_fell_back = false;
         if std::mem::take(&mut self.offline_play) {
             steam::take_events();
         }
@@ -972,6 +1065,7 @@ impl App {
         let session_log = self.nextendo_log.take();
         self.nextendo_refusal = None;
         let mut shown = exit.to_string();
+        let mut retry_offline = None;
         if !exit.success() {
             let nextendo = session_log.is_some();
             let log = match session_log {
@@ -979,6 +1073,12 @@ impl App {
                 None => self.log_tail("game.log"),
             }
             .unwrap_or_default();
+            if nextendo
+                && exit.code() == Some(2)
+                && crate::game_session::nextendo_startup_timeout(&log)
+            {
+                retry_offline = automatic_mods;
+            }
             let language = crate::language::effective(&self.local);
             let detail =
                 crate::game_session::exit_reason(&log, exit.code(), &language).or_else(|| {
@@ -1002,12 +1102,27 @@ impl App {
                 .map(|p| p.display().to_string());
         }
         self.game_exit = Some(shown.clone());
+        if let Some(allow_mods) = retry_offline {
+            // This launch has no online mode, so there is no second refresh request.
+            let skip_mods = !allow_mods && crate::romfs_mods::any_enabled(&self.local);
+            match self.start_game(false, None, false, false, skip_mods) {
+                Ok(_) => {
+                    self.offline_play = true;
+                    self.nextendo_fell_back = true;
+                }
+                Err(error) => {
+                    shown = format!("{shown} {error}");
+                    self.game_exit = Some(shown.clone());
+                }
+            }
+        }
         shown
     }
 
     fn status(&mut self) -> Value {
         self.dlc_import.poll();
         self.ctgp_import.poll();
+        self.mod_import.poll();
         self.poll_native();
         self.poll_resources();
         let mii_preparation = json!({
@@ -1080,6 +1195,7 @@ impl App {
             !game.split_screen_60fps_supported
                 || !game.bloom_supported
                 || !game.rumble_intensity_supported
+                || !game.stick_deadzone_supported
                 || !game.course_music_supported
                 || (!game.temporal_upscaling_supported
                     || !game.romfs_long_paths_supported
@@ -1148,7 +1264,9 @@ impl App {
             .or(candidate.as_ref())
             .is_some_and(|game| game.direct_lan_guest_supported));
         status["offline_play"] = json!(self.offline_play);
+        status["nextendo_fell_back"] = json!(self.nextendo_fell_back);
         status["nextendo_trusted"] = json!(mk8_installer::nextendo_trusted(&self.local));
+        status["nextendo_mod_choice_saved"] = json!(nextendo_mod_choice(&self.local).is_some());
         status["nextendo_refusal_message"] = json!(self.nextendo_refusal.as_deref().map(|code| {
             crate::game_session::nextendo_message(code, &crate::language::effective(&self.local))
         }));
@@ -1157,11 +1275,16 @@ impl App {
         status["nextendo_supported"] =
             json!(nextendo_supported || mk8_installer::nextendo_test_configured());
         status["nextendo_game_key"] = json!(mk8_installer::NEXTENDO_GAME_KEY);
+        status["mods_crash"] = json!(crate::romfs_mods::recovery_pending(&self.local));
+        status["mod_diagnosing"] = json!(self.mod_diagnosis.is_some());
+        status["mod_crash_notice"] = json!(self.mod_crash_notice);
+        status["mod_import"] = self.mod_import.status();
         status
     }
     fn handle(&mut self, method: &Method, path: &str, body: &str) -> Result<Value> {
         self.dlc_import.poll();
         self.ctgp_import.poll();
+        self.mod_import.poll();
         self.poll_fsr();
         if method == &Method::Post
             && self.imports_running()
@@ -1196,6 +1319,7 @@ impl App {
                     json!(self.split_screen_60fps_supported());
                 settings["bloom_supported"] = json!(self.bloom_supported());
                 settings["rumble_intensity_supported"] = json!(self.rumble_intensity_supported());
+                settings["stick_deadzone_supported"] = json!(self.stick_deadzone_supported());
                 settings["course_music_supported"] = json!(self.course_music_supported());
                 Ok(settings)
             }
@@ -1286,6 +1410,7 @@ impl App {
                         ("split_screen_60fps", Self::split_screen_60fps_supported, "Atualize a build usada para jogar para ajustar os 60 FPS em tela dividida."),
                         ("rumble_intensity", Self::rumble_intensity_supported, "Atualize a build do jogo para ajustar a intensidade da vibração."),
                         ("course_music", Self::course_music_supported, "Atualize a build do jogo para desligar a música das pistas."),
+                        ("stick_deadzone", Self::stick_deadzone_supported, "Atualize a build do jogo para ajustar a zona morta dos analógicos."),
                     ];
                     for (key, supported, update_message) in build_options {
                         if value.get(key).is_some() && !supported(self) {
@@ -1482,6 +1607,7 @@ impl App {
                 "text": crate::fsr::install::log_tail(&crate::fsr::data_dir(), 200),
             })),
             ("GET", "/api/status") => Ok(self.status()),
+            ("GET", "/api/nextendo/ping") => Ok(self.nextendo_ping.status()),
             ("GET", "/api/nextendo/state") => {
                 self.poll_game();
                 let install = self.installation().or_else(|| self.candidate());
@@ -2099,6 +2225,62 @@ impl App {
                 mk8_installer::trust_nextendo(&self.local, value["key"].as_str().unwrap_or(""))?;
                 Ok(json!({}))
             }
+            ("GET", "/api/mods") => Ok(json!(
+                crate::romfs_mods::list(&self.local).map_err(|error| error.to_string())?
+            )),
+            ("POST", "/api/mods/crash/ack") => {
+                self.mod_crash_notice = None;
+                Ok(json!(null))
+            }
+            ("POST", "/api/mods") | ("POST", "/api/mods/import") => {
+                use crate::romfs_mods::{self, Edit};
+                self.poll_game();
+                if self.session_busy()
+                    || self.setup.running()
+                    || self.mod_import.running()
+                    || self.build.poll().state == "running"
+                {
+                    return Err("Feche o jogo ou aguarde a operação atual.".into());
+                }
+                let guards = mk8_build_manager::acquire_operation(&self.root, &self.local)?;
+                let value: Value = serde_json::from_str(body).map_err(|error| error.to_string())?;
+                let name = || value["name"].as_str().ok_or("Nome de mod inválido.");
+                if path == "/api/mods/import" {
+                    let archive = value["path"]
+                        .as_str()
+                        .filter(|path| !path.is_empty())
+                        .map(PathBuf::from)
+                        .ok_or("Selecione um arquivo ZIP do mod.")?;
+                    let target = romfs_mods::prepare_import(&self.local, name()?)?;
+                    drop(guards);
+                    self.mod_import
+                        .start_mod_import(&self.root, &self.local, &archive, &target)?;
+                    return Ok(self.mod_import.status());
+                }
+                let id = || value["id"].as_str().ok_or("Mod RomFS não encontrado.");
+                let edit = match value["action"].as_str() {
+                    None | Some("toggle") => Edit::Toggle(
+                        id()?,
+                        value["enabled"]
+                            .as_bool()
+                            .ok_or("Estado do mod inválido.")?,
+                    ),
+                    Some("up") => Edit::Move(id()?, true),
+                    Some("down") => Edit::Move(id()?, false),
+                    Some("rename") => Edit::Rename(id()?, name()?),
+                    Some("delete") => Edit::Delete(id()?),
+                    Some("recover") => Edit::Recover,
+                    _ => return Err("Ação de mod inválida.".into()),
+                };
+                romfs_mods::edit(&self.local, edit)?;
+                Ok(json!(
+                    romfs_mods::list(&self.local).map_err(|error| error.to_string())?
+                ))
+            }
+            ("POST", "/api/nextendo/mods/reset") => {
+                save(&self.local.join("nextendo-romfs-mods.json"), &None::<bool>)?;
+                Ok(json!({}))
+            }
             ("POST", "/api/launcher-color") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
                 let color = value["color"]
@@ -2134,7 +2316,13 @@ impl App {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
                 self.poll_game();
                 let startup = value["startup"].as_str();
+                let ctgp = mk8_installer::ctgp::enabled(&self.local)?;
+                let offline = startup == Some("offline") || (ctgp && startup == Some("auto"));
+                if offline && self.session_busy() {
+                    return Err("Feche o jogo e encerre a sala antes de jogar offline.".into());
+                }
                 let (online, nextendo) = match startup {
+                    Some("auto" | "offline") if offline => (false, false),
                     Some("auto") => {
                         let supports_nextendo = self
                             .installation()
@@ -2146,32 +2334,54 @@ impl App {
                                 && mk8_installer::nextendo_trusted(&self.local),
                         )
                     }
-                    Some("offline") if self.session_busy() => {
-                        return Err("Feche o jogo e encerre a sala antes de jogar offline.".into());
-                    }
-                    Some("offline") => (false, false),
                     None => (
                         value["online"].as_bool().unwrap_or(false),
                         value["nextendo"].as_bool().unwrap_or(false),
                     ),
                     Some(_) => return Err("Modo de início inválido.".into()),
                 };
-                let pid = self.start_game(online, None, nextendo)?;
-                self.offline_play = startup == Some("offline");
-                if startup == Some("auto") {
+                let mut nextendo_romfs_mods = false;
+                if nextendo && startup == Some("auto") {
+                    let supported = self
+                        .installation()
+                        .or_else(|| self.candidate())
+                        .is_some_and(|game| game.nextendo_romfs_mods_supported);
+                    let requested = value["load_romfs_mods"].as_bool();
+                    let saved = nextendo_mod_choice(&self.local).filter(|load| !load || supported);
+                    if let Some(load) = requested.or(saved) {
+                        if load && !supported {
+                            return Err(
+                                "Atualize a build do jogo para usar mods no Nextendo.".into()
+                            );
+                        }
+                        if requested.is_some() && value["remember_mods"] == true {
+                            save(&self.local.join("nextendo-romfs-mods.json"), &requested)?;
+                        }
+                        nextendo_romfs_mods = load;
+                    } else if crate::romfs_mods::any_enabled(&self.local) {
+                        return Ok(
+                            json!({"nextendo_mod_prompt": true, "can_load_mods": supported}),
+                        );
+                    }
+                }
+                let dlc = self.dlc_active()?;
+                self.start_game(online, None, nextendo, nextendo_romfs_mods, false)?;
+                self.offline_play = offline || ctgp;
+                self.nextendo_auto_mods =
+                    (nextendo && startup == Some("auto")).then_some(nextendo_romfs_mods);
+                if startup == Some("auto") && !offline {
                     self.steam_retry = Some(Instant::now());
                     if steam::connect_existing(&self.local) {
                         let _ = fs::write(self.local.join("steam-enabled"), b"1");
                     }
                 }
-                if nextendo {
-                    return Ok(
-                        json!({"message":"Abrindo o Nextendo. No jogo, selecione Online Play."}),
-                    );
-                }
-                Ok(
-                    json!({"message":format!("Processo iniciado ({pid}). Corrida ainda não verificada.")}),
-                )
+                let message = match (ctgp, dlc) {
+                    (true, true) => "Iniciando o jogo com CTGP Deluxe e DLC ativado. Aguarde…",
+                    (true, false) => "Iniciando o jogo com CTGP Deluxe e DLC desativado. Aguarde…",
+                    (false, true) => "Iniciando o jogo com DLC ativado. Aguarde…",
+                    (false, false) => "Iniciando o jogo com DLC desativado. Aguarde…",
+                };
+                Ok(json!({"message":message}))
             }
             ("POST", "/api/report") => {
                 let mut summary = self.status();
@@ -2194,7 +2404,7 @@ impl App {
                     Some("data") => self.local.clone(),
                     Some("saves") => self.local.join("user-no-mii"),
                     Some("save-backups") => self.local.join("save-backups"),
-                    Some("mods") => self.local.join("user-no-mii/mods"),
+                    Some("mods") => crate::romfs_mods::folder(&self.local),
                     Some("portable") => self
                         .portable_home
                         .as_deref()
@@ -2210,6 +2420,9 @@ impl App {
                     return Err("Disponível apenas na janela do Launcher.".into());
                 }
                 fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+                // Explorer can open Documents instead when the argument contains slash-separated joins.
+                #[cfg(windows)]
+                let folder = crate::canonical(&folder).map_err(|e| e.to_string())?;
                 std::process::Command::new(if cfg!(windows) {
                     "explorer.exe"
                 } else {
@@ -2230,7 +2443,8 @@ impl App {
                     if !matches!(
                         link,
                         "https://github.com/Vnnc1/MK8-online" | "https://discord.gg/Ge6uuhhd7s"
-                    ) {
+                    ) && !CREDIT_PROFILES.contains(&link)
+                    {
                         return Err("Link da comunidade inválido.".into());
                     }
                     tauri::Url::parse(link).map_err(|e| e.to_string())?
@@ -2333,6 +2547,10 @@ fn browse(req: Request, body: &str, parent: &DialogParent) {
     let language = value["language"].as_str().unwrap_or("en").to_string();
     let current = value["current"].as_str().unwrap_or("").to_string();
     let filter = match value["kind"].as_str() {
+        Some("mod-zip") => Some((
+            crate::language::pick(&language, "Mods ZIP", "ZIP mods", "Mods ZIP"),
+            &["zip"][..],
+        )),
         Some("dlc") => Some((
             crate::language::pick(
                 &language,
@@ -2444,19 +2662,44 @@ fn browse(req: Request, body: &str, parent: &DialogParent) {
     });
 }
 
+/// GitHub profiles linked from the Play screen credits (the only other pages the launcher opens).
+const CREDIT_PROFILES: [&str; 8] = [
+    "https://github.com/Vnnc1",
+    "https://github.com/PlugNChug",
+    "https://github.com/tbarnavon",
+    "https://github.com/yurimg31",
+    "https://github.com/SoyArtemis",
+    "https://github.com/lorenzo-zurini",
+    "https://github.com/mitch030504",
+    "https://github.com/Gohanlevi7",
+];
+
+/// "classic" is the orange/black theme; the former blue one is "blue".
 fn valid_launcher_color(color: &str) -> bool {
-    matches!(color, "classic" | "orange" | "light" | "dark")
+    matches!(color, "classic" | "blue" | "light" | "dark")
+}
+
+fn nextendo_mod_choice(local: &Path) -> Option<bool> {
+    load(&local.join("nextendo-romfs-mods.json")).unwrap_or(None)
 }
 
 fn launcher_color(local: &Path) -> String {
     mk8_manifest::load::<String>(&local.join("launcher-color.json"))
         .ok()
+        // (0.7.0 saved the orange theme as "orange".)
+        .map(|color| {
+            if color == "orange" {
+                "classic".into()
+            } else {
+                color
+            }
+        })
         .filter(|color| valid_launcher_color(color))
         .unwrap_or_else(|| "classic".into())
 }
 
 fn launcher_appearance(html: &str, local: &Path) -> String {
-    let rounded = mk8_manifest::load::<bool>(&local.join("launcher-corners.json")).unwrap_or(false);
+    let rounded = mk8_manifest::load::<bool>(&local.join("launcher-corners.json")).unwrap_or(true);
     html.replace("__LAUNCHER_COLOR__", &launcher_color(local))
         .replace(
             "__LAUNCHER_CORNERS__",
@@ -2609,6 +2852,10 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
                     include_bytes!("../web/service-icons/steam.svg"),
                     "image/svg+xml",
                 )),
+                "/logo.svg" => Some((include_bytes!("../web/logo.svg"), "image/svg+xml")),
+                "/play-track.svg" => {
+                    Some((include_bytes!("../web/play-track.svg"), "image/svg+xml"))
+                }
                 "/fonts/orbitron.ttf" => {
                     Some((include_bytes!("../web/fonts/orbitron.ttf"), "font/ttf"))
                 }
@@ -2907,7 +3154,115 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn romfs_mods_update_the_runtime_ini_and_respect_the_game_lock() {
+        let root = std::env::temp_dir().join(format!("mk8-romfs-list-{}", std::process::id()));
+        let mods = crate::romfs_mods::folder(&root);
+        for dir in ["Água/romfs", "Paint/romfs", "New/romfs", "Code/exefs"] {
+            fs::create_dir_all(mods.join(dir)).unwrap();
+        }
+        let before = b"# order\r\nPaint=1\r\nMissing=1\r\n\xff=0\r\n";
+        fs::write(mods.join("mods.ini"), before).unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        let expected = json!([
+            {"id":"Paint", "enabled":true},
+            {"id":"New", "enabled":false},
+            {"id":"Água", "enabled":false},
+        ]);
+        assert_eq!(
+            app.handle(&Method::Get, "/api/mods", "").unwrap()["mods"],
+            expected
+        );
+        assert!(crate::romfs_mods::any_enabled(&root));
+
+        let toggle = r#"{"id":"Água","enabled":true}"#;
+        let guards = mk8_build_manager::acquire_game(&root, &root).unwrap();
+        assert!(app.handle(&Method::Post, "/api/mods", toggle).is_err());
+        drop(guards);
+        let changed = app.handle(&Method::Post, "/api/mods", toggle).unwrap();
+        assert_eq!(changed["mods"][2], json!({"id":"Água", "enabled":true}));
+        assert_eq!(
+            fs::read(mods.join("mods.ini")).unwrap(),
+            [before.as_slice(), "New=0\nÁgua=1\n".as_bytes()].concat(),
+        );
+        assert!(app
+            .handle(
+                &Method::Post,
+                "/api/mods",
+                r#"{"id":"../Code","enabled":true}"#
+            )
+            .is_err());
+        app.handle(&Method::Post, "/api/mods", r#"{"action":"up","id":"Água"}"#)
+            .unwrap();
+        fs::write(mods.join(".crashed"), "Água\nPaint\n").unwrap();
+        let renamed = app
+            .handle(
+                &Method::Post,
+                "/api/mods",
+                r#"{"action":"rename","id":"Água","name":"Water"}"#,
+            )
+            .unwrap();
+        assert_eq!(renamed["mods"][1], json!({"id":"Water","enabled":true}));
+        assert_eq!(renamed["crashed"], json!(["Paint", "Water"]));
+        assert!(mods.join("Water/romfs").is_dir());
+        assert!(!mods.join("Água").exists());
+        assert!(app
+            .handle(
+                &Method::Post,
+                "/api/mods",
+                r#"{"action":"rename","id":"Water","name":"../elsewhere"}"#
+            )
+            .is_err());
+        app.handle(&Method::Post, "/api/mods", r#"{"action":"recover"}"#)
+            .unwrap();
+        assert!(!mods.join(".crashed").exists());
+        assert!(!crate::romfs_mods::any_enabled(&root));
+        app.handle(
+            &Method::Post,
+            "/api/mods",
+            r#"{"action":"delete","id":"Water"}"#,
+        )
+        .unwrap();
+        assert!(!mods.join("Water").exists());
+        let ini = fs::read(mods.join("mods.ini")).unwrap();
+        assert!(String::from_utf8_lossy(&ini).contains("Missing=1"));
+        assert!(!String::from_utf8_lossy(&ini).contains("Water="));
+        fs::remove_dir_all(root).unwrap();
+    }
+
     use super::*;
+
+    #[test]
+    fn launcher_defaults_to_classic_orange_with_rounded_corners() {
+        let local = std::env::temp_dir().join(format!("mk8-appearance-{}", std::process::id()));
+        fs::create_dir_all(&local).unwrap();
+        let page = "__LAUNCHER_COLOR__ __LAUNCHER_CORNERS__";
+        assert_eq!(launcher_appearance(page, &local), "classic rounded");
+        // 0.7.0 stored the orange theme as "orange"; it is now the classic one.
+        save(&local.join("launcher-color.json"), &"orange").unwrap();
+        assert_eq!(launcher_color(&local), "classic");
+        save(&local.join("launcher-color.json"), &"blue").unwrap();
+        save(&local.join("launcher-corners.json"), &false).unwrap();
+        assert_eq!(launcher_appearance(page, &local), "blue square");
+        assert!(!valid_launcher_color("orange"));
+        fs::remove_dir_all(local).unwrap();
+    }
+
+    #[test]
+    fn every_credit_link_can_be_opened() {
+        let html = include_str!("../web/index.html");
+        let credits = &html[html.find("play-credits").unwrap()..];
+        let credits = &credits[..credits.find("</aside>").unwrap()];
+        let links: Vec<&str> = credits
+            .split("href=\"")
+            .skip(1)
+            .map(|rest| &rest[..rest.find('"').unwrap()])
+            .collect();
+        assert!(!links.is_empty());
+        for link in links {
+            assert!(CREDIT_PROFILES.contains(&link), "{link}");
+        }
+    }
 
     #[cfg(windows)]
     #[test]
@@ -3305,7 +3660,7 @@ mod tests {
             "executable":{"path":"fixture.exe","sha256":hash,"bytes":1}, "files":{},
             "data_root":".","shader_root":".","gameplay_verified":false,"nextendo_supported":true,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
-            "controller_vibration_supported":true,"rumble_intensity_supported":true,
+            "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,
             "course_music_supported":true,"direct_lan_guest_supported":true});
         let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
         save(&root.join("candidate.json"), &candidate).unwrap();
@@ -3321,6 +3676,15 @@ mod tests {
         save(&root.join("candidate.json"), &candidate).unwrap();
         assert!(app.status()["candidate_stale"].as_bool().unwrap());
         assert!(!app.rumble_intensity_supported());
+        // (#238) A build without the dead zone also asks for an update, and the setting is refused.
+        candidate["rumble_intensity_supported"] = json!(true);
+        candidate
+            .as_object_mut()
+            .unwrap()
+            .remove("stick_deadzone_supported");
+        save(&root.join("candidate.json"), &candidate).unwrap();
+        assert!(app.status()["candidate_stale"].as_bool().unwrap());
+        assert!(!app.stick_deadzone_supported());
         drop(app);
         fs::remove_dir_all(root).unwrap();
     }
@@ -3357,7 +3721,7 @@ mod tests {
             "executable":{"path":"fixture.exe","sha256":hash,"bytes":1}, "files":{},
             "data_root":".","shader_root":".","gameplay_verified":false,"nextendo_supported":true,
             "menu_themes_supported":true,"menu_light_themes_supported":true,"native_menu_palettes":true,"bloom_supported":true,
-            "controller_vibration_supported":true,"rumble_intensity_supported":true,"course_music_supported":true,
+            "controller_vibration_supported":true,"rumble_intensity_supported":true,"stick_deadzone_supported":true,"course_music_supported":true,
             "split_screen_60fps_supported":true,"direct_lan_guest_supported":true})).unwrap();
         let mut out = Vec::new();
         app.prepare_headless(
@@ -3409,6 +3773,7 @@ mod tests {
             romfs_long_paths_supported: false,
             nextendo_session_supported: false,
             nextendo_launcher_supported: false,
+            nextendo_romfs_mods_supported: false,
             live_settings_supported: false,
             menu_themes_supported: false,
             menu_light_themes_supported: false,
@@ -3417,6 +3782,7 @@ mod tests {
             bloom_supported: false,
             controller_vibration_supported: false,
             rumble_intensity_supported: false,
+            stick_deadzone_supported: false,
             course_music_supported: false,
             direct_lan_guest_supported: false,
         };

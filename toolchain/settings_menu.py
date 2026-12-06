@@ -278,6 +278,7 @@ void settings_load(void) {''')
         else if (!strcmp(key, "volume"))''')
         original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "stick_deadzone = %d\\n", mk8_stick_deadzone_percent());\n    fprintf(f, "volume =')
         fields = replace(header.read_text(encoding='utf-8'), '} Settings;', '''    bool split_screen_60fps;
+    bool frame_skipping;
 } Settings;
 bool mk8_split_screen_60fps_enabled(void);
 void mk8_set_split_screen_60fps(bool enabled);''')
@@ -294,8 +295,10 @@ void settings_load(void) {''')
     mk8_set_split_screen_60fps(legacy_split && !strcmp(legacy_split, "1"));''')
         original = replace(original, '        else if (!strcmp(key, "volume"))', '''        else if (!strcmp(key, "split_screen_60fps"))
             mk8_set_split_screen_60fps(*val == '1' && !val[1 + strspn(val + 1, " \t")]);
+        else if (!strcmp(key, "frame_skipping"))
+            __atomic_store_n(&g_settings.frame_skipping, *val == '1' && !val[1 + strspn(val + 1, " \\t")], __ATOMIC_RELAXED);
         else if (!strcmp(key, "volume"))''')
-        original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "split_screen_60fps = %d\\n", mk8_split_screen_60fps_enabled());\n    fprintf(f, "volume =')
+        original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "split_screen_60fps = %d\\n", mk8_split_screen_60fps_enabled());\n    fprintf(f, "frame_skipping = %d\\n", __atomic_load_n(&g_settings.frame_skipping, __ATOMIC_RELAXED));\n    fprintf(f, "volume =')
         fields = replace(header.read_text(encoding='utf-8'), '} Settings;', '''    bool bloom;
     bool auto_hide_cursor;
     int rumble_intensity;
@@ -398,6 +401,7 @@ bool settings_ahead_fast''')
     # These rows edit the shared catalog fields, so every Menu theme shows the same label and value.
     text = replace(text, marker, '''    opt_toggle(mk8_menu_option(MK8_MENU_SPLIT_SCREEN_60FPS)->label, &g_settings.split_screen_60fps, false,
                "Target 60 FPS per view with 3-4 players.");
+    mk8_video_toggle(MK8_MENU_FRAME_SKIPPING, mk8_menu_option(MK8_MENU_FRAME_SKIPPING)->help);
 ''' + marker)
     text = replace(text, marker, '''    opt_toggle(mk8_menu_option(MK8_MENU_BLOOM)->label, &g_settings.bloom, true, "Add a glow around bright objects.");
 ''' + marker)

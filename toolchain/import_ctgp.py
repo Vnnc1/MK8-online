@@ -28,10 +28,10 @@ def import_pack(source, romfs, local, reinstall=False, layout='base'):
     if target.exists() and not reinstall:
         try:
             manifest = ctgp_pack.verify(target)
-            if manifest.get('layout', 'base') == layout:
+            if manifest.get('layout', 'base') == layout and manifest.get('revision') == ctgp_pack.PACK_REVISION:
                 print(f"CTGP já importado ({manifest['courses']} pistas); reaproveitado.", flush=True)
                 return manifest
-            print('Outra disposição das copas pedida; montando de novo.', flush=True)
+            print('Disposição ou revisão da importação mudou; montando de novo.', flush=True)
         except (ValueError, OSError, KeyError) as error:
             print(f'Importação anterior incompleta ({error}); montando de novo.', flush=True)
     title = ctgp_pack.locate(source)

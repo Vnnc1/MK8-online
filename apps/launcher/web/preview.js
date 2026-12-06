@@ -1,8 +1,9 @@
 /* Only injected by the opt-in debug server; preferences stay in this browser. */
 (() => {
   const key = 'mk8-design-preview-v1';
-  const defaults = { accent: '#75bcff', palette: 'graphite', space: 24, radius: 18, size: 15 };
+  const defaults = { accent: '#ff794f', palette: 'charcoal', space: 24, radius: 18, size: 15 };
   const palettes = {
+    charcoal: ['#151516', '#202022', '#29292c', '#333335', '#48484c'],
     graphite: ['#10121a', '#191d29', '#222738', '#30374b', '#475169'],
     black: ['#0c0c0d', '#181819', '#222224', '#303033', '#48484c'],
     slate: ['#171a20', '#22262e', '#2c313b', '#373d48', '#515968'],

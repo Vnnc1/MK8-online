@@ -37,17 +37,152 @@ void mk8_vram_report(void) {
     vmaGetMemoryProperties(g_vk.vma, &mp);
     extern int mk8_live_textures(void);
     for (uint32_t i = 0; i < mp->memoryHeapCount; i++) {
-        if (!(mp->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)) continue;
+        // (all heaps: the system-memory one holds the host-visible staging, rings and readback buffers)
         const VmaStatistics *s = &st.memoryHeap[i].statistics;
         LOG("[mk8:vram] heap %u: %.0f MB in %u blocks, %.0f MB used by %u allocations; VMA estimate %.0f of %.0f MB; "
             "vertex cache %.0f MB; %d live textures\\n", i, s->blockBytes / 1048576.0, s->blockCount,
             s->allocationBytes / 1048576.0, s->allocationCount, budget[i].usage / 1048576.0, budget[i].budget / 1048576.0,
             vc_bytes / 1048576.0, mk8_live_textures());
     }
+    // (#206) Host memory: the driver's compiled pipelines and shader modules count in the process's private bytes,
+    // not in any device heap above. Players on 8 GB report slow motion once the process passes ~3 GB.
+    // (toolchain/shader_storage.py's growable tables count their entries)
+    double glsl = 0;  // (translated shader sources the programs keep)
+    for (uint32_t i = 0; i < prog_tab_capacity; i++) {
+        const Prog *p = prog_tab[i].prog;
+        if (!p) continue;
+        const ShaderInfo *stages[3] = {p->vi, p->fi, p->gi};
+        for (int s = 0; s < 3; s++)
+            if (stages[s] && stages[s]->msl) glsl += (double)strlen(stages[s]->msl);
+    }
+    LOG("[mk8:vram] host: %u programs (%.0f MB of shader source), %u graphics pipelines, process private %.0f MB\\n",
+        prog_tab_count, glsl / 1048576.0, pipe_tab_count, mk8_process_private_bytes() / 1048576.0);
+    double guest_private, guest_mapped, host_private;
+    mk8_process_split(&guest_private, &guest_mapped, &host_private);
+    double default_heap, other_heaps;
+    int heaps = mk8_process_heaps(&default_heap, &other_heaps);
+    if (guest_private + guest_mapped + host_private > 0)
+        LOG("[mk8:vram] committed: game window %.0f MB private + %.0f MB mapped, outside it %.0f MB private "
+            "(default heap %.0f MB allocated, %d other heaps %.0f MB)\\n", guest_private / 1048576.0,
+            guest_mapped / 1048576.0, host_private / 1048576.0, default_heap / 1048576.0, heaps - 1,
+            other_heaps / 1048576.0);
+    static int walks;
+    if (walks++ % 3 == 0) {  // (every 30 s: the walk locks the heap)
+        mk8_default_heap_sizes();
+#ifdef MK8_MALLOC_SITES
+        mk8_malloc_sites_report();  // (diagnostic build: runtime/mk8/support/malloc_sites.c)
+#endif
+    }
     extern void mk8_texture_age_report(void);
     static int every;
     if (every++ % 3 == 0) mk8_texture_age_report();  // (every 30 s)
 }
+'''
+PRIVATE_BYTES = '''
+// MK8 (toolchain/vram_trace.py): committed private memory of this process.
+#ifdef _WIN32
+#include <windows.h>
+#include <psapi.h>
+static double mk8_process_private_bytes(void) {
+    PROCESS_MEMORY_COUNTERS_EX pmc = {.cb = sizeof pmc};
+    return GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&pmc, sizeof pmc)
+               ? (double)pmc.PrivateUsage : 0;
+}
+// Committed memory by owner: the game's own address window (rt.h GUEST_LO..GUEST_HI) and everything else
+// (runtime and library heaps, the graphics driver, Vulkan host allocations).
+static void mk8_process_split(double *guest_private, double *guest_mapped, double *host_private) {
+    *guest_private = *guest_mapped = *host_private = 0;
+    MEMORY_BASIC_INFORMATION mbi;
+    uintptr_t at = 0;
+    while (VirtualQuery((const void *)at, &mbi, sizeof mbi) == sizeof mbi) {
+        uintptr_t lo = (uintptr_t)mbi.BaseAddress, hi = lo + mbi.RegionSize;
+        bool guest = lo >= GUEST_LO && hi <= GUEST_HI;
+        if (mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE) *(guest ? guest_private : host_private) += mbi.RegionSize;
+        else if (mbi.State == MEM_COMMIT && mbi.Type == MEM_MAPPED && guest) *guest_mapped += mbi.RegionSize;
+        if (hi <= at) break;
+        at = hi;
+    }
+}
+#ifdef MK8_MALLOC_SITES
+void mk8_malloc_sites_report(void);
+#endif
+// The default heap's busy blocks by size: how much of it is a few big buffers and how much many small records.
+static void mk8_default_heap_sizes(void) {
+    static const char *names[] = {"<4K", "4K-64K", "64K-1M", "1M-16M", ">=16M"};
+    double bytes[5] = {0}, big[4] = {0};
+    unsigned count[5] = {0};
+    HANDLE heap = GetProcessHeap();
+    if (!HeapLock(heap)) return;
+    PROCESS_HEAP_ENTRY e = {0};
+    static uint32_t mid[16384];  // (the 64K-1M block sizes, for their most common values)
+    unsigned nmid = 0;
+    while (HeapWalk(heap, &e)) {
+        if (!(e.wFlags & PROCESS_HEAP_ENTRY_BUSY)) continue;
+        double n = (double)e.cbData;
+        if (n >= 65536 && n < 1048576 && nmid < 16384) mid[nmid++] = (uint32_t)e.cbData;
+        int k = n < 4096 ? 0 : n < 65536 ? 1 : n < 1048576 ? 2 : n < 16777216 ? 3 : 4;
+        bytes[k] += n, count[k]++;
+        for (int i = 0; i < 4; i++)
+            if (n > big[i]) { for (int j = 3; j > i; j--) big[j] = big[j - 1]; big[i] = n; break; }
+    }
+    HeapUnlock(heap);
+    LOG("[mk8:vram] default heap blocks:");
+    for (int k = 0; k < 5; k++) LOG(" %s %u (%.0f MB)", names[k], count[k], bytes[k] / 1048576.0);
+    LOG("; largest %.1f %.1f %.1f %.1f MB\\n", big[0] / 1048576.0, big[1] / 1048576.0, big[2] / 1048576.0,
+        big[3] / 1048576.0);
+    // most common exact sizes among the 64K-1M blocks (insertion sort: a few thousand entries every 30 s)
+    for (unsigned i = 1; i < nmid; i++) {
+        uint32_t v = mid[i];
+        unsigned j = i;
+        while (j && mid[j - 1] > v) { mid[j] = mid[j - 1]; j--; }
+        mid[j] = v;
+    }
+    uint32_t top[6] = {0}, topn[6] = {0};
+    for (unsigned i = 0; i < nmid;) {
+        unsigned j = i;
+        while (j < nmid && mid[j] == mid[i]) j++;
+        uint32_t n = j - i;
+        for (int k = 0; k < 6; k++)
+            if (n > topn[k]) {
+                for (int m = 5; m > k; m--) top[m] = top[m - 1], topn[m] = topn[m - 1];
+                top[k] = mid[i], topn[k] = n;
+                break;
+            }
+        i = j;
+    }
+    LOG("[mk8:vram] common 64K-1M sizes:");
+    for (int k = 0; k < 6 && topn[k]; k++) LOG(" %u x %u", topn[k], top[k]);
+    LOG("\\n");
+}
+// Bytes allocated in the process's default heap (the runtime's malloc) and in the other heaps (drivers, libraries).
+static int mk8_process_heaps(double *default_heap, double *other_heaps) {
+    *default_heap = *other_heaps = 0;
+    HANDLE heaps[128], own = GetProcessHeap();
+    DWORD n = GetProcessHeaps(128, heaps);
+    if (n > 128) n = 128;
+    for (DWORD i = 0; i < n; i++) {
+        HEAP_SUMMARY hs = {.cb = sizeof hs};
+        if (HeapSummary(heaps[i], 0, &hs)) *(heaps[i] == own ? default_heap : other_heaps) += (double)hs.cbAllocated;
+    }
+    return (int)n;
+}
+#else
+static void mk8_process_split(double *guest_private, double *guest_mapped, double *host_private) {
+    *guest_private = *guest_mapped = *host_private = 0;  // (Windows only)
+}
+static int mk8_process_heaps(double *default_heap, double *other_heaps) {
+    *default_heap = *other_heaps = 0;
+    return 0;
+}
+static void mk8_default_heap_sizes(void) {}
+#include <unistd.h>
+static double mk8_process_private_bytes(void) {  // (resident set: /proc/self/statm field 2, in pages)
+    FILE *f = fopen("/proc/self/statm", "r");
+    unsigned long size = 0, resident = 0;
+    if (f) { if (fscanf(f, "%lu %lu", &size, &resident) != 2) resident = 0; fclose(f); }
+    return (double)resident * (double)sysconf(_SC_PAGESIZE);
+}
+#endif
 '''
 LIVE = '''static void live_remove(TexBackend *b) {'''
 LIVE_COUNT = '''int mk8_unlisted_images(uint64_t *bytes);
@@ -209,7 +344,7 @@ def prepare(runtime):
     text = exec_c.read_text(encoding='utf-8')
     if text.count(STATS) != 1 or text.count('static uint64_t vc_bytes;') != 1:
         raise ValueError('Renderer statistics boundary changed upstream')
-    exec_c.write_text(text.replace(STATS, STATS_TRACED) + REPORT, encoding='utf-8')
+    exec_c.write_text(text.replace(STATS, STATS_TRACED) + PRIVATE_BYTES + REPORT, encoding='utf-8')
     textures = runtime/'nvn/vulkan/textures.c'
     text = textures.read_text(encoding='utf-8')
     if text.count(LIVE) != 1 or text.count(USE) != 1 or text.count(CREATED) != 1:

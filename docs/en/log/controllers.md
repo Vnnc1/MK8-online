@@ -16,6 +16,16 @@ Two later reports (`1796496585` and `1796496716`) from the same Windows candidat
 
 The first visual check of the eight-row screen showed the two-line join hints behind **Cancel**. Compact mode now starts the roster at Y=195 instead of 165 and places the hint at −215 instead of −250, while preserving the 50-unit row pitch, 0.82 row scale and footer at −305. The native regression verifies positive gaps between the scaled roster, the 112-unit double hint at 0.55 scale and the 112-unit footer, and checks the relocated player 1/player 8 pointer targets. Pointer hit-testing derives its top from the same row-position function. Two-to-four-player geometry is unchanged. All 23 focused tests pass with one optional skip; a rebuilt Windows visual retest remains pending.
 
+The 0.7.1 Windows preview still reproduced the overlap with a keyboard assigned to player 1 and the other seats empty. The hint window is top-anchored, so the compact layout now puts its top at Y=−187 and aligns the footer hitbox with the button at Y=−305. Captures at 1280×720 in the five- and eight-player assignment screens showed both lines fully visible above **Cancel**. The native test also checks that the hint area ignores clicks and the bottom of the footer accepts them.
+
+The Windows mixed Joy-Con fixture hung in `mk8_publish_names`. A data breakpoint identified the write: `recompute_extra` stored the sideways-controller flag for player 5 past the four-entry `camera_sideways` array, setting the adjacent controller-name spinlock. The generated array now uses the runtime seat count. The regression assigns a sideways Joy-Con to player 8 and checks the flag after assignment and removal. The Windows mixed-controller suite passed after updating its four-seat discovery assumptions. The runtime-only rebuild reused the verified 4.0.1 guest library.
+
+## Dead zone without effect on an older build (#238)
+
+On 0.6.5 the reporter set the dead zone to 20% in the launcher, and the kart still pulled right. The option was missing from the in-game F1 menu, where it has existed since 0.6.4 (`aaf4bed`), so the game build was older. The candidate had no dead zone capability flag. The launcher therefore accepted the value without warning that it never reached the runtime, and did not ask for a new preparation.
+
+New builds record `stick_deadzone_supported`. When the flag is missing, the launcher marks the build as outdated, the same path as rumble and music. The field is disabled with the notice "Update the game build to adjust the stick dead zone", and the API refuses a changed value. Tests: Rust (`candidate_stale` and the support check), `test_pipeline` and `test_settings_modules`.
+
 ## Switch Pro Controller motion with Steam Input (#164)
 
 On Windows, the Steam-mapped SDL gamepad identified the Bluetooth Switch Pro Controller and delivered buttons and sticks, but exposed neither motion sensor. A desktop SDL process could read the physical accelerometer and gyroscope at the same time. The integration starts that reader through the [Windows desktop shell](https://learn.microsoft.com/en-us/windows/win32/shell/samples-execinexplorer) when Steam presents one eligible gamepad. It sends complete sensor pairs to the assigned player and clears them when input stops. The reader rediscovers the controller after disconnect and exits with the game.

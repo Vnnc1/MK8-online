@@ -451,9 +451,10 @@ def finish(config, local, executable=None):
                  'split_screen_60fps_supported': guest_has_split_screen_hook(files),
                  'pack_supported': True,  # runtime/mk8/support/romfs_overlay.c: MK8_ROMFS_OVERLAY
                  'nextendo_supported': True, 'cups_supported': True, 'temporal_upscaling_supported': True,
+                 'nextendo_romfs_mods_supported': True,
                  'romfs_long_paths_supported': True, 'nextendo_session_supported': True, 'nextendo_launcher_supported': True, 'live_settings_supported': True,
                  'direct_lan_guest_supported': guest_has_direct_lan(files), 'bloom_supported': True,
-                 'controller_vibration_supported': True, 'rumble_intensity_supported': True, 'course_music_supported': True,
+                 'controller_vibration_supported': True, 'rumble_intensity_supported': True, 'stick_deadzone_supported': True, 'course_music_supported': True,
                  'menu_themes_supported': True, 'menu_light_themes_supported': False, 'native_menu_palettes': True}
     if generated.get('guest_key') == generated['identity']:
         candidate['guest_build'] = {'key': generated['guest_key'], 'romfs': str(romfs.resolve())}
@@ -507,6 +508,7 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
     candidate['romfs_long_paths_supported'] = True
     candidate['nextendo_session_supported'] = True
     candidate['nextendo_launcher_supported'] = True
+    candidate['nextendo_romfs_mods_supported'] = True
     candidate['live_settings_supported'] = True
     candidate['menu_themes_supported'] = True
     candidate['menu_light_themes_supported'] = False
@@ -515,6 +517,7 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
     candidate['bloom_supported'] = True
     candidate['controller_vibration_supported'] = True
     candidate['rumble_intensity_supported'] = True
+    candidate['stick_deadzone_supported'] = True
     candidate['course_music_supported'] = True  # runtime/mk8/support/course_music.c (#236)
     candidate['direct_lan_guest_supported'] = guest_has_direct_lan(candidate['files'])
     candidate['cups_supported'] = candidate.get('cups_supported', False)  # (the game library's, kept as it was)

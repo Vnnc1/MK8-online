@@ -81,9 +81,11 @@ const char *game_romfs_overlay(void) {
     extern bool mk8_nextendo_enabled(void);
     static char layers[16384 + 1100];  // Same capacity as the pinned mods_overlay and filesystem reader.
     const char *explicit_mod=getenv("RECOMP_MOD_DIR");
+    const char *nextendo_mods=getenv("MK8_NEXTENDO_ROMFS_MODS");
     size_t used=0;
     layers[0]=0;
-    if ((!explicit_mod || !*explicit_mod) && !mk8_nextendo_enabled())
+    if ((!explicit_mod || !*explicit_mod) &&
+        (!mk8_nextendo_enabled() || (nextendo_mods && !strcmp(nextendo_mods,"1"))))
         used=usermods_overlay(layers,sizeof layers);
     if (used>=sizeof layers || layers[used]) FATAL("[mk8:mods] installed overlay paths too long\n");
     char file[1024];

@@ -365,10 +365,64 @@ class SettingsModulesTests(unittest.TestCase):
         page.evaluate('() => refresh()')
         expect(link).to_be_visible(timeout=2000)
         expect(resolution).to_have_value('50%')
-        expect(page.locator('#config-field-upscaler option[value="fsr4"]')).to_be_disabled()
+        # (Playwright does not report an <option> as disabled while its <select> is enabled.)
+        fsr4 = page.locator('#config-field-upscaler option[value="fsr4"]')
+        expect(fsr4).to_have_js_property('disabled', True)
+        expect(fsr4).to_have_js_property('hidden', True)
         link.click()
         expect(page.locator('#fsr-upscaling')).to_be_visible()
         expect(page.locator('[data-tab="fsr"]')).to_have_attribute('aria-selected', 'true')
+
+    def test_upscaler_hint_flags_resolutions_without_upscaling(self):
+        page = self.page
+        hint = page.locator('#upscale-hint')
+        decide = "([mode, res, h]) => upscaleHint(mode, res, h)"
+        self.assertEqual(page.evaluate(decide, ['fsr1', '1', 1080]), '')  # (the default spatial upscaler)
+        self.assertEqual(page.evaluate(decide, ['dlss', '50%', 1080]), '')
+        self.assertEqual(page.evaluate(decide, ['fsr3', '1', 2160]), '')  # 1080p on a 4K screen upscales
+        self.assertIn('1080p', page.evaluate(decide, ['dlss', '1', 1080]))
+        self.assertIn('2160p', page.evaluate(decide, ['fsr4', '2', 1440]))
+        self.assertIn('suaviza', page.evaluate(decide, ['fsr3', 'match', 1440]))
+        expect(hint).to_be_hidden()
+        def choose(key, value):
+            page.evaluate("""([key, value]) => { const s = document.querySelector(`[data-key="${key}"]`);
+                s.value = value; s.dispatchEvent(new Event('change', {bubbles: true})); }""", [key, value])
+        choose('upscaler', 'dlss')
+        choose('resolution', '1')  # the 1000 px test screen is below 1080p
+        expect(hint).to_be_visible()
+        expect(hint).to_contain_text('1080p')
+        choose('resolution', '75%')
+        expect(hint).to_be_hidden()
+
+    def test_keyboard_focus_is_visible_on_tabs_and_option_cards(self):
+        # (#143) Controllers usually reach the launcher as keyboard input (Steam Input).
+        page = self.page
+        accent = page.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
+        def ring(selector):
+            return page.locator(selector).evaluate("el => { const s = getComputedStyle(el); return [s.outlineStyle, s.outlineWidth, s.outlineColor]; }")
+        page.locator('[data-tab="online"], [data-tab="session"]').first.focus()
+        page.keyboard.press('Shift+Tab'); page.keyboard.press('Tab')
+        style, width, color = ring('.nav .tab:focus-visible')
+        self.assertEqual((style, width), ('solid', '2px'))
+        self.assertEqual(color, page.evaluate("c => { const d = document.createElement('i'); d.style.color = c; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; }", accent))
+        page.locator('[data-tab="install"]').click()
+        page.locator('#source-packages').focus()
+        page.keyboard.press('Shift+Tab'); page.keyboard.press('Tab')
+        expect(page.locator('#source-packages')).to_be_focused()
+        style, width, _ = ring('label.game-source-option:has(#source-packages)')
+        self.assertEqual((style, width), ('solid', '2px'))
+
+    def test_online_page_shows_nextendo_ping(self):
+        # (#283) The launcher measures the connect time; the page only reports it.
+        page = self.page
+        answers = [{'game_ms': None, 'account_ms': None, 'measured': False, 'running': True},
+                   {'game_ms': 42, 'account_ms': 31, 'measured': True, 'running': False}]
+        page.route('**/api/nextendo/ping', lambda route: route.fulfill(
+            json={'ok': True, 'data': answers.pop(0) if len(answers) > 1 else answers[0]}))
+        page.locator('[data-tab="session"]').click()
+        ping = page.locator('#nextendo-ping')
+        expect(ping).to_have_text('Ping do servidor de jogo: 42 ms · contas: 31 ms', timeout=5000)
+        expect(ping).to_have_attribute('data-quality', 'good')
 
     def test_optional_graphics_component_requires_reading_and_acceptance(self):
         page = self.page
@@ -461,6 +515,9 @@ class SettingsModulesTests(unittest.TestCase):
         candidate['rumble_intensity_supported'] = True
         path.write_text(json.dumps(candidate))
         self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
+        candidate['stick_deadzone_supported'] = True  # (#238)
+        path.write_text(json.dumps(candidate))
+        self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
         candidate['course_music_supported'] = True  # (#236)
         path.write_text(json.dumps(candidate))
         self.assertFalse(page.evaluate("api('status')")['candidate_stale'])
@@ -547,6 +604,19 @@ class SettingsModulesTests(unittest.TestCase):
         ini.write_text(saved.replace('split_screen_60fps = 1','split_screen_60fps = 0'))
         expect(split).not_to_be_checked()
 
+    def test_frame_skipping_defaults_off_and_survives_reload(self):
+        page = self.page
+        page.locator('#language').select_option('en')
+        skip = page.get_by_role('checkbox', name='Frame skipping')
+        expect(skip).not_to_be_checked()
+        skip.check()
+        with page.expect_response(lambda r: r.url.endswith('/api/settings') and r.request.method == 'POST') as response:
+            page.locator('#settings-save').click()
+        self.assertTrue(response.value.json()['ok'])
+        page.reload()
+        expect(skip).to_be_checked()
+        self.assertIn('frame_skipping = 1', (self.local/'user-no-mii/mk8d.ini').read_text())
+
     def test_bloom_reads_and_writes_the_shared_ini(self):
         page = self.page
         bloom = page.locator('#config-field-bloom')
@@ -604,7 +674,7 @@ class SettingsModulesTests(unittest.TestCase):
         expect(page.locator('#settings #font-mode')).to_have_count(0)
         colors = page.locator('#launcher-color')
         expect(colors).to_have_value('classic')
-        for color in ('orange', 'light', 'dark'):
+        for color in ('blue', 'light', 'dark'):
             with page.expect_response('**/api/launcher-color'):
                 colors.select_option(color)
             expect(colors).to_be_enabled()
@@ -844,24 +914,32 @@ class SettingsModulesTests(unittest.TestCase):
         install = page.locator('[data-tab="install"]')
         play = page.locator('[data-tab="play"]')
         settings = page.locator('[data-tab="settings"]')
+        # Rounded corners are the default.
+        expect(page.locator('html')).to_have_attribute('data-corners', 'rounded')
         install.click()
         expect(page.locator('#install .flow-steps > button')).to_have_count(2)
         expect(page.locator('#install #build-state')).to_have_count(0)
         expect(page.locator('#step-files')).to_have_css('overflow', 'visible')
+        expect(page.locator('.game-source-option').first).to_have_css('border-radius', '9px')
+        settings.click()
+        page.locator('#config-tab-launcher').click()
+        toggle = page.locator('#launcher-corners')
+        expect(toggle).to_be_checked()
+        with page.expect_response('**/api/launcher-corners'):
+            toggle.uncheck()
+        expect(page.locator('html')).to_have_attribute('data-corners', 'square')
+        page.reload()
+        expect(page.locator('html')).to_have_attribute('data-corners', 'square')
+        install.click()
         expect(page.locator('.game-source-option').first).to_have_css('border-radius', '0px')
         expect(page.locator('#tile-base .ft-icon')).to_have_css('border-radius', '0px')
         settings.click()
         page.locator('#config-tab-launcher').click()
-        toggle = page.locator('#launcher-corners')
         expect(toggle).not_to_be_checked()
         with page.expect_response('**/api/launcher-corners'):
             toggle.check()
-        expect(page.locator('html')).to_have_attribute('data-corners', 'rounded')
         page.reload()
         expect(page.locator('html')).to_have_attribute('data-corners', 'rounded')
-        install.click()
-        expect(page.locator('#step-files')).to_have_css('overflow', 'visible')
-        expect(page.locator('.game-source-option').first).to_have_css('border-radius', '9px')
         play.click()
         page.locator('#play-content').click()
         buttons = page.locator('[data-play-addon]')
@@ -873,13 +951,6 @@ class SettingsModulesTests(unittest.TestCase):
             self.assertAlmostEqual(buttons.nth(1).evaluate(
                 "el => parseFloat(getComputedStyle(el, '::before').height) / el.clientHeight"), .5, delta=.015)
             expect(buttons.nth(1)).to_have_css('border-inline-start-width', '0px')
-        settings.click()
-        page.locator('#config-tab-launcher').click()
-        expect(toggle).to_be_checked()
-        with page.expect_response('**/api/launcher-corners'):
-            toggle.uncheck()
-        page.reload()
-        expect(page.locator('html')).to_have_attribute('data-corners', 'square')
 
     def test_content_switches_and_mobile(self):
         page = self.page

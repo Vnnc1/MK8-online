@@ -51,6 +51,7 @@ fn main() {
             assert_eq!(env::var("MK8_ROMFS_OVERLAY").unwrap(), "");
             assert!(env::var_os("MK8_MENU_PROTOTYPE").is_none());
             fs::write("nextendo-theme.txt",fs::read("mk8d.ini").unwrap()).unwrap();
+            fs::write("nextendo-mods.txt",env::var("MK8_NEXTENDO_ROMFS_MODS").unwrap_or_default()).unwrap();
         }
         return;
     }
@@ -110,6 +111,8 @@ class LifetimeTests(unittest.TestCase):
             shutil.copyfile(source,target)
             manifest['files'][name]=identity(target)
         for source in (TOOLS/'deps/dlls').glob('*.dll'):
+            if any(source.name.lower() == name.lower() for name in manifest['files']):
+                continue
             target=self.fixture.parent/source.name
             shutil.copyfile(source,target)
             manifest['files'][source.name]=identity(target)
@@ -328,12 +331,13 @@ class LifetimeTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def launcher(self, data):
+    def launcher(self, data, **test_env):
         marker = data/'launcher.json'
         marker.unlink(missing_ok=True)
         env = dict(os.environ, SDL_GAMECONTROLLER_IGNORE_DEVICES='0x045e/0x028e',
                    SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT='0xffff/0xffff',
                    SDL_GAMECONTROLLERCONFIG='authored-custom-mapping')
+        env.update(test_env)
         process = subprocess.Popen([str(EXE), '--headless', '--data-dir', str(data)], stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, env=env)
         self.addCleanup(lambda: (process.terminate(), process.wait(timeout=10)) if process.poll() is None else None)
@@ -355,6 +359,61 @@ class LifetimeTests(unittest.TestCase):
             with response:
                 return json.load(response)
         return process, post
+
+    def test_nextendo_mod_choice_reaches_runtime_and_survives_restart(self):
+        data = self.base/'nextendo-modded-launch'
+        request, _, _ = self.probe_install(data)
+        manifest = request['install']
+        candidate = data/'candidate.json'
+        candidate.write_text(json.dumps(manifest))
+        mods = data/'user-no-mii/mods'
+        (mods/'Sample/romfs').mkdir(parents=True)
+        ini = mods/'mods.ini'
+        ini.write_text('Sample=1\nOrphan=1\n')
+        (mods.parent/'mk8d.ini').write_text('theme = Native\n')
+        result_file = mods.parent/'nextendo-mods.txt'
+        env = dict(MK8_TEST_INPUT_PROBE='1', MK8_NEXTENDO_TEST='1',
+                   RECOMP_NEXTENDO_TLS_PIN='0'*64, RECOMP_NEXTENDO_ZNC_TLS_PIN='1'*64,
+                   MK8_NEXTENDO_ROMFS_MODS='1')
+        app, post = self.launcher(data, **env)
+        self.assertTrue(post('/api/mii/create', {'name':'Pilot','color':0,'gender':0})['ok'])
+        auto = {'startup':'auto'}
+        old = {'nextendo_mod_prompt':True,'can_load_mods':False}
+        choice = {'nextendo_mod_prompt':True,'can_load_mods':True}
+        def launch(**options):
+            answer = post('/api/play', dict(auto, **options))
+            self.assertTrue(answer['ok'], answer)
+            return answer['data']
+
+        self.assertEqual(post('/api/play',auto)['data'],old)
+        self.assertFalse(post('/api/play',dict(auto,load_romfs_mods=True))['ok'])
+        self.assertFalse(result_file.exists())
+
+        manifest['nextendo_romfs_mods_supported'] = True
+        candidate.write_text(json.dumps(manifest))
+        self.assertEqual(post('/api/play',auto)['data'],choice)
+        launch(load_romfs_mods=True, remember_mods=True)
+        wait_for(result_file.exists)
+        self.assertEqual(result_file.read_text(),'1')
+        app.terminate()
+        app.wait(timeout=10)
+        app, post = self.launcher(data, **env)
+        result_file.unlink()
+        launch()
+        wait_for(result_file.exists)
+        self.assertEqual(result_file.read_text(),'1')
+        self.assertTrue(post('/api/nextendo/mods/reset')['ok'])
+        self.assertEqual(post('/api/play',auto)['data'],choice)
+        result_file.unlink()
+        launch(load_romfs_mods=False, remember_mods=True)
+        wait_for(result_file.exists)
+        self.assertEqual(result_file.read_text(),'')
+        self.assertTrue(post('/api/nextendo/mods/reset')['ok'])
+        ini.write_text('Sample=0\nOrphan=1\n')
+        result_file.unlink()
+        launch()
+        wait_for(result_file.exists)
+        self.assertEqual(result_file.read_text(),'')
 
     def test_game_survives_launcher_and_blocks_other_instances_until_exit(self):
         data = self.base/'game-data'

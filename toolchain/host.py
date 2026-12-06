@@ -211,7 +211,7 @@ def prepare_host_sources(source, output):
     other = '    SDL_Gamepad *g = extra_pad[i];'
     if text.count(refresh) != 1 or text.count(other) != 1:
         raise ValueError('Camera controller assignment boundary changed upstream')
-    text = text.replace(refresh, '''static _Atomic bool camera_sideways[4];
+    text = text.replace(refresh, '''static _Atomic bool camera_sideways[1 + EXTRA_PADS];
 static bool camera_is_half(SDL_Gamepad *device, SDL_Gamepad *partner) {
     if (!device || partner) return false;
     SDL_GamepadType type = SDL_GetGamepadType(device);
@@ -221,7 +221,7 @@ static bool camera_is_half(SDL_Gamepad *device, SDL_Gamepad *partner) {
            (SDL_GetGamepadVendor(device) == 0x057e && (product == 0x2006 || product == 0x2007));
 }
 bool mk8_camera_sideways(unsigned seat) {
-    return seat < 4 && atomic_load(&camera_sideways[seat]);
+    return seat < SDL_arraysize(camera_sideways) && atomic_load(&camera_sideways[seat]);
 }
 ''' + refresh + '\n    camera_sideways[0] = camera_is_half(pad, mk8_partner[0]);')
     text = text.replace(other, other + '\n    camera_sideways[i+1] = camera_is_half(g, mk8_partner[i+1]);')
@@ -391,6 +391,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_gpu_sync(runtime)
     from lan import prepare as prepare_lan
     prepare_lan(runtime)
+    from udp_icmp_reset import prepare as prepare_udp_icmp_reset
+    prepare_udp_icmp_reset(runtime)
     from compute_flush import prepare as prepare_compute_flush
     prepare_compute_flush(runtime)
     from hot_paths import prepare as prepare_hot_paths
@@ -470,6 +472,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_vertex_cache_age(runtime)
     from texture_retire import prepare as prepare_texture_retire
     prepare_texture_retire(runtime)
+    from list_graveyard import prepare as prepare_list_graveyard
+    prepare_list_graveyard(runtime)
     from compact_commands import prepare as prepare_compact_commands
     prepare_compact_commands(runtime)
     from output_aspect import prepare as prepare_output_aspect
@@ -678,6 +682,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_castle_blur(runtime)
     from diagnostic_capture import prepare as prepare_diagnostic_capture
     prepare_diagnostic_capture(runtime)
+    from descriptor_sets import prepare as prepare_descriptor_sets
+    prepare_descriptor_sets(runtime)
     return runtime
 
 
@@ -719,7 +725,7 @@ def build_host(source, output, workers=None, game_library=None):
         # Export only the shared runtime ABI used by the generated game code.
         exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
         exports = output/'exports.def'
-        exported.append('mk8_split_race_full_speed')
+        exported.extend(['mk8_split_race_full_speed', 'mk8_frame_skip_cadence'])
         from eight_players import EXPORTS as eight_player_exports
         exported.extend(eight_player_exports)
         exported.extend(['mk8_ultrawide_camera', 'mk8_driver_camera_distance', 'mk8_first_person_pose', 'mk8_driver_eye_hide_shape', 'mk8_driver_eye_hide_draw', 'mk8_ultrawide_hud', 'mk8_settings_top_event',
@@ -729,11 +735,14 @@ def build_host(source, output, workers=None, game_library=None):
         export_source = output/'mk8_exports.c'
         directives = ''.join(' -export:'+name.replace(' DATA', ',data') for name in exported)
         export_source.write_text('__asm__(".section .drectve\\n.ascii \\"'+directives+'\\"\\n.text\\n");\n', encoding='utf-8')
+    malloc_sites = os.environ.get('MK8_MALLOC_SITES') == '1'
     common = [*TARGET_FLAGS, '-O2', '-fno-strict-aliasing', '-D_FILE_OFFSET_BITS=64',
               *(['-D_POSIX_THREAD_SAFE_FUNCTIONS', '-D_CRT_RAND_S', '-DWIN32_LEAN_AND_MEAN', '-DNOMINMAX']
                 if WINDOWS else ['-Wno-format', '-pthread', '-DGAMELIB_ID="'+GAME_ABI_ID+'"', *linux_pkg_config('--cflags')]),
               '-DGAME_ID="mk8d"',
-              '-DGAME_TITLE="Mario Kart 8 Deluxe - experimental"', '-DGAME_TITLE_ID=0x0100152000022000ull',
+              # MK8_MALLOC_SITES=1: diagnostic build counting heap bytes by allocation site (malloc_sites.c, #206)
+              *(['-DMK8_MALLOC_SITES=1'] if malloc_sites else []),
+              '-DGAME_TITLE="Mario Kart 8 Deluxe - MK8-online"', '-DGAME_TITLE_ID=0x0100152000022000ull',
               '-DGAME_DISPLAY_VERSION="4.0.1"', '-DGAME_BUNDLE_ID="org.mk8online.mk8d"',
               '-DMBEDTLS_USER_CONFIG_FILE="mbedtls_user_config.h"',
               # Only __FILE__ text (assertion messages) changes: the code is the same, and a prebuilt runtime carries
@@ -798,6 +807,8 @@ def build_host(source, output, workers=None, game_library=None):
                 return obj
         cpp = src.suffix in ('.mm', '.cpp')
         flags = ['-x', 'c++', '-std=c++17'] if cpp else []
+        if malloc_sites and not cpp and src.name != 'malloc_sites.c':  # (diagnostic build, #206)
+            flags.extend(['-include', str(ROOT/'runtime/mk8/support/malloc_sites.h')])
         if not WINDOWS and src.name == 'option_rows.mm':
             flags.extend(['-include', 'cstdint'])
         pending = obj.with_suffix('.pending.o')

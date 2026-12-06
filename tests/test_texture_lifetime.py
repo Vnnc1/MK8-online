@@ -21,7 +21,8 @@ class TextureLifetimeTests(unittest.TestCase):
             self.assertEqual(text.count('mk8_command_texture(r, t.tex)'), 2)
             self.assertEqual(text.count('mk8_command_texture(r, t[1].tex)'), 3)
             self.assertIn('cb->buf_used = 0;  // references now belong', text)
-            self.assertEqual(text.count('mk8_free_list(graveyard['), 3)
+            self.assertEqual(text.count('mk8_free_list(graveyard['), 2)  # full graveyard, reboot
+            self.assertIn('if (state == 0) { mk8_free_list(mem); continue; }', text)  # by use (list_graveyard.py)
             self.assertIn('mk8_copy_command_textures(d, r)', text)
             self.assertIn('mk8_rt_release(&prev)', (runtime/'nvn/vulkan/exec.c').read_text())
 
@@ -152,7 +153,7 @@ int main(int argc, char **argv) {
     assert(grave_head == 4 && !destroyed && t->mk8_refs == 6);
     mk8_commands_pool_finalized(1, 0x2000, 0x1000);
     assert(grave_head == 4);
-    list_clock = GRAVE_DELAY;
+    list_clock = GRAVE_IDLE;  // (list_graveyard.py: freed by use after GRAVE_IDLE idle lists)
     retire_overlapping(0x80000, 0x80100);
     assert(grave_tail == 0 && t->mk8_refs == 6); // existing delay remains intact
     list_clock++;
@@ -161,15 +162,15 @@ int main(int argc, char **argv) {
     // A new list at the same address after finalization must remain alive.
     active(1, 0x2000, 0x2100, record(t));
     mk8_commands_pool_finalized(3, 0x3000, 0x100);
-    list_clock += GRAVE_DELAY + 1;
+    list_clock += GRAVE_IDLE + 1;
     retire_overlapping(0x80000, 0x80100);
     assert(t->mk8_refs == 2 && !destroyed);
     mk8_commands_pool_finalized(1, 0x2000, 0x100);
-    list_clock += GRAVE_DELAY + 1;
+    list_clock += GRAVE_IDLE + 1;
     retire_overlapping(0x80000, 0x80100);
     assert(t->mk8_refs == 1 && !destroyed); // storage alias remains valid
     mk8_commands_pool_finalized(2, 0x2000, 0x100);
-    list_clock += GRAVE_DELAY + 1;
+    list_clock += GRAVE_IDLE + 1;
     retire_overlapping(0x80000, 0x80100);
     assert(destroyed == 1 && grave_head == grave_tail);
     return 0;

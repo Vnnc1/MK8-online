@@ -6,6 +6,13 @@ MK8-online is **experimental**: it reaches the menu, completes races and has run
 
 Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but can be tested · **[validation]** works in testing, still needs proof in real use.
 
+## 0.7.1 release candidate
+
+- **[validation] 0.7.1 fixes.** Still to check in real use: a Nextendo Worldwide search on Windows (#252, #271, #303), a race on a Maxwell GPU (#157, #234, #246), a reporter's DLC package (#257) and a fresh Debian 13 setup (#258, #298).
+- **[visible] Controllers with Steam open.** Two Xbox controllers merge into one and the Pro Controller stops responding in game (#278, #291, #296). The runtime deliberately reconciles Steam Input's virtual pads. Waiting for the #278 A/B test before changing it.
+- **[visible] Rumble rattles on the purple drift** (#241). Proposal: hold the peak and limit the send rate on controllers with regular motors. Needs a virtual-pad measurement and a physical Xbox controller.
+- **[visible] Missing 3D Mii in lobbies** (#301). Waiting for the reporter's report.
+
 ## 0.7.0 release candidate
 
 - **Launcher setup.** Start with game files, then use one action to install missing tools and prepare the game. Packaged upgrades from 0.6.5 rebuilt an incompatible game library on Windows and Linux. The Windows package also reused a compatible library in a runtime-only update.

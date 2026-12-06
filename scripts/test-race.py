@@ -34,7 +34,12 @@ def race_input(mode, last_frame, course='stadium', cup=0, track=None, character=
                  '1100:UP:6,1160:LEFT:6,1240:A:6,1500:A:6,1760:A:6,'
                  '2020:A:6,2200:A:6,2380:A:6,2560:A:6,2740:A:6,2920:A:6')
         return start + f',3100:A:{max(last_frame - 3090, 10)}'
-    start = '400:A:6,520:DOWN:6,580:A:6,760:A:6'
+    # Title, then Single Player (the main menu opens on it). A DOWN at 520 used to land on Multiplayer: Grand Prix
+    # then ran two players and Time Trials, absent from the Multiplayer list, became VS Race (05/12/2026 timeline:
+    # the Single Player mode list takes input from ~700).
+    start = '400:A:6,580:A:6'
+    if mode != 'time-trial':
+        start += ',760:A:6'  # (Grand Prix, first in the list)
     if mode == 'time-trial':
         track = COURSES.index(course) if track is None else track
         start += ',880:DOWN:6'

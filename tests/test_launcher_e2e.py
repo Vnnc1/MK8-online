@@ -10,6 +10,7 @@ import struct
 import tempfile
 import time
 import unittest
+from zipfile import ZIP_DEFLATED, ZipFile
 import zlib
 from playwright.sync_api import sync_playwright, expect
 
@@ -167,6 +168,232 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(launches[-1], {"startup": "auto"})
         page.locator("#language").select_option("pt-BR")
         page.close()
+
+    def test_launcher_romfs_mod_switches(self):
+        mods = Path(self.temporary.name) / "0" / "user-no-mii" / "mods"
+        (mods / "Test Livery" / "romfs").mkdir(parents=True)
+        self.addCleanup((mods / "mods.ini").unlink, missing_ok=True)
+        self.addCleanup((mods / "Test Livery").rmdir)
+        self.addCleanup((mods / "Test Livery" / "romfs").rmdir)
+        page = self.page()
+        self.addCleanup(page.close)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        mod = page.get_by_role("switch", name="Test Livery")
+        expect(mod).to_be_enabled()
+        expect(mod).not_to_be_checked()
+        mod.click()
+        expect(mod).to_be_enabled()
+        expect(mod).to_be_checked()
+        self.assertEqual((mods / "mods.ini").read_text(), "Test Livery=1\n")
+        page.reload()
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        expect(mod).to_be_checked()
+        status = page.evaluate("api('status')")
+        status["game_pid"] = 4242
+        page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
+        page.evaluate("refresh()")
+        expect(mod).to_be_disabled()
+        (mods / "mods.ini").write_text("Test Livery=0\n")
+        status["game_pid"] = None
+        page.evaluate("refresh()")
+        expect(mod).to_be_enabled()
+        expect(mod).not_to_be_checked()
+
+    def test_launcher_romfs_mod_table_install_precedence_and_recovery(self):
+        page = self.page(index=1)
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        mods = Path(self.temporary.name) / "1" / "user-no-mii" / "mods"
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        for mod_name, file_name in [("Track colors", "bundle/romfs/Driver/style.bin"),
+                                    ("Engine sounds", "bundle/Audio/test.bin")]:
+            archive = Path(self.temporary.name) / (mod_name + ".zip")
+            with ZipFile(archive, "w", ZIP_DEFLATED) as package:
+                package.writestr(file_name, b"authored mod fixture")
+            page.get_by_role("button", name="Install from ZIP").click()
+            dialog = page.get_by_role("dialog", name="Install from ZIP")
+            dialog.get_by_role("textbox", name="Mod name").fill(mod_name)
+            dialog.get_by_role("textbox", name="ZIP file").fill(str(archive))
+            dialog.get_by_role("button", name="Install", exact=True).click()
+            expect(dialog).to_be_hidden()
+            switch = page.get_by_role("switch", name=mod_name)
+            expect(switch).to_be_enabled(timeout=20000)
+            expect(switch).not_to_be_checked()
+
+        table = page.get_by_role("table", name="RomFS mods")
+        expect(page.locator("#romfs-mods-list")).to_have_css("border-top-width", "0px")
+        sound = table.get_by_role("row", name=re.compile("Engine sounds"))
+        sound.get_by_role("button", name="Move up").click()
+        expect(table.locator("tbody tr").first).to_contain_text("Engine sounds")
+        sound.get_by_role("button", name="Rename").click()
+        dialog = page.get_by_role("dialog", name="Rename mod")
+        dialog.get_by_role("textbox", name="Mod name").fill("Louder engine")
+        dialog.get_by_role("button", name="Save", exact=True).click()
+        expect(dialog).to_be_hidden()
+        self.assertTrue((mods / "Louder engine/romfs/Audio/test.bin").exists())
+        sound_switch = page.get_by_role("switch", name="Louder engine")
+        sound_switch.click()
+        expect(sound_switch).to_be_enabled()
+        paint = page.get_by_role("switch", name="Track colors")
+        paint.click()
+        expect(paint).to_be_enabled()
+        (mods / ".crashed").write_text("Louder engine\n")
+        page.evaluate("refresh()")
+        expect(page.get_by_text("Active during last crash")).to_be_visible()
+        page.get_by_role("button", name="Disable flagged mods").click()
+        expect(sound_switch).not_to_be_checked()
+        expect(paint).to_be_checked()
+        self.assertFalse((mods / ".crashed").exists())
+
+        sounds = table.get_by_role("row", name=re.compile("Louder engine"))
+        sounds.get_by_role("button", name="Delete", exact=True).click()
+        confirm = page.get_by_role("dialog", name="Delete mod")
+        confirm.get_by_role("button", name="Cancel").click()
+        expect(sounds).to_be_visible()
+        sounds.get_by_role("button", name="Delete", exact=True).click()
+        confirm.get_by_role("button", name="Delete mod", exact=True).click()
+        expect(sounds).to_have_count(0)
+        self.assertFalse((mods / "Louder engine").exists())
+        self.assertEqual((mods / "mods.ini").read_text(), "Track colors=1\n")
+
+    def test_mod_crash_popup_explains_the_result_and_opens_the_original_log(self):
+        page = self.page()
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        status = page.evaluate("api('status')")
+        status.update(candidate=True, mod_diagnosing=True, mods_crash=True)
+        page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
+        page.route("**/api/game/log", lambda route: route.fulfill(json={"ok": True, "data": {"text": "Original crash log"}}))
+
+        def acknowledge(route):
+            status["mod_crash_notice"] = None
+            route.fulfill(json={"ok": True, "data": None})
+
+        page.route("**/api/mods/crash/ack", acknowledge)
+        page.locator('[data-tab="play"]').click()
+        page.evaluate("refresh()")
+        expect(page.locator("#play-main")).to_be_disabled()
+        expect(page.get_by_text("Checking which RomFS mods caused the crash…")).to_be_visible()
+
+        status.update(mod_diagnosing=False, mods_crash=False,
+                      mod_crash_notice={"mods": ["Track pack <one>"], "confirmed": True, "disabled": True})
+        page.evaluate("refresh()")
+        dialog = page.get_by_role("dialog", name="RomFS mod crash")
+        expect(dialog.get_by_role("listitem")).to_have_text("Track pack <one>")
+        expect(dialog.get_by_text("They have been disabled for you.", exact=False)).to_be_visible()
+        with page.expect_response("**/api/mods/crash/ack"):
+            dialog.get_by_role("button", name="Open log", exact=True).click()
+        expect(page.locator("#game-log")).to_be_visible()
+        expect(page.locator("#game-log")).to_have_text("Original crash log")
+
+        page.evaluate("refresh()")
+        status["mod_crash_notice"] = {"mods": ["First", "Second"], "confirmed": False, "disabled": True}
+        page.evaluate("refresh()")
+        expect(dialog.get_by_text("could not isolate the cause", exact=False)).to_be_visible()
+        expect(dialog.get_by_role("listitem")).to_have_count(2)
+        dialog.get_by_role("button", name="OK", exact=True).click()
+        expect(dialog).to_be_hidden()
+
+    def test_ctgp_start_skips_nextendo_consent_and_shows_startup_notice(self):
+        page = self.page()
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        status = page.evaluate("api('status')")
+        status.update(candidate=True, nextendo_supported=True, nextendo_trusted=False,
+                      ctgp={"enabled": True, "installed": True, "state": "ready"})
+        page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
+        page.route("**/api/mii/active", lambda route: route.fulfill(json={"ok": True, "data": "Pilot"}))
+
+        def play(route):
+            self.assertEqual(route.request.post_data_json, {"startup": "auto"})
+            route.fulfill(json={"ok": True, "data": {"message": "Iniciando o jogo com CTGP Deluxe e DLC ativado. Aguarde…"}})
+
+        page.route("**/api/play", play)
+        page.locator('[data-tab="play"]').click()
+        page.evaluate("refresh()")
+        page.locator("#play-main").click()
+        expect(page.locator("#notice")).to_have_text("Starting the game with CTGP Deluxe and DLC enabled. Please wait…")
+        expect(page.locator("#nextendo-consent")).to_be_hidden()
+        expect(page.locator("#nextendo-mods-dialog")).to_be_hidden()
+
+    def test_nextendo_romfs_mod_prompt(self):
+        page = self.page()
+        try:
+            status = page.evaluate("api('status')")
+            status.update(candidate=True, nextendo_supported=True, nextendo_trusted=True,
+                          nextendo_mod_choice_saved=False)
+            page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
+            page.route("**/api/mii/active", lambda route: route.fulfill(json={"ok": True, "data": "Pilot"}))
+            launches = []
+
+            def play(route):
+                body = route.request.post_data_json
+                launches.append(body)
+                choice = body.get("load_romfs_mods")
+                can_load = not status.get("old_runtime", False)
+                if choice is None and not status["nextendo_mod_choice_saved"]:
+                    return route.fulfill(json={"ok": True, "data": {
+                        "nextendo_mod_prompt": True, "can_load_mods": can_load,
+                    }})
+                if body.get("remember_mods"):
+                    status["nextendo_mod_choice_saved"] = True
+                route.fulfill(json={"ok": True, "data": {}})
+
+            page.route("**/api/play", play)
+            def reset_choice(route):
+                status["nextendo_mod_choice_saved"] = False
+                route.fulfill(json={"ok": True, "data": {}})
+
+            page.route("**/api/nextendo/mods/reset", reset_choice)
+            page.locator("#language").select_option("en")
+            page.locator('[data-tab="play"]').click()
+            start = page.locator("#play-main")
+            dialog = page.get_by_role("dialog", name="Load mods with Nextendo?")
+            start.click()
+            expect(dialog).to_be_visible()
+            checkbox = dialog.get_by_label("Don't show this again").bounding_box()
+            label = dialog.get_by_text("Don't show this again", exact=True).bounding_box()
+            self.assertLess(checkbox["x"] + checkbox["width"], label["x"])
+            self.assertAlmostEqual(checkbox["y"] + checkbox["height"] / 2,
+                                   label["y"] + label["height"] / 2, delta=2)
+            mii = page.locator("#mii-delete-dialog")
+            for corners in ("square", "rounded"):
+                page.locator("html").evaluate("(node, value) => node.dataset.corners = value", corners)
+                for prop in ("padding", "backgroundColor", "borderRadius", "borderColor"):
+                    self.assertEqual(dialog.evaluate("(node, prop) => getComputedStyle(node)[prop]", prop),
+                                     mii.evaluate("(node, prop) => getComputedStyle(node)[prop]", prop))
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
+            self.assertEqual(launches, [{"startup": "auto"}])
+            start.click()
+            dialog.get_by_label("Don't show this again").check()
+            dialog.get_by_role("button", name="Load mods", exact=True).click()
+            page.wait_for_function("() => !busy")
+            self.assertEqual(launches[-1], {"startup": "auto", "load_romfs_mods": True, "remember_mods": True})
+            start.click()
+            page.wait_for_function("() => !busy")
+            expect(dialog).to_be_hidden()
+            page.locator('[data-tab="settings"]').click()
+            page.get_by_role("tab", name="Launcher settings", exact=True).click()
+            reset = page.get_by_role("button", name="Reset Nextendo mods prompt")
+            reset.click()
+            expect(reset).to_be_disabled()
+            page.wait_for_function("() => !busy")
+            status["old_runtime"] = True
+            page.locator('[data-tab="play"]').click()
+            start.click()
+            expect(dialog.get_by_role("button", name="Load mods", exact=True)).to_be_disabled()
+            dialog.get_by_role("button", name="Start without mods", exact=True).click()
+            page.wait_for_function("() => !busy")
+            self.assertEqual(launches[-1], {"startup": "auto", "load_romfs_mods": False, "remember_mods": False})
+        finally:
+            page.close()
 
     def test_play_feedback_prevents_duplicate_starts_and_stops_the_running_pid(self):
         page = self.page()

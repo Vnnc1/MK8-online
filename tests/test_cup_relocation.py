@@ -237,6 +237,21 @@ static int added_cup(void) {  // (MK8_CUPS_EXTRA=27:20001:CTGP01,28:20002:CTGP02
     if (mk8_course_folder(at, named) != named) return 19;
     return 0;
 }
+static int platforms(unsigned first, int valid) {
+    game_cups();
+    uint32_t wii = 1461;
+    for (unsigned cup = 0; cup < 24; ++cup)
+        memcpy(object + cup * 0x80 + 4, &wii, 4);
+    uint64_t base = (uint64_t)(uintptr_t)object;
+    mk8_cups_built(base);
+    uint64_t changed = mk8_cup_entry(base, first);
+    if (valid) {
+        if (rd(changed + 4) != 1464 || rd(changed + 16 + 4) != 0xffffffffu) return 30;
+    } else if (rd(changed + 4) != (first < 24 ? wii : 0xffffffffu)) return 31;
+    if (rd(mk8_cup_entry(base, first ? 0 : 16) + 4) != wii) return 32;
+    if (rd(base + 4) != wii) return 33;
+    return 0;
+}
 uint64_t mk8_cup_page_id(uint64_t id);
 void mk8_cup_page_turn(uint64_t input);
 int64_t mk8_cup_owned(uint64_t id);
@@ -379,6 +394,7 @@ static int refused(void) {
     return 0;
 }
 int main(int argc, char **argv) {
+    if (argc == 4 && !strcmp(argv[1], "platforms")) return platforms(atoi(argv[2]), atoi(argv[3]));
     if (argc > 1 && !strcmp(argv[1], "added")) return added_cup();
     if (argc > 1 && !strcmp(argv[1], "refused")) return refused();
     if (argc > 1 && !strcmp(argv[1], "pages")) return pages(getenv("MK8_CUPS_EXTRA") != NULL);
@@ -436,6 +452,18 @@ class CupRuntimeTests(unittest.TestCase):
                               for c in range(16))
             env16 = dict(os.environ, MK8_CUPS_EXTRA=cups16)
             self.assertEqual(subprocess.run([str(exe), 'pages16'], env=env16, timeout=60).returncode, 0)
+            console_overlay = out/'console-overlay'
+            console_overlay.mkdir()
+            console_file = console_overlay/'mk8-ctgp-platforms.bin'
+            for first, cup_count in ((0, 16), (12, 12), (25, 16)):
+                console_env = dict(os.environ, MK8_ROMFS_OVERLAY=str(console_overlay))
+                if first == 25:
+                    console_env['MK8_CUPS_EXTRA'] = cups16
+                pack = b'CTGPPLT1' + bytes((first, cup_count, 4)) + bytes(4 * cup_count - 1)
+                for valid, file in ((1, pack), (0, pack[:-1] + b'\xff')):
+                    console_file.write_bytes(file)
+                    subprocess.run([str(exe), 'platforms', str(first), str(valid)],
+                                   env=console_env, check=True, timeout=60)
             overlay = out/'overlay'
             (overlay/'Audio/Resource/Stream').mkdir(parents=True)
             (overlay/'Audio/Resource/Stream/CTGP01_N.bfstm').write_bytes(b'FSTM')

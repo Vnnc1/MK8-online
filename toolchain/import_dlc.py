@@ -35,6 +35,7 @@ MANIFEST = struct.Struct("<8sQQIIQQ32s32s")
 # RomFS files stay pinned by FILES.
 REPACK_NAME = re.compile(rb"[0-9a-f]{32}(\.cnmt)?\.nc[az]")
 REPACK_LIMIT = 16
+REPACK_MAX = 64 * 1024**2  # (the Booster Course Pass contents are ~100 KiB; game and update NCAs are far larger)
 KNOWN_TITLES = {"0100152000022000": "jogo base", "0100152000022800": "atualização",
                 "0100152000023001": "Booster Course Pass"}
 TOOL_ERRORS = {
@@ -132,41 +133,60 @@ def package_titles(index):
 
 
 def log_package_members(index):
-    members = sorted(entry.decode("ascii") for entry in index if REPACK_NAME.fullmatch(entry.lower()))
-    listing = ", ".join(members[:32]) or "nenhum"
+    members = sorted((entry.decode("ascii"), index[entry][1]) for entry in index if REPACK_NAME.fullmatch(entry.lower()))
+    listing = ", ".join(f"{name} ({size} bytes)" for name, size in members[:32]) or "nenhum"
     if len(members) > 32:
         listing += f" (+{len(members) - 32} omitidos)"
     print(f"DLC: entradas NCA/NCZ no pacote ({len(members)}): {listing}", flush=True)
 
 
+def stage_member(stream, index, name, size, stage, staged):
+    target = stage / (os.fsdecode(name[:-4]) + ".nca")
+    if target.exists() or len(staged) >= REPACK_LIMIT:
+        raise ValueError("DLC: o NSP/NSZ contém conteúdos repetidos ou demais para o Booster Course Pass.")
+    entry = Entry(stream, *index[name])
+    pieces = ncz_chunks(entry, size) if name.endswith(b".ncz") else iter(lambda: entry.read(CHUNK), b"")
+    with target.open("xb") as out:
+        for data in pieces:
+            out.write(data)
+        if out.tell() != size:
+            raise ValueError(f"DLC: conteúdo truncado no pacote: {name.decode()}.")
+    staged.append(size)
+
+
 def stage_repacked(stream, index, stage, missing):
     sizes = {size for size, _ in CONTENTS.values()}
-    staged = []
+    members = []
     for name in sorted(index):
-        if not REPACK_NAME.fullmatch(name):
-            continue
-        entry = Entry(stream, *index[name])
-        size = unpacked_size(entry, name)
-        if size not in sizes:
-            continue
-        target = stage / (os.fsdecode(name[:-4]) + ".nca")
-        if target.exists() or len(staged) >= REPACK_LIMIT:
-            raise ValueError("DLC: o NSP/NSZ contém conteúdos repetidos ou demais para o Booster Course Pass.")
-        entry.pos = 0
-        pieces = ncz_chunks(entry, size) if name.endswith(b".ncz") else iter(lambda: entry.read(CHUNK), b"")
-        with target.open("xb") as out:
-            for data in pieces:
-                out.write(data)
-            if out.tell() != size:
-                raise ValueError(f"DLC: conteúdo truncado no pacote: {name.decode()}.")
-        staged.append(size)
-    if not all(size in staged for size in sizes):
+        if REPACK_NAME.fullmatch(name):
+            members.append((name, unpacked_size(Entry(stream, *index[name]), name)))
+    staged = []
+    for name, size in members:
+        if size in sizes:
+            stage_member(stream, index, name, size, stage, staged)
+    if all(size in staged for size in sizes):
+        return
+    titles = package_titles(index)
+    found = f" O pacote contém: {titles}." if titles else ""
+    unsupported = ValueError(f"DLC: falta o arquivo {missing} (ou a variante .ncz) no NSP/NSZ do Booster Course Pass "
+                             f"{TITLE:016X} v65536, e nenhum conteúdo equivalente foi encontrado.{found} "
+                             "Selecione o arquivo da DLC, não o do jogo ou da atualização.")
+    # Only tickets of other titles: the player selected the game or the update.
+    if titles and f"{TITLE:016x}" not in titles.lower():
         log_package_members(index)
-        titles = package_titles(index)
-        found = f" O pacote contém: {titles}." if titles else ""
-        raise ValueError(f"DLC: falta o arquivo {missing} (ou a variante .ncz) no NSP/NSZ do Booster Course Pass "
-                         f"{TITLE:016X} v65536, e nenhum conteúdo equivalente foi encontrado.{found} "
-                         "Selecione o arquivo da DLC, não o do jogo ou da atualização.")
+        raise unsupported
+    # (#257) Other dumpers re-encrypt or pad the NCAs to other sizes. Give every small NCA to the native tool:
+    # it picks the Booster Course Pass by header and metadata, and the extracted RomFS files stay pinned.
+    log_package_members(index)
+    small = [(name, size) for name, size in members if size is not None and size <= REPACK_MAX]
+    if not small or len(small) > REPACK_LIMIT:
+        raise unsupported
+    print("DLC: tamanhos diferentes dos verificados; a ferramenta identifica o conteúdo pelo cabeçalho.", flush=True)
+    for path in stage.glob("*.nca"):
+        path.unlink()
+    staged.clear()
+    for name, size in small:
+        stage_member(stream, index, name, size, stage, staged)
 
 
 def install(package, keys, local, *, reinstall=False):
@@ -249,8 +269,11 @@ def install(package, keys, local, *, reinstall=False):
         subprocess.run([sys.executable, ROOT / "scripts/setup-import-tool.py"], check=True)
         tool = ROOT / "tools/mk8-import"
         result = subprocess.run([tool / ("dotnet/dotnet.exe" if os.name == "nt" else "dotnet/dotnet"), tool / "mk8-import.dll", "--dlc", stage, keys, stage / "output"],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         if result.returncode:
+            # The tool names what it found (metadata version, how many NCAs matched) without keys or contents.
+            for line in (result.stderr or b"").decode(errors="replace").splitlines()[:8]:
+                print(f"DLC (ferramenta): {line}", flush=True)
             if result.returncode in (21, 23):
                 log_package_members(index)
             raise ValueError(TOOL_ERRORS.get(result.returncode,

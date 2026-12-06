@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 IMPORTED = Path(os.environ.get('MK8_TEST_DATA', ROOT/'local'))/'imports/mk8-4.0.1'
@@ -141,8 +142,9 @@ def common_labels():
     for _, _, _, label, _, _ in all_slots():
         values[str(label)] = f'Course {label}'
         values[str(label + 100)] = f'{TAG}Course {label}{END}'
-    for label in P.PLATFORM_LABELS:
+    for label in range(1461, 1469):
         values[str(label)] = 'Wii'
+    values.update({'1406': 'Mario Circuit', '1416': 'Rainbow Road', '1448': 'DK Jungle'})
     values['9999'] = 'Untouched'
     return values
 
@@ -193,7 +195,7 @@ def fixture(root):
         write(ctgp/rel, b'ctgp extra')
     write(ctgp/'UI/cmn/menu.sarc', b'never used')  # crashes 4.0.1: must stay out of the pack
     names = {str(P.CTGP_CUP_LABEL + c): f'CTGP cup {c}' for c in range(16)}
-    names.update({str(n): f'Name {n}' for n, _ in P.CT_NAMES if n})
+    names.update({str(n): f'Name {n}' for n, _ in P.CT_NAMES if n >= 500100})
     names.update({'500000': 'GP', '500002': 'GPDX', '500004': 'DKR', '500005': 'RMX'})
     write(ctgp/'UI/USen/message.sarc', sarc({'CTGPText.msbt': msbt(names)}))
     return romfs, root/'CTGPDX'
@@ -206,6 +208,74 @@ def texts(sarc_bytes):
 
 
 class CtgpPackTests(unittest.TestCase):
+    def test_ctgp_111_routes_stock_music_to_each_course(self):
+        songs = {
+            2: 'Cnsw_33', 5: 'Cnsw_22', 10: 'Cnsw_12', 13: 'GC_YOSHICIRCUIT',
+            43: 'SFC_RAINBOWROAD', 45: 'SFC_DONUTS_PLAIN3', 61: 'AGB_MARIO_CIRCUIT',
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            romfs, sd = fixture(Path(folder))
+            title = P.locate(sd)
+            plugin = title/'romfs/skyline/plugins/CTGPDX.nro'
+            write(plugin, b'1.1.1 test plugin')
+            stream = Path('Audio/Resource/Stream')
+            custom = title/'romfs'/stream
+            for index, song in songs.items():
+                for kind in ('N', 'F'):
+                    (custom/f'pBGM_CT_{index:02X}_{kind}.bfstm').unlink()
+                    write(romfs/stream/f'pBGM_{song}_{kind}.bfstm', f'{song}_{kind}'.encode())
+            (romfs/'UI/cmn/menu.sarc').unlink()
+
+            unknown = P.plan(title, romfs, 'added')
+            self.assertNotIn((stream/'CTGP03_N.bfstm').as_posix(), unknown)
+            with patch.object(P, 'PLUGIN_111', P.sha256(plugin)):
+                added = P.plan(title, romfs, 'added')
+                for index, song in songs.items():
+                    for kind in ('N', 'F'):
+                        path = (stream/f'CTGP{index+1:02d}_{kind}.bfstm').as_posix()
+                        self.assertEqual(added[path], romfs/stream/f'pBGM_{song}_{kind}.bfstm')
+                self.assertNotIn((stream/'pBGM_Cnsw_33_N.bfstm').as_posix(), added)
+                self.assertEqual(added[(stream/'CTGP01_N.bfstm').as_posix()], custom/'pBGM_CT_00_N.bfstm')
+                base = P.plan(title, romfs, 'base')
+                self.assertEqual(base[(stream/'pBGM_WU_CAKE_N.bfstm').as_posix()],
+                                 romfs/stream/'pBGM_Cnsw_33_N.bfstm')
+                for season in ('SPRING', 'SUMMER', 'AUTUMN', 'WINTER'):
+                    self.assertEqual(base[(stream/f'pBGM_WU_ANIMAL{season}_F.bfstm').as_posix()],
+                                     romfs/stream/'pBGM_SFC_RAINBOWROAD_F.bfstm')
+                write(custom/'pBGM_CT_02_N.bfstm', b'custom override')
+                self.assertEqual(P.plan(title, romfs, 'added')[(stream/'CTGP03_N.bfstm').as_posix()],
+                                 custom/'pBGM_CT_02_N.bfstm')
+
+    def test_ctgp_music_uses_stream_instead_of_the_borrowed_prefetch(self):
+        def metadata(name):
+            strings = b'STRG' + struct.pack('<I', len(name) + 1) + name + b'\0'
+            return b'AMTA\xff\xfe\x00\x04' + struct.pack('<IIIII', 28 + len(strings), 0, 0, 0, 28) + strings
+
+        with tempfile.TemporaryDirectory() as folder:
+            romfs, sd = fixture(Path(folder))
+            title = P.locate(sd)
+            names = [b'pBGM_WU_FIRST_CIRCUIT_N', b'pBGM_WU_FIRST_CIRCUIT_F', b'BGM_START_GRID']
+            assets = [metadata(name) for name in names]
+            offsets = [52, 52 + len(assets[0]), 52 + len(assets[0]) + len(assets[1])]
+            audio = 52 + sum(map(len, assets))
+            bank = b'BARS' + struct.pack('<IHHI', audio + 4, 0xfeff, 0x0101, 3) + bytes(12)
+            bank += b''.join(struct.pack('<II', meta, audio) for meta in offsets)
+            bank += b''.join(assets) + b'FSTP'
+            write(romfs/P.BGM_BANK, bank)
+            (title/'romfs/Audio/Resource/Stream/pBGM_CT_00_F.bfstm').unlink()
+            (romfs/'UI/cmn/menu.sarc').unlink()
+
+            for layout in ('base', 'added'):
+                with self.subTest(layout=layout):
+                    files = P.plan(title, romfs, layout)
+                    fixed = files[P.BGM_BANK]
+                    self.assertEqual(fixed, bank[:32] + b'\xff'*4 + bank[36:])
+                    self.assertEqual((romfs/P.BGM_BANK).read_bytes(), bank)
+            self.assertNotIn(P.BGM_BANK, P.plan(title, romfs, 'dlc'))
+            write(romfs/P.BGM_BANK, bank[:-3])
+            with self.assertRaises(P.PackError):
+                P.plan(title, romfs, 'base')
+
     def test_texture_dictionary_and_pattern_frames(self):
         names = [b'ym_CupIconMushroom^h', b'ym_CupIconFlower^h', b'ym_CupIconStar^h', b'ym_CupIconCT00^h', b'a', b'ab']
         nodes = P._dic_build(names)
@@ -340,11 +410,18 @@ class CtgpPackTests(unittest.TestCase):
     def test_plan_maps_ctgp_courses_into_the_slots(self):
         with tempfile.TemporaryDirectory() as folder:
             romfs, sd = fixture(Path(folder))
-            files = P.plan(P.locate(sd), romfs)
+            title = P.locate(sd)
+            (title/'romfs/Course/CT_04/Course_CT_04.bars').unlink()
+            files = P.plan(title, romfs)
             src = lambda rel: files[rel].read_bytes() if isinstance(files[rel], Path) else files[rel]
             self.assertEqual(src('Course/Gu_FirstCircuit/course_model.szs'), b'ct0-course_model.szs')
             self.assertEqual(src('Course/Gu_FirstCircuit/MapObj/Thing/Thing.bfres'), b'obj0')
-            self.assertNotIn('Course/Gu_FirstCircuit/Course_CT_00.bars', files)  # the slot's own sound bank stays
+            self.assertEqual(src('Course/Gu_FirstCircuit/Course_Gu_FirstCircuit.bars'), b'ct0-Course_CT_00.bars')
+            self.assertNotIn('Course/Gu_FirstCircuit/Course_CT_00.bars', files)
+            self.assertEqual(src('Course/Gu_MarioCircuit/Course_Gu_MarioCircuit.barslist'),
+                             P.barslist('Gu_MarioCircuit', own=False))
+            self.assertEqual(src('Course/Gu_MarioCircuit/Course_Gu_MarioCircuit.bars'),
+                             struct.pack('<4sIHHI', b'BARS', 16, 0xfeff, 0x0101, 0))
             self.assertEqual(src('Course/Gu_MarioCircuit/course_model.szs'), b'ct4-course_model.szs')
             for season in ('Spring', 'Summer', 'Autumn', 'Winter'):  # one course, four folders
                 self.assertEqual(src(f'Course/Du_Animal_{season}/course_kcl.szs'), b'ct43-course_kcl.szs')
@@ -369,7 +446,7 @@ class CtgpPackTests(unittest.TestCase):
             fmt, w, h, mips, size, layout, at = textures['ym_CupIconMushroom^h']
             texels = {struct.unpack_from('<H', inner[1][3], at + P._gob(x, y, 16, 2, 1))[0]
                       for y in range(8) for x in range(8)}
-            self.assertEqual(texels, {0xF800})  # Boo's (red) icon, decoded and scaled, as RGB565 in every texel
+            self.assertEqual(texels, {0x001F})  # Boo's red stays in the low five bits.
             fmt, w, h, mips, size, layout, at = textures['ym_CupIconCharger04^h']
             self.assertEqual(inner[1][3][at:at + size], bytes(SLOT))  # (a cup this layout leaves alone: unchanged)
             self.assertEqual(src('RaceCommon/JugemObj/JugemObj.bfres'), b'ctgp extra')
@@ -384,13 +461,18 @@ class CtgpPackTests(unittest.TestCase):
             self.assertEqual(names['1404'], 'Name 500103')
             self.assertEqual(names['11701'], 'Name 500143')
             self.assertEqual(names['1406'], 'Name 500105'.replace('Name', 'GP Name'))
-            self.assertEqual(names['1461'], '')
+            self.assertEqual(names['1461'], 'Wii')  # Stock platform labels still serve unmodified cups.
             self.assertEqual(names['9999'], 'Untouched')
             self.assertEqual(archive['Menu.msbt'], msbt({'1': 'Menu'}))
-            unresolved = [i for i, (n, _) in enumerate(P.CT_NAMES) if n is None]
-            self.assertTrue(unresolved)
-            label = next(s[3] for s in P.slots() if s[0] == unresolved[0])
-            self.assertEqual(names[str(label)], f'CTGP {unresolved[0] + 1:02d}')
+            platforms = src(P.CONSOLE_FILE)
+            self.assertEqual(platforms[:10], b'CTGPPLT1\x00\x10')
+            self.assertEqual(platforms[10:14], bytes((0, 6, 2, 0)))
+            for ct, title in {8:'GPDX DK Jungle', 10:'Mario Circuit', 13:'Mario Circuit',
+                              55:'Rainbow Road', 59:'Rainbow Road'}.items():
+                label = P.slots()[ct][3]
+                self.assertEqual(names[str(label)], title)
+                self.assertEqual(names[str(label + 100)], f'{TAG}{title}{END}')
+            self.assertEqual([platforms[10 + ct] for ct in (10, 13, 55, 59)], [4, 7, 2, 3])
 
     def test_dlc_layout_keeps_the_base_game_original(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -422,7 +504,7 @@ class CtgpPackTests(unittest.TestCase):
         rgba = P.bc3_rgba(bytes(data), 8, 8, 1)
         self.assertEqual(set(rgba[i:i + 4] for i in range(0, len(rgba), 4)), {bytes((255, 0, 0, 255))})
         half = P.icon_rgb565(bytes((0, 0, 255, 255)) * 4, 2, 2, SLOT, 1, 8, 8)  # (and an upscale stays exact)
-        self.assertEqual(struct.unpack_from('<H', half, 0)[0], 0x001F)
+        self.assertEqual(struct.unpack_from('<H', half, 0)[0], 0xF800)
 
     def test_bc7_blocks_decode(self):
         def bits(*fields):  # (value, width) pairs, least significant first
@@ -502,11 +584,10 @@ class CtgpPackTests(unittest.TestCase):
             root = Path(folder)
             romfs, sd = fixture(root)
             (romfs/'UI/cmn/menu.sarc').unlink()  # (its icons: with the game's own file, test_cup_icon_textures_...)
-            names = [b'Course_Du_Animal_Spring', b'Course_Du_Animal_Spring.bars', b'Course_Du_Animal.bars', b'Course.bars']
-            offsets = [len(names[0]) + 1, len(names[0]) + len(names[1]) + 2,
-                       len(names[0]) + len(names[1]) + len(names[2]) + 3]
-            write(romfs/'Course/Du_Animal_Spring/Course_Du_Animal_Spring.barslist',  # (three banks, as Animal's)
-                  b'ARSL\xff\xfe' + struct.pack('<HIIIII', 1, 0, 3, *offsets) + b''.join(n + b'\0' for n in names))
+            title = P.locate(sd)
+            (title/'romfs/Course/CT_3B/Course_CT_3B.bars').unlink()
+            write(romfs/'Course/Cnsw_38/Course_Cnsw_38.barslist', P.barslist('Cnsw_38'))
+            write(romfs/'Course/Cnsw_38/Course_Cnsw_38.bars', b'stock effects')
             manifest = import_ctgp.import_pack(sd, romfs, root/'data', layout='added')
             pack = root/'data/ctgp/pack/romfs'
             self.assertEqual((manifest['layout'], manifest['courses']), ('added', 64))
@@ -517,25 +598,28 @@ class CtgpPackTests(unittest.TestCase):
                 ids = [int(c.split(':')[0]) for c in courses.split(',')]
                 self.assertEqual(len(set(ids)), 4)
                 self.assertTrue(all(16 <= i < 123 and P.COURSE_ORDER[i - 16][0] != 'B' for i in ids))
-            first = pack/'Course/CTGP01'  # (CT 0 over Mario Kart Stadium's files, its sound bank under its name)
+            first = pack/'Course/CTGP01'
             self.assertEqual((first/'course_model.szs').read_bytes(), b'ct0-course_model.szs')
-            self.assertEqual((first/'Course_Gu_FirstCircuit.bars').read_bytes(), b'original')
-            self.assertEqual((first/'Course_CTGP01.bars').read_bytes(), b'original')
+            self.assertEqual((first/'Course_Gu_FirstCircuit.bars').read_bytes(), b'ct0-Course_CT_00.bars')
+            self.assertEqual((first/'Course_CTGP01.bars').read_bytes(), b'ct0-Course_CT_00.bars')
             self.assertEqual((first/'Course_CTGP01.barslist').read_bytes(), P.barslist('CTGP01'))
             self.assertTrue((first/'MapObj/Thing/Thing.bfres').is_file())
             self.assertFalse((first/'Course_CT_00.bars').exists())
-            animal = next(P.added_folder(ct) for ct, _, f, *_ in P.slots('added') if f[0] == 'Du_Animal_Spring')
-            listed = (pack/'Course'/animal/f'Course_{animal}.barslist').read_bytes()
-            self.assertEqual(struct.unpack_from('<I', listed, 12)[0], 3)
-            self.assertTrue(listed.endswith(f'Course_{animal}\0Course_{animal}.bars\0Course_Du_Animal.bars\0'
-                                            'Course.bars\0'.encode()))
+            rainbow = pack/'Course/CTGP60'
+            self.assertEqual(list(rainbow.glob('*.bars')), [rainbow/'Course.bars'])
+            self.assertIn(f"{P.COURSE_IDS['Cnsw_38']}:31059:CTGP60", manifest['cups_extra'])
+            for alias in ('CTGP60', 'Cnsw_38'):
+                self.assertEqual((rainbow/f'Course_{alias}.barslist').read_bytes(), P.barslist(alias, own=False))
             self.assertFalse((pack/'Course/Gu_FirstCircuit').exists())  # (no game course replaced)
             self.assertFalse(any(p.name.startswith('pBGM_') for p in (pack/'Audio/Resource/Stream').iterdir()))
             self.assertEqual((pack/'Audio/Resource/Stream/CTGP01_N.bfstm').read_bytes(), b'music0N')
+            self.assertEqual((pack/'Audio/Resource/Stream/CTGP60_N.bfstm').read_bytes(), b'music59N')
+            self.assertEqual((pack/'Audio/Resource/Stream/CTGP60_F.bfstm').read_bytes(), b'music59F')
             self.assertEqual((pack/'Audio/Resource/Stream/CTGP64_F.bfstm').read_bytes(), b'music63F')
             self.assertEqual((pack/'UI/cmn/menu/ym_CoursePict_CTGP01_00^u.bntx').read_bytes(), b'pict0')
             values, _ = texts((pack/'UI/USen/message.sarc').read_bytes())
-            names, cup_names = P.ctgp_names(sd/'atmosphere/contents'/P.TITLE/'romfs/UI/USen/message.sarc')
+            english = sd/'atmosphere/contents'/P.TITLE/'romfs/UI/USen/message.sarc'
+            names, cup_names = P.ctgp_names(english, english, {int(k): v for k, v in common_labels().items()})
             self.assertEqual((values['30000'], values['30015']), (cup_names[0], cup_names[15]))
             self.assertEqual((values['31000'], values['31063']), (names[0], names[63]))
             self.assertIn(names[0], values['31100'])

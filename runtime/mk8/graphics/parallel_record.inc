@@ -43,6 +43,9 @@ static int mk8r_nseg[SUBS];
 static VkCommandPool mk8r_pool[SUBS][MK8R_W + 1];  // (index mk8r_workers: this thread's)
 static VkCommandBuffer mk8r_cbs[SUBS][MK8R_W + 1][MK8R_MAXSEG];
 static int mk8r_ncb[SUBS][MK8R_W + 1], mk8r_used[SUBS][MK8R_W + 1];
+// A pool used in a slot's previous submission, reset by its own thread before its next command buffer (the slot is
+// reused once the GPU finished it; the segment hand-off orders the flag before the worker reads it).
+static bool mk8r_pool_stale[SUBS][MK8R_W + 1];
 static pthread_mutex_t mk8r_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t mk8r_work_cond = PTHREAD_COND_INITIALIZER, mk8r_done_cond = PTHREAD_COND_INITIALIZER;
 static Mk8rSeg *mk8r_queue[4096];
@@ -110,6 +113,10 @@ static VkCommandBuffer mk8r_cb_from(int slot, int w) {
     if (!mk8r_pool[slot][w]) {
         VkCommandPoolCreateInfo pi = {.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .queueFamilyIndex = g_vk.qfam};
         VK_CHECK(vkCreateCommandPool(g_vk.dev, &pi, NULL, &mk8r_pool[slot][w]));
+    }
+    if (mk8r_pool_stale[slot][w]) {
+        VK_CHECK(vkResetCommandPool(g_vk.dev, mk8r_pool[slot][w], 0));
+        mk8r_pool_stale[slot][w] = false;
     }
     int u = mk8r_used[slot][w];
     if (u >= MK8R_MAXSEG) FATAL("[mk8] parallel record: command buffers exhausted\n");
@@ -402,7 +409,7 @@ static void mk8r_slot_reset(int slot) {
     if (mk8r_state <= 0) return;
     for (int w = 0; w <= mk8r_workers; w++)
         if (mk8r_pool[slot][w] && mk8r_used[slot][w]) {
-            VK_CHECK(vkResetCommandPool(g_vk.dev, mk8r_pool[slot][w], 0));
+            mk8r_pool_stale[slot][w] = true;  // (reset by the thread that records into it: mk8r_cb_from)
             mk8r_used[slot][w] = 0;
         }
     mk8r_nseg[slot] = 0;

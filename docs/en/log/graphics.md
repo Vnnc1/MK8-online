@@ -2,6 +2,20 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Eight-player races: more exact caches on the translation thread — 2026-12-08
+
+Same Windows RTX 2060 test PC and eight-player 50cc race as the entries below. All of these are in `toolchain/translator_memo.py` (not gated) unless noted; each returns exactly what the work it skips would have produced.
+
+- Compute-write check before each draw (~4%): each stage's uniform buffers and the vertex buffers are checked again only after a bind of those buffers (counted in `apply_state` and `st_defaults`, the only places that change them), a new compute write or a change of the guest-memory import.
+- Command-list reads (`mk8_list_touch`, ~3.5%): nearly every read is of a list that is not in the graveyard, but finding that out probed its 8 MB map, which missed the cache about once per draw. A count of buried lists per home slot (256 KB, updated under the map's lock) now answers "not buried" at once.
+- Uniform buffer copies shared within a submission: an inline uniform update (about one per two draws) dropped every shared copy; now it drops only the copies of the 4 KB pages it writes.
+- Smaller caches: the fragment-shader hash cache grows from 64 to 1,024 entries (it still missed often with eight views), the per-frame texture view memo from 1,024 to 4,096, the pipeline-key cache from 1 to 8 entries; the vertex cache remembers where each range was last found; re-bind comparisons compare 8 bytes at a time.
+- `runtime/mk8/graphics/parallel_record.inc`: a recording thread's command pool is reset by that thread before it next records into it, instead of on the translation thread when the submission slot is reused.
+
+Measured (50 s race, frame skipping off, without `LARECOMP_VK_PROF`), alternating builds to limit the laptop's thermal drift: 56.7 and 56.9 FPS against 54.6 for the previous entry's build; with `LARECOMP_VK_PROF` 3.43 → 3.09 µs per draw. Race images were checked, and a one-player boot, menus and race ran at 60 FPS.
+
+Where the rest of the frame goes: the game waits once per frame (`nvnSyncWait`) for a queue fence that follows the frame's command lists, i.e. for the whole previous frame to be translated (5–7 ms of waiting per frame), and the translation thread then waits ~2 ms for the next frame's lists. So the frame rate follows the translation thread's time almost linearly (`LARECOMP_VK_PROF`'s ~10% costs ~10% FPS); 60 FPS needs it ~10% faster. The remaining per-draw work is spread over uniform copies, texture lookups, vertex ranges and pipeline keys, each a few percent and mostly cache misses. A second translation thread would have to cope with the inline uniform updates: about one per two draws, written into guest memory that later draws, of the same view or of another, copy from.
+
 ## Eight-player races: descriptor sets made by the recording threads, less repeated work per draw — 2026-12-07
 
 Same Windows RTX 2060 test PC and eight-player 50cc race as the entries below; stack samples of the translation thread showed where its time went.

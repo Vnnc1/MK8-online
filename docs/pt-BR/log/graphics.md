@@ -2,6 +2,20 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Corridas com oito jogadores: mais caches exatos na thread de tradução — 2026-12-08
+
+Mesmo PC de teste Windows com RTX 2060 e mesma corrida 50cc com oito jogadores das entradas abaixo. Tudo fica em `toolchain/translator_memo.py` (sem opção para desligar), salvo indicação; cada cache devolve exatamente o que o trabalho evitado teria produzido.
+
+- Verificação de escritas de compute antes de cada desenho (~4%): os uniform buffers de cada estágio e os vertex buffers só são verificados de novo depois de um bind desses buffers (contado em `apply_state` e `st_defaults`, os únicos lugares que os mudam), de uma nova escrita de compute ou de uma mudança da importação da memória do convidado.
+- Leituras de listas de comandos (`mk8_list_touch`, ~3,5%): quase toda leitura é de uma lista fora do cemitério, mas descobrir isso sondava o mapa de 8 MB, com uma falha de cache por desenho, mais ou menos. Uma contagem de listas enterradas por posição inicial (256 KB, atualizada sob a trava do mapa) agora responde "não enterrada" de imediato.
+- Cópias de uniform buffers compartilhadas numa submissão: uma atualização de uniform embutida (cerca de uma a cada dois desenhos) descartava todas as cópias compartilhadas; agora descarta só as cópias das páginas de 4 KB que ela escreve.
+- Caches menores: o cache de hash de fragment shader passa de 64 para 1.024 entradas (com oito vistas ainda falhava muito), o memo de views de textura por quadro de 1.024 para 4.096, o cache de chaves de pipeline de 1 para 8 entradas; o cache de vértices lembra onde achou cada faixa da última vez; as comparações de re-bind comparam 8 bytes por vez.
+- `runtime/mk8/graphics/parallel_record.inc`: o command pool de uma thread de gravação é reiniciado por essa thread antes de gravar nele de novo, em vez de na thread de tradução quando a vaga de submissão é reutilizada.
+
+Medido (corrida de 50 s, Pular quadros desligado, sem `LARECOMP_VK_PROF`), alternando builds para limitar a variação térmica do notebook: 56,7 e 56,9 FPS contra 54,6 com a build da entrada anterior; com `LARECOMP_VK_PROF`, 3,43 → 3,09 µs por desenho. As imagens da corrida foram conferidas, e um boot, menus e corrida com um jogador rodaram a 60 FPS.
+
+Para onde vai o resto do quadro: o jogo espera uma vez por quadro (`nvnSyncWait`) por um fence de fila que vem depois das listas de comandos do quadro, ou seja, pela tradução inteira do quadro anterior (5–7 ms de espera por quadro), e a thread de tradução depois espera ~2 ms pelas listas do quadro seguinte. Por isso a taxa de quadros acompanha quase linearmente o tempo da thread de tradução (os ~10% do `LARECOMP_VK_PROF` custam ~10% de FPS); 60 FPS exige ela ~10% mais rápida. O trabalho restante por desenho se divide entre cópias de uniforms, consultas de texturas, faixas de vértices e chaves de pipeline, cada um com poucos por cento e quase tudo falhas de cache. Uma segunda thread de tradução teria de lidar com as atualizações de uniform embutidas: cerca de uma a cada dois desenhos, escritas na memória do convidado de onde desenhos seguintes, da mesma vista ou de outra, copiam.
+
 ## Corridas com oito jogadores: descriptor sets feitos pelas threads de gravação, menos trabalho repetido por desenho — 2026-12-07
 
 Mesmo PC de teste Windows com RTX 2060 e mesma corrida 50cc com oito jogadores das entradas abaixo; amostras de pilha da thread de tradução mostraram onde ia o seu tempo.

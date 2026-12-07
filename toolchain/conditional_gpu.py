@@ -15,8 +15,9 @@ retires. Every other case (reports already resolved, in different submissions, s
 more than one query) keeps the existing exact CPU path. Clears under a GPU predicate fall back to the CPU decision
 first, because the executor's clears also do CPU-side bookkeeping.
 
-On by default only in eight-player mode (MK8_EIGHT_PLAYERS), so the normal 1-4 player path is unchanged.
-MK8_OCCL_GPU=0 disables it (same-build A/B), MK8_OCCL_GPU=1 also enables it outside eight-player mode.
+Off by default: in Windows eight-player reports 1796645186 (off) and 1796646898 (on) the conditional waits per frame
+did not drop, while the draws per frame rose about 6%. MK8_OCCL_GPU=1 enables it, and game.log then counts why each
+pending condition still waited, to find the report shapes this does not cover.
 """
 
 STATE = r'''
@@ -38,11 +39,21 @@ static VkBuffer mk8_cr_src;      // predicate word for the current submission
 static uint32_t mk8_cr_off;
 static const uint64_t *mk8_cr_q; // the guest report pair, for a CPU fallback
 static uint64_t mk8_cr_gpu, mk8_cr_cpu_wait, mk8_cr_clear_wait, mk8_cr_carried;
+// Why a pending condition still waited: one operand pending, operands in different slots, a counter reset between
+// them, not exactly one query between them, no predicate room.
+static uint64_t mk8_cr_why[5];
+static void mk8_cr_stats(const char *why) {
+    LOG("[mk8] occlusion conditions (%s): %llu on the GPU, %llu waited [one pending %llu, two slots %llu, reset %llu, "
+        "query count %llu, no room %llu], %llu waited before a clear, %llu carried across submissions\n", why,
+        (unsigned long long)mk8_cr_gpu, (unsigned long long)mk8_cr_cpu_wait, (unsigned long long)mk8_cr_why[0],
+        (unsigned long long)mk8_cr_why[1], (unsigned long long)mk8_cr_why[2], (unsigned long long)mk8_cr_why[3],
+        (unsigned long long)mk8_cr_why[4], (unsigned long long)mk8_cr_clear_wait, (unsigned long long)mk8_cr_carried);
+}
 static bool mk8_cr_enabled(void) {
     if (mk8_cr_state >= 0) return mk8_cr_state;
     const char *mode = getenv("MK8_OCCL_GPU");
-    const char *eight = getenv("MK8_EIGHT_PLAYERS");
-    bool want = mode ? strcmp(mode, "0") != 0 : (eight && *eight && strcmp(eight, "0") != 0);
+    // Opt-in: eight-player report 1796646898 waited as often with it, while recording the draws the CPU used to skip.
+    bool want = mode && *mode && strcmp(mode, "0") != 0;
     if (want && mk8_cond_render) {
         mk8_cr_pbegin = (PFN_vkCmdBeginConditionalRenderingEXT)vkGetDeviceProcAddr(g_vk.dev, "vkCmdBeginConditionalRenderingEXT");
         mk8_cr_pend = (PFN_vkCmdEndConditionalRenderingEXT)vkGetDeviceProcAddr(g_vk.dev, "vkCmdEndConditionalRenderingEXT");
@@ -93,8 +104,8 @@ static bool mk8_cr_try(const uint64_t *q, uint64_t mode) {
     uint32_t ka = 0, kb = 0;
     uint64_t qa = 0, qb = 0;
     VkQueryPool pool = VK_NULL_HANDLE;
-    uint32_t query = 0;
-    bool eligible = false;
+    uint32_t query = 0, between = 0;
+    bool eligible = false, reset = false;
     pthread_mutex_lock(&cq_lock);
     for (int i = 0; i < SUBS; i++) {  // the latest pending report for each operand (as the GPU would see it)
         const Mk8Oq *o = &mk8_oq[i];
@@ -106,9 +117,9 @@ static bool mk8_cr_try(const uint64_t *q, uint64_t mode) {
     if (sa >= 0 && sa == sb && ka != kb) {
         const Mk8Oq *o = &mk8_oq[sa];
         uint32_t lo = ka < kb ? ka : kb, hi = ka < kb ? kb : ka;
-        bool reset = false;
         for (uint32_t k = lo + 1; k <= hi; k++) if (!o->rep_out[k]) reset = true;
         query = o->rep_after[lo];
+        between = o->rep_after[hi] - query;
         // Exactly one query between the reports, and already ended by the later report.
         eligible = !reset && o->pool && o->rep_after[hi] == query + 1 && query < o->n;
         pool = o->pool;
@@ -116,11 +127,20 @@ static bool mk8_cr_try(const uint64_t *q, uint64_t mode) {
     bool pending = sa >= 0 || sb >= 0;
     pthread_mutex_unlock(&cq_lock);
     if (!pending) return false;  // both values final in guest memory: the CPU decides without waiting
-    if (!eligible) { mk8_cr_cpu_wait++; return false; }
+    if (!eligible) {
+        int why = (sa < 0 || sb < 0) ? 0 : sa != sb ? 1 : reset ? 2 : 3;
+        mk8_cr_why[why]++;
+        if (++mk8_cr_cpu_wait <= 8)
+            LOG("[mk8] occlusion condition waits (%s): operands %p/%p in slots %d/%d (reports %u/%u, seq %llu/%llu), "
+                "%u queries between\n", why == 0 ? "one pending" : why == 1 ? "two slots" : why == 2 ? "reset" : "query count",
+                (const void *)q, (const void *)b, sa, sb, ka, kb, (unsigned long long)qa, (unsigned long long)qb, between);
+        if (mk8_cr_cpu_wait % 2000 == 0) mk8_cr_stats("periodic");
+        return false;
+    }
     vk_end_pass();  // (query copies are outside render passes; reports already end them)
     VkCommandBuffer cb = vk_cmd();
     int slot = cur_sub;
-    if (!mk8_cr_slot_buffer(slot) || mk8_cr_used[slot] >= MK8_CR_CAP) { mk8_cr_cpu_wait++; return false; }
+    if (!mk8_cr_slot_buffer(slot) || mk8_cr_used[slot] >= MK8_CR_CAP) { mk8_cr_cpu_wait++; mk8_cr_why[4]++; return false; }
     uint32_t off = mk8_cr_used[slot]++ * 4;
     vkCmdCopyQueryPoolResults(cb, pool, query, 1, mk8_cr_buf[slot], off, 4, VK_QUERY_RESULT_WAIT_BIT);
     mk8_cr_barrier(cb, VK_PIPELINE_STAGE_2_CONDITIONAL_RENDERING_BIT_EXT, VK_ACCESS_2_CONDITIONAL_RENDERING_READ_BIT_EXT);
@@ -129,10 +149,7 @@ static bool mk8_cr_try(const uint64_t *q, uint64_t mode) {
     mk8_cr_src = mk8_cr_buf[slot];
     mk8_cr_off = off;
     mk8_cr_q = q;
-    if (!mk8_cr_gpu++ || mk8_cr_gpu % 20000 == 0)
-        LOG("[mk8] occlusion conditions: %llu on the GPU, %llu waited (not one query apart), %llu waited before a clear, "
-            "%llu carried across submissions\n", (unsigned long long)mk8_cr_gpu, (unsigned long long)mk8_cr_cpu_wait,
-            (unsigned long long)mk8_cr_clear_wait, (unsigned long long)mk8_cr_carried);
+    if (!mk8_cr_gpu++ || mk8_cr_gpu % 20000 == 0) mk8_cr_stats("periodic");
     return true;
 }
 // Inside the draw's render pass, around its draw calls.

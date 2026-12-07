@@ -181,6 +181,6 @@ mod tests {
             "%2B20261201-{arch}-unknown-linux-gnu-install_only_stripped"
         )));
         assert_eq!(SHA256.len(), 64);
-        assert!(BYTES > 20_000_000);
+        const { assert!(BYTES > 20_000_000) };
     }
 }

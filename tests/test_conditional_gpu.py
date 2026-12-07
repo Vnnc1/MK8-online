@@ -59,9 +59,9 @@ class PreparedSourceTests(unittest.TestCase):
         self.assertIn('if (!o->rep_out[k]) reset = true;', body)
         self.assertIn('if (!pending) return false;', body)
 
-    def test_default_gate_is_eight_player_mode(self):
+    def test_off_unless_requested(self):
         body = self.exec[self.exec.index('static bool mk8_cr_enabled(void)'):]
-        self.assertIn('mode ? strcmp(mode, "0") != 0 : (eight && *eight && strcmp(eight, "0") != 0)', body)
+        self.assertIn('bool want = mode && *mode && strcmp(mode, "0") != 0;', body)
         self.assertIn('ext[n_ext++] = VK_EXT_CONDITIONAL_RENDERING_EXTENSION_NAME;', self.device)
         self.assertIn('const char *ext[24];', self.device)
 

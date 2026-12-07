@@ -2,6 +2,17 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Corridas com oito jogadores: tradução de comandos em várias threads — 2026-12-07
+
+Em corridas com oito jogadores num PC de teste Windows com RTX 2060, o tradutor de comandos (uma thread) levava cerca de 32 ms por quadro para ~6.000 desenhos (~5,3 µs cada), enquanto a GPU precisava de ~10 ms. Cinco mudanças só para oito jogadores, todas ligadas por padrão com `MK8_EIGHT_PLAYERS`:
+
+- `toolchain/chunk_submit.py`: a gravação é enviada a cada 300 desenhos (`MK8_SUBMIT_DRAWS`), então a GPU começa enquanto o quadro ainda está sendo traduzido; o cache de vértices verifica as páginas escritas uma vez por lista de comandos em vez de uma vez por bloco.
+- `toolchain/prefetch_thread.py`: a varredura de pré-busca de shaders/pipelines de um item da fila roda na sua própria thread enquanto o mesmo item executa (`MK8_PREFETCH_THREAD=0` desliga). As tabelas de programas, compute e pipelines são compartilhadas sob uma trava.
+- `toolchain/parallel_record.py` + `runtime/mk8/graphics/parallel_record.inc`: toda chamada `vkCmd*` passa por um wrapper gerado. No command buffer substituto do envio, as chamadas são copiadas para um fluxo, cortado depois de passes de renderização quando um segmento tem 48 desenhos (`MK8_RECORD_SEG`), e reproduzidas por threads de trabalho (`MK8_RECORD_THREADS`, padrão 3) em command buffers próprios, enviados em ordem. Uma consulta de oclusão aberta num corte é dividida em duas (os relatórios somam o intervalo de consultas, então os totais não mudam). A apresentação grava diretamente, porque o menu e a geração de quadros recebem o seu command buffer. Desligado com DLSS / FSR ou `MK8_OCCL_GPU`; `MK8_PARALLEL_RECORD=0` desliga.
+- Thread de envio (mesmos arquivos, `MK8_SUBMIT_THREAD=0` desliga): envios sem semáforos vão para uma thread que espera as reproduções e os envia em ordem; o número do envio é definido na entrega (as esperas são de semáforo de linha do tempo). Envios de apresentação e esperas de dispositivo ocioso primeiro deixam todos os entregues chegarem à fila.
+
+Medido na mesma corrida 50cc com oito jogadores, 60 s, Pular quadros desligado: 26,4 FPS sem gravação paralela, 29,1 com ela (5,73 → 5,30 µs por desenho), 31,4 também com a thread de envio (4,83 µs por desenho). Com Vídeo → Pular quadros ligado: 52,3 FPS (cerca de 3.200 desenhos por quadro). A corrida avança um passo por quadro nos dois casos, então roda a cerca de FPS/60 da velocidade real. Custo restante: esperas de condições de oclusão (~10% do tempo do tradutor) e preparação por desenho (recursos 26%, descritores, cópias de uniforms). Validação: build do runtime no Windows, imagens da tela de título com a gravação ligada e desligada, corridas com oito jogadores acima. `gameplay_verified` continua false.
+
 ## Corridas com oito jogadores: condições de oclusão na GPU — 2026-12-07
 
 No relatório Windows `1796560808` (RTX 2060, 1280×720, corrida com oito jogadores), os quadros de corrida contínua 1920–3479 levaram em média 83,5 ms (12,0 FPS). A GPU ficou ocupada 21,9 ms por quadro. As esperas da renderização condicional por oclusão ("conditional samples") custaram 21,2 ms por quadro, cerca de oito por quadro, uma por vista. Cada uma enviava a gravação e parava a CPU até a GPU terminar todo o trabalho gravado até ali. Assim, CPU e GPU se revezavam em vez de trabalhar ao mesmo tempo.

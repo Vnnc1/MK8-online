@@ -690,6 +690,12 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_draw_packets(runtime)
     from conditional_gpu import prepare as prepare_conditional_gpu
     prepare_conditional_gpu(runtime)
+    from chunk_submit import prepare as prepare_chunk_submit  # (eight-player GPU overlap)
+    prepare_chunk_submit(runtime)
+    from prefetch_thread import prepare as prepare_prefetch_thread  # (eight-player scan alongside execution)
+    prepare_prefetch_thread(runtime)
+    from parallel_record import prepare as prepare_parallel_record  # (eight-player command recording threads)
+    prepare_parallel_record(runtime)
     return runtime
 
 

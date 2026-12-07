@@ -2,6 +2,17 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Eight-player races: command translation on several threads — 2026-12-07
+
+In eight-player races on a Windows RTX 2060 test PC, the command translator (one thread) took about 32 ms per frame for ~6,000 draws (~5.3 µs each), while the GPU needed ~10 ms. Five eight-player-only changes, all on by default with `MK8_EIGHT_PLAYERS`:
+
+- `toolchain/chunk_submit.py`: the recording is submitted every 300 draws (`MK8_SUBMIT_DRAWS`), so the GPU starts while the frame is still being translated; the vertex cache checks written pages once per command list instead of once per chunk.
+- `toolchain/prefetch_thread.py`: the shader/pipeline prefetch scan of a queued item runs on its own thread while the same item executes (`MK8_PREFETCH_THREAD=0` disables). The program, compute and pipeline tables are shared under one lock.
+- `toolchain/parallel_record.py` + `runtime/mk8/graphics/parallel_record.inc`: every `vkCmd*` call goes through a generated wrapper. On the submission's placeholder command buffer the calls are copied into a stream, cut after render passes once a segment holds 48 draws (`MK8_RECORD_SEG`), and replayed by worker threads (`MK8_RECORD_THREADS`, default 3) into command buffers of their own, submitted in order. An occlusion query open at a cut is split in two (reports sum the query range, so totals are unchanged). Present records directly, because the menu and frame generation take its command buffer. Off with DLSS / FSR or `MK8_OCCL_GPU`; `MK8_PARALLEL_RECORD=0` disables it.
+- Submission thread (same files, `MK8_SUBMIT_THREAD=0` disables): submissions without semaphores are handed to a thread that waits for their replays and submits them in order; the submission number is taken at hand-off (waits are timeline waits). Present submissions and device-idle waits first let every handed-over one reach the queue.
+
+Measured on the same eight-player 50cc race, 60 s, frame skipping off: 26.4 FPS without parallel recording, 29.1 with it (5.73 → 5.30 µs per draw), 31.4 with the submission thread too (4.83 µs per draw). With Video → Frame skipping on: 52.3 FPS (about 3,200 draws per frame). The race advances one step per frame either way, so it plays at about FPS/60 of real speed. Remaining cost: occlusion-condition waits (~10% of translator time) and per-draw preparation (resources 26%, descriptors, uniform copies). Validation: runtime build on Windows, title-screen images with recording on and off, eight-player races above. `gameplay_verified` stays false.
+
 ## Eight-player races: occlusion conditions on the GPU — 2026-12-07
 
 In Windows report `1796560808` (RTX 2060, 1280×720, eight-player race), the sustained racing frames 1920–3479 averaged 83.5 ms (12.0 FPS). The GPU was busy 21.9 ms per frame. Waits for occlusion-conditional rendering ("conditional samples") cost 21.2 ms per frame, about eight per frame, one per view. Each one submitted the recording and stopped the CPU until the GPU had finished all the work recorded so far. The CPU and GPU therefore took turns instead of working at the same time.

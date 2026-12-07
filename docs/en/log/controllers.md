@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## Eight controllers on Windows: RawInput and WGI in 5–8 player mode — 2026-12-07
+
+SDL's default Windows backend reads Xbox-class controllers through XInput, which has four user slots, so with 5–8 players only four such controllers appeared. In eight-player mode (`MK8_EIGHT_PLAYERS`) `mk8_init_window_input` now enables SDL's RawInput backend, which lists every controller, and WGI, which supplies their separate triggers and rumble beyond the four XInput slots. One to four players keep the default backends. `tests/steam_gamepads_harness.c` checks both settings; `tests/test_steam_gamepads.py` and `tests/test_mixed_gamepads.py` pass. Eight virtual DS4 controllers joined and drove eight-player races; physical controllers are still untested.
+
 ## 5–8 player local split screen, port of mk8dx-8p (#261) — 2026-12-05
 
 MK8 4.0.1 added 5–8 player split screen on Switch 2 only; on the Switch 1 path MK8-online recompiles, the 5–8 buttons show a "requires Switch 2" dialog. The community mod [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) (commit `87856f9`) unlocks it on Switch 1 for the same 4.0.1 main (BID `158C0C7399AABD7BF83795C2EF3484C7`). All 571 instruction words it checks match the imported main; its offsets are main offsets, as in `runtime/mk8/graphics/split_screen.c` (`main+0x86f154`).

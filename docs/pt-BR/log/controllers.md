@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## Oito controles no Windows: RawInput e WGI no modo de 5–8 jogadores — 2026-12-07
+
+O backend padrão do SDL no Windows lê controles da classe Xbox pelo XInput, que tem quatro vagas, então com 5–8 jogadores só quatro desses controles apareciam. No modo de oito jogadores (`MK8_EIGHT_PLAYERS`), `mk8_init_window_input` agora liga o backend RawInput do SDL, que lista todos os controles, e o WGI, que fornece gatilhos separados e vibração além das quatro vagas do XInput. De um a quatro jogadores continuam com os backends padrão. `tests/steam_gamepads_harness.c` verifica as duas configurações; `tests/test_steam_gamepads.py` e `tests/test_mixed_gamepads.py` passam. Oito controles DS4 virtuais entraram e correram corridas com oito jogadores; controles físicos ainda não foram testados.
+
 ## Tela dividida local com 5–8 jogadores, port do mk8dx-8p (#261) — 05/12/2026
 
 O MK8 4.0.1 trouxe a tela dividida com 5–8 jogadores só no Switch 2; no caminho do Switch 1, que o MK8-online recompila, os botões de 5–8 mostram um aviso de que o Switch 2 é necessário. O mod da comunidade [mk8dx-8p](https://github.com/LorenzoMorelli/mk8dx-8p) (commit `87856f9`) libera o modo no Switch 1 para o mesmo main 4.0.1 (BID `158C0C7399AABD7BF83795C2EF3484C7`). As 571 palavras de instrução que ele confere coincidem com o main importado; seus offsets são offsets do main, como em `runtime/mk8/graphics/split_screen.c` (`main+0x86f154`).

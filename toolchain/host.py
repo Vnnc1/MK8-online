@@ -696,6 +696,12 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_prefetch_thread(runtime)
     from parallel_record import prepare as prepare_parallel_record  # (eight-player command recording threads)
     prepare_parallel_record(runtime)
+    from occlusion_visible import prepare as prepare_occlusion_visible  # (eight-player pending conditions draw)
+    prepare_occlusion_visible(runtime)
+    from snapshot_slots import prepare as prepare_snapshot_slots  # (64 feedback snapshot images)
+    prepare_snapshot_slots(runtime)
+    from translator_memo import prepare as prepare_translator_memo  # (exact caches: pipeline key, shader hash)
+    prepare_translator_memo(runtime)
     return runtime
 
 

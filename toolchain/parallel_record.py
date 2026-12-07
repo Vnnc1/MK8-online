@@ -3,7 +3,8 @@
 vk.h maps every vkCmd* function the runtime calls to an mk8r_vkCmd* wrapper (C files only; the ImGui glue is C++ and
 gets real command buffers). A wrapper given the placeholder main command buffer copies the call into the current
 stream segment; worker threads replay closed segments. The wrappers, record layouts and the replay are generated here
-from the table below.
+from the table below. vkCmdBindDescriptorSets is written by hand in the .inc: in a stream, stage_set's descriptor sets
+are made by the replaying worker (deferred descriptor sets, MK8_DEFER_SETS) and its binds name them by position.
 
 Each parameter after the command buffer is one of:
   'T'           a value
@@ -69,6 +70,8 @@ OPS = [
                                     'VkImageResolve*n:a4']),
     ('ClearAttachments', False, False, ['uint32_t', 'VkClearAttachment*n:a0', 'uint32_t', 'VkClearRect*n:a2']),
 ]
+# Written by hand in parallel_record.inc (its bind substitutes deferred descriptor sets): header mapping only.
+CUSTOM = {'BindDescriptorSets'}
 
 
 def param(spec, i):
@@ -116,6 +119,8 @@ def body():
     out += [f'    MK8R_OP_{name} = {k + 1},' for k, (name, _, _, _) in enumerate(OPS)]
     out.append('};')
     for name, late, draw, params in OPS:
+        if name in CUSTOM:
+            continue
         fields = ' '.join(param(p, i)[1] for i, p in enumerate(params)) or 'char unused;'
         out.append(f'typedef struct {{ {fields} }} Mk8r_{name};')
         decl = ', '.join(['VkCommandBuffer cb'] + [param(p, i)[0] for i, p in enumerate(params)])
@@ -129,7 +134,7 @@ def body():
         if draw:
             out.append('    mk8r_cur->ndraws++;')
         out.append('}')
-    out.append('static void mk8r_replay_stream(VkCommandBuffer cb, const Mk8rSeg *g) {')
+    out.append('static void mk8r_replay_stream(VkCommandBuffer cb, const Mk8rSeg *g, int w) {')
     out.append('    for (const Mk8rBlk *b = g->first; b; b = b->next)')
     out.append('        for (uint32_t off = 0; off < b->used;) {')
     out.append('            const Mk8rHdr *h = (const Mk8rHdr *)(b->data + off);')
@@ -137,7 +142,11 @@ def body():
     out.append('            off += h->size;')
     out.append('            switch (h->op) {')
     out.append('            case 0: break;')
+    out.append('            case MK8R_OP_SET: mk8r_set_make(*(Mk8rSet *const *)p, g->slot, w); break;')
+    out.append('            case MK8R_OP_BINDSETS: mk8r_replay_bindsets(cb, p); break;')
     for name, late, _, params in OPS:
+        if name in CUSTOM:
+            continue
         args = ', '.join(['cb'] + [f'r->a{i}' for i in range(len(params))])
         use = f'const Mk8r_{name} *r = p; ' if params else ''
         out.append(f'            case MK8R_OP_{name}: {{ {use}{real(name, late)}({args}); break; }}')
@@ -214,6 +223,17 @@ static void vk_end_pass_at(int line) {  // MK8 (toolchain/parallel_record.py): s
 static void mk8r_end_pass_body(int line) {
 '''
 
+SET_ALLOC_OLD = '    VkDescriptorSet ds = vk_alloc_set(layout);\n    VkWriteDescriptorSet w[MAX_BIND];\n'
+SET_ALLOC_NEW = ('    const bool mk8r_defer_this = mk8r_defer_sets();  // MK8 (toolchain/parallel_record.py): made by a worker\n'
+                 '    VkDescriptorSet ds = mk8r_defer_this ? VK_NULL_HANDLE : vk_alloc_set(layout);\n'
+                 '    VkWriteDescriptorSet w[MAX_BIND];\n')
+SET_UPDATE_OLD = '''    if (n) MK8_DP_CALL(MK8_DP_UPDATE, vkUpdateDescriptorSets(g_vk.dev, (uint32_t)n, w, 0, NULL));
+    return ds;
+}
+'''
+SET_UPDATE_NEW = '''    if (mk8r_defer_this) return mk8r_set_defer(layout, w, n);  // MK8 (toolchain/parallel_record.py)
+''' + SET_UPDATE_OLD
+
 PRESENT_OLD = 'void backend_present(NvnTexture *t) {\n'
 PRESENT_NEW = '''static void mk8r_backend_present_body(NvnTexture *t);
 void backend_present(NvnTexture *t) {  // MK8 (toolchain/parallel_record.py): present records directly
@@ -248,6 +268,8 @@ def patch_exec(text):
     text = replace(text, END_OLD, END_NEW, 'submit main')
     text = replace(text, SUBMIT_OLD, SUBMIT_NEW, 'queue submit')
     text = replace(text, PASS_OLD, PASS_NEW, 'pass end')
+    text = replace(text, SET_ALLOC_OLD, SET_ALLOC_NEW, 'stage_set allocation')
+    text = replace(text, SET_UPDATE_OLD, SET_UPDATE_NEW, 'stage_set update')
     return text
 
 

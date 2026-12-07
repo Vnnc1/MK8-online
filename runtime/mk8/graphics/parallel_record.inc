@@ -20,6 +20,7 @@
 #define MK8R_W 8          // worker threads at most
 #define MK8R_MAXSEG 96    // segments per submission
 #define MK8R_BLK (256u << 10)
+#define MK8R_MAXW 96      // writes per deferred descriptor set (MAX_BIND)
 
 typedef struct Mk8rBlk { struct Mk8rBlk *next; uint32_t used; uint32_t pad; unsigned char data[]; } Mk8rBlk;
 typedef struct { uint16_t op; uint16_t pad; uint32_t size; } Mk8rHdr;  // size: the whole record, 8-byte multiple
@@ -30,9 +31,11 @@ typedef struct {
     uint32_t ncmd;
     bool direct;
     _Atomic int done;
+    uint64_t serial;      // (unique per opened segment: deferred descriptor sets name theirs)
 } Mk8rSeg;
 
 static int mk8r_state = -1, mk8r_workers, mk8r_seg_draws = 48;
+static uint64_t mk8r_serial;
 static bool mk8r_direct_mode;
 static Mk8rSeg *mk8r_cur;
 static Mk8rSeg mk8r_segs[SUBS][MK8R_MAXSEG];
@@ -48,6 +51,7 @@ static pthread_mutex_t mk8r_blk_lock = PTHREAD_MUTEX_INITIALIZER;
 static Mk8rBlk *mk8r_free_blks;
 static uint64_t mk8r_stat_segs, mk8r_stat_cmds, mk8r_stat_wait_ns, mk8r_stat_helped, mk8r_stat_subs, mk8r_stat_t0;
 static uint64_t mk8r_replay_ns[MK8R_W + 1];
+static uint64_t mk8r_stat_deferred, mk8r_stat_made_here;  // (deferred descriptor sets, below)
 
 static Mk8rBlk *mk8r_blk_new(void) {
     pthread_mutex_lock(&mk8r_blk_lock);
@@ -122,11 +126,11 @@ static VkCommandBuffer mk8r_cb_from(int slot, int w) {
     return cb;
 }
 
-static void mk8r_replay_stream(VkCommandBuffer cb, const Mk8rSeg *g);  // (generated, below)
+static void mk8r_replay_stream(VkCommandBuffer cb, const Mk8rSeg *g, int w);  // (generated, below)
 static void mk8r_replay(Mk8rSeg *g, int w) {
     uint64_t t0 = SDL_GetTicksNS();
     VkCommandBuffer cb = mk8r_cb_from(g->slot, w);
-    mk8r_replay_stream(cb, g);
+    mk8r_replay_stream(cb, g, w);
     VK_CHECK(vkEndCommandBuffer(cb));
     mk8r_blk_free(g->first);
     g->first = g->last = NULL;
@@ -190,6 +194,7 @@ static Mk8rSeg *mk8r_open(int slot, bool direct) {
     g->ndraws = 0;
     g->ncmd = 0;
     g->direct = direct;
+    g->serial = ++mk8r_serial;
     atomic_store(&g->done, 0);
     mk8r_cur = g;
     return g;
@@ -378,11 +383,12 @@ static int mk8r_finish(VkCommandBufferSubmitInfo *cbs, int n) {
         uint64_t rep = 0;
         for (int w = 0; w <= mk8r_workers; w++) rep += mk8r_replay_ns[w];
         LOG("[mk8r] %.0f submissions/s, %.0f segments/s, %.0f commands/s, replay %.1f ms/s (this thread %.1f), "
-            "present submit wait %.1f ms/s, %llu replayed here, %.0f submissions/s threaded\n",
+            "present submit wait %.1f ms/s, %llu replayed here, %.0f submissions/s threaded, descriptor sets %.0f/s "
+            "deferred, %llu made here\n",
             mk8r_stat_subs / sec, mk8r_stat_segs / sec, mk8r_stat_cmds / sec, rep / 1e6 / sec,
             mk8r_replay_ns[mk8r_workers] / 1e6 / sec, mk8r_stat_wait_ns / 1e6 / sec, (unsigned long long)mk8r_stat_helped,
-            mk8r_stat_async / sec);
-        mk8r_stat_async = 0;
+            mk8r_stat_async / sec, mk8r_stat_deferred / sec, (unsigned long long)mk8r_stat_made_here);
+        mk8r_stat_async = mk8r_stat_deferred = mk8r_stat_made_here = 0;
         mk8r_stat_subs = mk8r_stat_segs = mk8r_stat_cmds = mk8r_stat_wait_ns = mk8r_stat_helped = 0;
         for (int w = 0; w <= mk8r_workers; w++) mk8r_replay_ns[w] = 0;
         mk8r_stat_t0 = t1;
@@ -390,6 +396,7 @@ static int mk8r_finish(VkCommandBufferSubmitInfo *cbs, int n) {
     return n;
 }
 
+static void mk8r_sets_slot_reset(int slot);
 // sub(): the slot's earlier submission is done; its command buffers can be recorded again.
 static void mk8r_slot_reset(int slot) {
     if (mk8r_state <= 0) return;
@@ -399,6 +406,7 @@ static void mk8r_slot_reset(int slot) {
             mk8r_used[slot][w] = 0;
         }
     mk8r_nseg[slot] = 0;
+    mk8r_sets_slot_reset(slot);
 }
 
 // The structures two commands point to, copied with what they point to (the runtime gives them no pNext).
@@ -427,6 +435,173 @@ static const VkDependencyInfo *mk8r_copy_dependency(const VkDependencyInfo *d) {
     c->pBufferMemoryBarriers = mk8r_copy(d->pBufferMemoryBarriers, d->bufferMemoryBarrierCount * sizeof *d->pBufferMemoryBarriers);
     c->pImageMemoryBarriers = mk8r_copy(d->pImageMemoryBarriers, d->imageMemoryBarrierCount * sizeof *d->pImageMemoryBarriers);
     return c;
+}
+
+// Deferred descriptor sets (MK8_DEFER_SETS=0 disables; on with parallel recording). stage_set used to allocate and
+// write a new descriptor set for every draw on this thread (~12% of its time in an eight-player race, in the driver).
+// In a stream segment it now keeps the writes (in memory of the submission slot, until the slot is reused) and returns
+// the address of that record as a placeholder handle, with an MK8R_OP_SET command in the stream. The worker replaying
+// the segment allocates the set from a descriptor pool of its own (per slot and worker, reset with the slot), writes it
+// and binds it: binds name placeholders by position (mask), and the worker substitutes the set it made. A placeholder
+// reaching a bind outside its segment (or outside the stream) gets a set made on this thread there and then, from the
+// kept writes. Placeholders are recognised among the last 64 this thread made (a draw binds its sets right after
+// making them); any other handle is a real one.
+#define MK8R_OP_SET 200
+#define MK8R_OP_BINDSETS 201
+typedef struct { uint32_t binding, type; union { VkDescriptorImageInfo ii; VkDescriptorBufferInfo bi; }; } Mk8rWrite;
+typedef struct { VkDescriptorSetLayout layout; uint64_t serial; VkDescriptorSet real; uint32_t n, pad; Mk8rWrite w[]; } Mk8rSet;
+typedef struct { VkPipelineBindPoint bp; VkPipelineLayout layout; uint32_t first, count, ndyn, mask; const VkDescriptorSet *sets;
+                 const uint32_t *dyn; } Mk8rBindSets;
+static int mk8r_defer = -1;
+static Mk8rBlk *mk8r_set_first[SUBS], *mk8r_set_last[SUBS];
+static Mk8rSet *mk8r_vring[64];
+static unsigned mk8r_vnext;
+static VkDescriptorPool mk8r_dpool[SUBS][MK8R_W + 1][32];
+static int mk8r_ndpool[SUBS][MK8R_W + 1], mk8r_curdpool[SUBS][MK8R_W + 1];
+
+static bool mk8r_defer_sets(void) {
+    if (mk8r_state <= 0) return false;
+    if (mk8r_defer < 0) {
+        const char *v = getenv("MK8_DEFER_SETS");
+        mk8r_defer = v ? strcmp(v, "0") != 0 : 1;
+        LOG("[mk8] descriptor sets made by the recording threads: %s\n", mk8r_defer ? "on" : "off");
+    }
+    return mk8r_defer && mk8r_cur && !mk8r_cur->direct;
+}
+static void *mk8r_set_mem(int slot, size_t size) {
+    size = (size + 15) & ~(size_t)15;
+    Mk8rBlk *b = mk8r_set_last[slot];
+    if (!b || b->used + size > MK8R_BLK) {
+        Mk8rBlk *n = mk8r_blk_new();
+        if (b) b->next = n; else mk8r_set_first[slot] = n;
+        mk8r_set_last[slot] = b = n;
+    }
+    void *p = b->data + b->used;
+    b->used += (uint32_t)size;
+    return p;
+}
+static void mk8r_set_write(VkDescriptorSet ds, const Mk8rSet *s) {
+    VkWriteDescriptorSet w[MK8R_MAXW];
+    for (uint32_t i = 0; i < s->n; i++) {
+        const Mk8rWrite *x = &s->w[i];
+        bool image = x->type == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER || x->type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE ||
+                     x->type == VK_DESCRIPTOR_TYPE_SAMPLER || x->type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+        w[i] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = ds, .dstBinding = x->binding,
+                                      .descriptorCount = 1, .descriptorType = (VkDescriptorType)x->type,
+                                      .pImageInfo = image ? &x->ii : NULL, .pBufferInfo = image ? NULL : &x->bi};
+    }
+    if (s->n) vkUpdateDescriptorSets(g_vk.dev, s->n, w, 0, NULL);
+}
+// stage_set, deferring: the writes kept, a placeholder returned (made here when no stream segment is open now).
+static VkDescriptorSet mk8r_set_defer(VkDescriptorSetLayout layout, VkWriteDescriptorSet *w, int n) {
+    if (!(mk8r_state > 0 && mk8r_cur && !mk8r_cur->direct) || n > MK8R_MAXW) {
+        VkDescriptorSet ds = vk_alloc_set(layout);
+        for (int i = 0; i < n; i++) w[i].dstSet = ds;
+        if (n) vkUpdateDescriptorSets(g_vk.dev, (uint32_t)n, w, 0, NULL);
+        return ds;
+    }
+    Mk8rSet *s = mk8r_set_mem(mk8r_cur->slot, sizeof *s + (size_t)n * sizeof s->w[0]);
+    s->layout = layout;
+    s->serial = mk8r_cur->serial;
+    s->real = VK_NULL_HANDLE;
+    s->n = (uint32_t)n;
+    for (int i = 0; i < n; i++) {
+        if (w[i].descriptorCount != 1) FATAL("[mk8] deferred descriptor set: %u descriptors in one write\n", w[i].descriptorCount);
+        s->w[i].binding = w[i].dstBinding;
+        s->w[i].type = (uint32_t)w[i].descriptorType;
+        if (w[i].pImageInfo) s->w[i].ii = *w[i].pImageInfo;
+        else if (w[i].pBufferInfo) s->w[i].bi = *w[i].pBufferInfo;
+        else FATAL("[mk8] deferred descriptor set: a write without image or buffer\n");
+    }
+    *(Mk8rSet **)mk8r_alloc(MK8R_OP_SET, sizeof(Mk8rSet *)) = s;
+    mk8r_vring[mk8r_vnext++ & 63] = s;
+    mk8r_stat_deferred++;
+    return (VkDescriptorSet)(uintptr_t)s;
+}
+static Mk8rSet *mk8r_placeholder(VkDescriptorSet ds) {
+    if (!ds) return NULL;
+    for (unsigned i = 0; i < 64; i++) {
+        Mk8rSet *s = mk8r_vring[(mk8r_vnext - 1 - i) & 63];
+        if (s && (VkDescriptorSet)(uintptr_t)s == ds) return s;
+    }
+    return NULL;
+}
+static VkDescriptorSet mk8r_set_here(const Mk8rSet *s) {  // (this thread, the current submission's pools)
+    VkDescriptorSet ds = vk_alloc_set(s->layout);
+    mk8r_set_write(ds, s);
+    mk8r_stat_made_here++;
+    return ds;
+}
+// Replay of MK8R_OP_SET on worker w.
+static void mk8r_set_make(Mk8rSet *s, int slot, int w) {
+    VkDescriptorSet ds = VK_NULL_HANDLE;
+    for (;;) {
+        int c = mk8r_curdpool[slot][w];
+        if (c == mk8r_ndpool[slot][w]) {
+            if (c == 32) FATAL("[mk8] deferred descriptor sets: pools exhausted\n");
+            VkDescriptorPoolSize sizes[5] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 8192}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2048},
+                                             {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 8192},
+                                             {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 256}, {VK_DESCRIPTOR_TYPE_SAMPLER, 256}};
+            VkDescriptorPoolCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = 1024,
+                                             .poolSizeCount = 5, .pPoolSizes = sizes};
+            VK_CHECK(vkCreateDescriptorPool(g_vk.dev, &ci, NULL, &mk8r_dpool[slot][w][c]));
+            mk8r_ndpool[slot][w] = c + 1;
+        }
+        VkDescriptorSetAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+                                          .descriptorPool = mk8r_dpool[slot][w][c], .descriptorSetCount = 1, .pSetLayouts = &s->layout};
+        if (vkAllocateDescriptorSets(g_vk.dev, &ai, &ds) == VK_SUCCESS) break;
+        mk8r_curdpool[slot][w] = c + 1;
+    }
+    mk8r_set_write(ds, s);
+    s->real = ds;
+}
+static void mk8r_sets_slot_reset(int slot) {
+    mk8r_blk_free(mk8r_set_first[slot]);
+    mk8r_set_first[slot] = mk8r_set_last[slot] = NULL;
+    for (int w = 0; w <= MK8R_W; w++) {
+        for (int i = 0; i < mk8r_ndpool[slot][w] && i <= mk8r_curdpool[slot][w]; i++)
+            VK_CHECK(vkResetDescriptorPool(g_vk.dev, mk8r_dpool[slot][w][i], 0));
+        mk8r_curdpool[slot][w] = 0;
+    }
+}
+// vkCmdBindDescriptorSets (vk.h maps it here, like the generated wrappers).
+void mk8r_vkCmdBindDescriptorSets(VkCommandBuffer cb, VkPipelineBindPoint a0, VkPipelineLayout a1, uint32_t a2, uint32_t a3,
+                                  const VkDescriptorSet *a4, uint32_t a5, const uint32_t *a6) {
+    if (!mk8r_streamed(&cb)) {
+        VkDescriptorSet here[32];
+        const VkDescriptorSet *sets = a4;
+        if (mk8r_vnext && a3 <= 32) {
+            for (uint32_t i = 0; i < a3; i++) {
+                Mk8rSet *s = mk8r_placeholder(a4[i]);
+                here[i] = s ? mk8r_set_here(s) : a4[i];
+            }
+            sets = here;
+        }
+        (vkCmdBindDescriptorSets)(cb, a0, a1, a2, a3, sets, a5, a6);
+        return;
+    }
+    Mk8rBindSets *r = mk8r_alloc(MK8R_OP_BINDSETS, sizeof *r);
+    r->bp = a0; r->layout = a1; r->first = a2; r->count = a3; r->ndyn = a5; r->mask = 0;
+    VkDescriptorSet *sets = (VkDescriptorSet *)mk8r_copy(a4, (size_t)a3 * sizeof *a4);
+    r->sets = sets;
+    r->dyn = mk8r_copy(a6, (size_t)a5 * sizeof *a6);
+    for (uint32_t i = 0; i < a3 && mk8r_vnext; i++) {
+        Mk8rSet *s = mk8r_placeholder(a4[i]);
+        if (!s) continue;
+        if (s->serial == mk8r_cur->serial && i < 32) r->mask |= 1u << i;  // (made by the worker replaying this segment)
+        else sets[i] = mk8r_set_here(s);
+    }
+}
+static void mk8r_replay_bindsets(VkCommandBuffer cb, const Mk8rBindSets *r) {
+    VkDescriptorSet sets[32];
+    const VkDescriptorSet *use = r->sets;
+    if (r->mask) {
+        if (r->count > 32) FATAL("[mk8] deferred descriptor sets: %u sets in one bind\n", r->count);
+        for (uint32_t i = 0; i < r->count; i++)
+            sets[i] = r->mask >> i & 1 ? ((const Mk8rSet *)(uintptr_t)r->sets[i])->real : r->sets[i];
+        use = sets;
+    }
+    (vkCmdBindDescriptorSets)(cb, r->bp, r->layout, r->first, r->count, use, r->ndyn, r->dyn);
 }
 
 // @GENERATED@

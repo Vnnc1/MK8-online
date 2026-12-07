@@ -27,6 +27,8 @@ class OcclusionTests(unittest.TestCase):
             state = text[text.index('// MK8 (toolchain/occlusion.py): SAMPLES_PASSED reports'):text.index('static void cq_resolve_done(uint64_t done) {  // every slot')]
             condition = text[text.index('        case CMD_SET_RENDER_ENABLE:', text.index('static void exec_list(')):]
             condition = condition[:condition.index('        case CMD_REPORT_VALUE:')]
+            known = text[text.index('// (cq_lock held) Report f is final'):
+                         text.index('// SetRenderEnableConditional: true when the GPU decides')]
             source = out/'occl.c'
             source.write_text(r'''
 #include <stdbool.h>
@@ -73,6 +75,7 @@ VkResult VKAPI_CALL vkGetQueryPoolResults(VkDevice d, VkQueryPool pool, uint32_t
 // toolchain/conditional_gpu.py: its GPU path is covered by tests/test_conditional_gpu.py; here the CPU path.
 static bool mk8_cr_live;
 static bool mk8_cr_try(const uint64_t *q, uint64_t mode) { (void)q; (void)mode; mk8_cr_live = false; return false; }
+''' + known + r'''
 static void vk_wait_seq(uint64_t seq) {
     assert(!locked); assert(wait_why && !strcmp(wait_why,"conditional samples"));
     waits++; waited_seq=seq;
@@ -200,6 +203,33 @@ int main(void) {
     // Retired report addresses can be rewritten; the next comparison uses guest memory.
     pair[0]++;
     condition(&cmd); assert(st.render_off);
+    /* conditional_gpu.py: one report final (resolved here), the other still pending. */
+    {   memset(mk8_oq,0,sizeof mk8_oq); mk8_samples_total=0; query_ok=true; mk8_ck_state=1;
+        uint64_t k2[4]={0}, o2[4]={0};
+        CmdRec kc={{1,(uintptr_t)k2,1}};
+        reports(300,k2+2,o2,40,5); mk8_oq_resolve_done(300);
+        assert(k2[2]==40 && mk8_samples_total==45);
+        unsigned w=waits, f=flushes;
+        /* 5 samples resolved since k2+2 and no reset: the pending k2 cannot equal it. No flush, no wait. */
+        reports(pending_seq,o2,k2,0,0);
+        condition(&kc); assert(!st.render_off && waits==w && flushes==f);
+        kc.x[0]=0; condition(&kc); assert(st.render_off && waits==w && flushes==f);
+        /* None resolved since it: exact wait as before (equal here). */
+        memset(mk8_oq,0,sizeof mk8_oq); mk8_samples_total=0;
+        reports(301,k2+2,o2,40,0); mk8_oq_resolve_done(301);
+        reports(pending_seq,o2,k2,0,0);
+        kc.x[0]=1; condition(&kc); assert(st.render_off && k2[0]==40 && waits==w+1);
+        /* A ResetCounter before the pending report: unknown, exact wait (different here). */
+        memset(mk8_oq,0,sizeof mk8_oq); mk8_samples_total=0;
+        reports(302,k2+2,o2,40,5); mk8_oq_resolve_done(302);
+        reports(pending_seq,NULL,k2,0,0);
+        condition(&kc); assert(!st.render_off && k2[0]==0 && waits==w+2);
+        /* The guest rewrote the final report: not the value resolved here, exact wait. */
+        memset(mk8_oq,0,sizeof mk8_oq); mk8_samples_total=0;
+        reports(303,k2+2,o2,40,5); mk8_oq_resolve_done(303);
+        k2[2]=45; reports(pending_seq,o2,k2,0,0);
+        condition(&kc); assert(st.render_off && k2[0]==45 && waits==w+3);
+    }
     return 0;
 }
 ''', encoding='utf-8')

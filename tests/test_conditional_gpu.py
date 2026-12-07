@@ -59,6 +59,16 @@ class PreparedSourceTests(unittest.TestCase):
         self.assertIn('if (!o->rep_out[k]) reset = true;', body)
         self.assertIn('if (!pending) return false;', body)
 
+    def test_known_difference_skips_the_wait(self):
+        cond = self.exec[self.exec.index('        case CMD_SET_RENDER_ENABLE:'):self.exec.index('        case CMD_REPORT_VALUE:')]
+        self.assertLess(cond.index('if (mk8_cr_known(q))'), cond.index('mk8_cr_try(q, r->x[0])'))
+        self.assertIn('{ mk8_cr_live = false; st.render_off = r->x[0] == 0; }', cond)
+        self.assertIn('*mk8_cr_seen_at(o->rep_out[k]) = (Mk8CrSeen){o->rep_out[k], base + sum, mk8_cr_resets};', self.exec)
+        self.assertIn('} else { base = 0; sum = 0; mk8_cr_resets++; }', self.exec)
+        body = self.exec[self.exec.index('static bool mk8_cr_known('):]
+        self.assertIn('mk8_ck_state = mode ? strcmp(mode, "0") != 0 : (eight && *eight && strcmp(eight, "0") != 0);', body)
+        self.assertLess(self.exec.index('static Mk8CrSeen mk8_cr_seen['), self.exec.index('static void mk8_oq_resolve(Mk8Oq *o)'))
+
     def test_off_unless_requested(self):
         body = self.exec[self.exec.index('static bool mk8_cr_enabled(void)'):]
         self.assertIn('bool want = mode && *mode && strcmp(mode, "0") != 0;', body)

@@ -18,7 +18,32 @@ first, because the executor's clears also do CPU-side bookkeeping.
 Off by default: in Windows eight-player reports 1796645186 (off) and 1796646898 (on) the conditional waits per frame
 did not drop, while the draws per frame rose about 6%. MK8_OCCL_GPU=1 enables it, and game.log then counts why each
 pending condition still waited, to find the report shapes this does not cover.
+
+Those reports showed one shape only: every waiting condition had one report still pending and the other already
+resolved in an earlier submission (report 1796649101: 8,000 of 8,000). The sample counter only grows between
+ResetCounter points, so when samples have resolved since the final report and no reset lies between the two, the
+pending one cannot equal it: the condition is decided at once, exactly, without a wait or any GPU work. That part is
+on by default in eight-player mode (MK8_OCCL_KNOWN=0 disables it, =1 enables it outside eight-player mode). When no
+samples resolved since the final report and the pending one follows the slot's first query only, the GPU predicate
+above takes that query (with MK8_OCCL_GPU=1). Anything else keeps the exact wait.
 """
+
+# Before mk8_oq_resolve (toolchain/occlusion.py): the values this executor wrote, to recognise a final operand.
+SEEN_ANCHOR = 'static void mk8_oq_resolve(Mk8Oq *o) {  // (cq_lock held) its submission is done\n'
+SEEN = r'''// MK8 (toolchain/conditional_gpu.py): reports resolved so far (cq_lock held), keyed by guest address, with the
+// ResetCounter points resolved before each. A condition whose other report is still pending can use them.
+#define MK8_CR_SEEN 1024
+typedef struct { const uint64_t *at; uint64_t value, resets; } Mk8CrSeen;
+static Mk8CrSeen mk8_cr_seen[MK8_CR_SEEN];
+static uint64_t mk8_cr_resets;
+static Mk8CrSeen *mk8_cr_seen_at(const uint64_t *at) { return &mk8_cr_seen[((uintptr_t)at >> 4) % MK8_CR_SEEN]; }
+'''
+RESOLVE_OLD = ('        if (o->rep_out[k]) { o->rep_out[k][0] = base + sum; o->rep_out[k][1] = ns_to_gpu_ticks(plat_now_ns()); }\n'
+               '        else { base = 0; sum = 0; }  // ResetCounter at this point in GPU order.\n')
+RESOLVE_NEW = ('        if (o->rep_out[k]) {\n'
+               '            o->rep_out[k][0] = base + sum; o->rep_out[k][1] = ns_to_gpu_ticks(plat_now_ns());\n'
+               '            *mk8_cr_seen_at(o->rep_out[k]) = (Mk8CrSeen){o->rep_out[k], base + sum, mk8_cr_resets};\n'
+               '        } else { base = 0; sum = 0; mk8_cr_resets++; }  // ResetCounter at this point in GPU order.\n')
 
 STATE = r'''
 // MK8 (toolchain/conditional_gpu.py): occlusion-conditional rendering decided by the GPU when both reports are
@@ -95,26 +120,90 @@ static void mk8_cr_slot_begin(VkCommandBuffer cb, int slot) {
     mk8_cr_used[slot] = 1;
     mk8_cr_carried++;
 }
+// (cq_lock held) Report f is final and the other is pending as report kp of slot ps. 1: samples resolved since f, so
+// the pending one is larger (no ResetCounter between them); 0: none resolved since f; -1: unknown (a reset between
+// them, or f does not hold the value this executor wrote). *older: an earlier unresolved slot has queries.
+static int mk8_cr_after_final(const uint64_t *f, int ps, uint32_t kp, bool *older) {
+    const Mk8CrSeen *e = mk8_cr_seen_at(f);
+    if (e->at != f || e->value != f[0] || e->resets != mk8_cr_resets) return -1;
+    const Mk8Oq *p = &mk8_oq[ps];
+    *older = false;
+    for (int i = 0; i < SUBS; i++) {
+        const Mk8Oq *o = &mk8_oq[i];
+        if (!(o->n || o->nrep) || o->seq > p->seq) continue;
+        uint32_t upto = o == p ? kp : o->nrep;
+        for (uint32_t k = 0; k < upto; k++) if (!o->rep_out[k]) return -1;
+        if (o != p && o->n) *older = true;
+    }
+    return mk8_samples_total > f[0] ? 1 : mk8_samples_total == f[0] ? 0 : -1;
+}
+// The latest pending write of each operand (slot, report index), as the GPU would see it.
+static void mk8_cr_find(const uint64_t *q, int *sa, uint32_t *ka, int *sb, uint32_t *kb) {
+    const uint64_t *b = q + 2;
+    uint64_t qa = 0, qb = 0;
+    *sa = *sb = -1;
+    *ka = *kb = 0;
+    for (int i = 0; i < SUBS; i++) {
+        const Mk8Oq *o = &mk8_oq[i];
+        for (uint32_t k = 0; k < o->nrep; k++) {
+            if (o->rep_out[k] == q && (*sa < 0 || o->seq >= qa)) { *sa = i; *ka = k; qa = o->seq; }
+            if (o->rep_out[k] == b && (*sb < 0 || o->seq >= qb)) { *sb = i; *kb = k; qb = o->seq; }
+        }
+    }
+}
+static int mk8_ck_state = -1;
+static uint64_t mk8_ck_known, mk8_ck_unknown;
+// SetRenderEnableConditional with one report pending: true when the two reports are known to differ already.
+static bool mk8_cr_known(const uint64_t *q) {
+    if (mk8_ck_state < 0) {
+        const char *mode = getenv("MK8_OCCL_KNOWN");
+        const char *eight = getenv("MK8_EIGHT_PLAYERS");
+        mk8_ck_state = mode ? strcmp(mode, "0") != 0 : (eight && *eight && strcmp(eight, "0") != 0);
+        LOG("[mk8] occlusion conditions decided from resolved reports: %s\n", mk8_ck_state ? "on" : "off");
+    }
+    if (!mk8_ck_state || !q) return false;
+    int sa, sb, r = -1;
+    uint32_t ka, kb;
+    bool older = false;
+    pthread_mutex_lock(&cq_lock);
+    mk8_cr_find(q, &sa, &ka, &sb, &kb);
+    if (sa >= 0 && sb < 0) r = mk8_cr_after_final(q + 2, sa, ka, &older);
+    else if (sb >= 0 && sa < 0) r = mk8_cr_after_final(q, sb, kb, &older);
+    pthread_mutex_unlock(&cq_lock);
+    if (sa < 0 && sb < 0) return false;  // both final: the CPU path decides without waiting
+    if (r != 1) {
+        mk8_ck_unknown++;
+        return false;
+    }
+    if (!mk8_ck_known++ || mk8_ck_known % 20000 == 0)
+        LOG("[mk8] occlusion conditions decided from resolved reports: %llu, still pending %llu\n",
+            (unsigned long long)mk8_ck_known, (unsigned long long)mk8_ck_unknown);
+    return true;
+}
 // SetRenderEnableConditional: true when the GPU decides (draws are then recorded under the predicate).
 static bool mk8_cr_try(const uint64_t *q, uint64_t mode) {
     mk8_cr_live = false;
     if (!q || !mk8_cr_enabled()) return false;
-    const uint64_t *b = q + 2;
-    int sa = -1, sb = -1;
-    uint32_t ka = 0, kb = 0;
-    uint64_t qa = 0, qb = 0;
+    int sa, sb;
+    uint32_t ka, kb;
     VkQueryPool pool = VK_NULL_HANDLE;
     uint32_t query = 0, between = 0;
     bool eligible = false, reset = false;
     pthread_mutex_lock(&cq_lock);
-    for (int i = 0; i < SUBS; i++) {  // the latest pending report for each operand (as the GPU would see it)
-        const Mk8Oq *o = &mk8_oq[i];
-        for (uint32_t k = 0; k < o->nrep; k++) {
-            if (o->rep_out[k] == q && (sa < 0 || o->seq >= qa)) { sa = i; ka = k; qa = o->seq; }
-            if (o->rep_out[k] == b && (sb < 0 || o->seq >= qb)) { sb = i; kb = k; qb = o->seq; }
-        }
-    }
-    if (sa >= 0 && sa == sb && ka != kb) {
+    mk8_cr_find(q, &sa, &ka, &sb, &kb);
+    uint64_t qa = sa >= 0 ? mk8_oq[sa].seq : 0, qb = sb >= 0 ? mk8_oq[sb].seq : 0;
+    if ((sa >= 0) != (sb >= 0)) {
+        // One final: with no samples resolved since it, the pending report adds only this slot's queries before it.
+        int ps = sa >= 0 ? sa : sb;
+        uint32_t kp = sa >= 0 ? ka : kb;
+        const Mk8Oq *o = &mk8_oq[ps];
+        bool older = true;
+        int after = mk8_cr_after_final(sa >= 0 ? q + 2 : q, ps, kp, &older);
+        between = o->rep_after[kp];
+        eligible = after == 0 && !older && o->pool && o->rep_after[kp] == 1 && o->n >= 1;
+        query = 0;
+        pool = o->pool;
+    } else if (sa >= 0 && sa == sb && ka != kb) {
         const Mk8Oq *o = &mk8_oq[sa];
         uint32_t lo = ka < kb ? ka : kb, hi = ka < kb ? kb : ka;
         for (uint32_t k = lo + 1; k <= hi; k++) if (!o->rep_out[k]) reset = true;
@@ -133,7 +222,7 @@ static bool mk8_cr_try(const uint64_t *q, uint64_t mode) {
         if (++mk8_cr_cpu_wait <= 8)
             LOG("[mk8] occlusion condition waits (%s): operands %p/%p in slots %d/%d (reports %u/%u, seq %llu/%llu), "
                 "%u queries between\n", why == 0 ? "one pending" : why == 1 ? "two slots" : why == 2 ? "reset" : "query count",
-                (const void *)q, (const void *)b, sa, sb, ka, kb, (unsigned long long)qa, (unsigned long long)qb, between);
+                (const void *)q, (const void *)(q + 2), sa, sb, ka, kb, (unsigned long long)qa, (unsigned long long)qb, between);
         if (mk8_cr_cpu_wait % 2000 == 0) mk8_cr_stats("periodic");
         return false;
     }
@@ -179,7 +268,9 @@ SLOT_NEW = '            mk8_oq_carry = false;\n            mk8_cr_slot_begin(s->
 COND_OLD = ('                mk8_oq_wait_pair(q);\n'
             '                bool eq = q ? q[0] == q[2] : true;\n'
             '                st.render_off = r->x[0] == 0 ? !eq : eq;\n')
-COND_NEW = ('                if (mk8_cr_try(q, r->x[0])) st.render_off = false;  // decided by the GPU (conditional_gpu.py)\n'
+COND_NEW = ('                // MK8 (conditional_gpu.py): known to differ (eq false), else decided by the GPU, else the wait\n'
+            '                if (mk8_cr_known(q)) { mk8_cr_live = false; st.render_off = r->x[0] == 0; }\n'
+            '                else if (mk8_cr_try(q, r->x[0])) st.render_off = false;\n'
             '                else {\n'
             '                mk8_oq_wait_pair(q);\n'
             '                bool eq = q ? q[0] == q[2] : true;\n'
@@ -237,6 +328,8 @@ def prepare(runtime):
     text = path.read_text(encoding='utf-8')
     if 'mk8_cr_try' in text:
         raise ValueError('Conditional rendering already prepared')
+    text = replace(text, SEEN_ANCHOR, SEEN + SEEN_ANCHOR, 'resolved reports')
+    text = replace(text, RESOLVE_OLD, RESOLVE_NEW, 'report resolution')
     text = replace(text, STATE_ANCHOR, STATE + STATE_ANCHOR, 'state')
     text = replace(text, SLOT_OLD, SLOT_NEW, 'slot begin')
     text = replace(text, COND_OLD, COND_NEW, 'conditional render enable')

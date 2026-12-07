@@ -541,7 +541,14 @@ def refresh_runtime(local):
     for file in candidate['files'].values():
         if sha(file['path']) != file['sha256']:
             raise ValueError('Biblioteca/dado alterado; use --finish: '+file['path'])
-    update_runtime(local, candidate, source, Path(candidate['executable']['path']).parent, generated['identity'])
+    # As the launcher's runtime update: the new runtime must still load the kept game library. A guest library
+    # built against exports the runtime no longer has (5-8 players, 2686bea) otherwise fails only at startup
+    # (Windows error 127), after this said it was preserved.
+    try:
+        update_runtime(local, candidate, source, Path(candidate['executable']['path']).parent, generated['identity'],
+                       check_library=True)
+    except GameLibraryMismatch as error:
+        raise ValueError(f'{error} Execute uma preparação completa (sem --runtime-only).') from error
     print('Runtime atualizado; biblioteca do jogo preservada. Gameplay não qualificado.', flush=True)
 
 

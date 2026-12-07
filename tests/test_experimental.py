@@ -12,6 +12,19 @@ import experimental
 from native import DEFAULT_COMPILER
 
 
+# The paired Nextendo friend card transition callbacks, as generated (guarded since e9b4885).
+FRIEND_CARD_CALLBACKS = b"""void f_7000429160(Cpu *c) {
+L_7000429164:;
+    { uint64_t ea = c->x[0] + 0x30ull; uint64_t v = LD64(ea); c->x[0] = (uint64_t)(v); }
+    __attribute__((musttail)) return f_70003f5f08(c);
+}
+void f_7000429168(Cpu *c) {
+L_700042916c:;
+    { uint64_t ea = c->x[0] + 0x30ull; uint64_t v = LD64(ea); c->x[0] = (uint64_t)(v); }
+    __attribute__((musttail)) return f_70003f5f1c(c);
+}
+"""
+
 class ExperimentalTests(unittest.TestCase):
     @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
     def test_no_mii_preparation_keeps_database_reload(self):
@@ -269,6 +282,19 @@ void f_7000428d94(Cpu *c) { c->x[1]++; }
 void f_7000428f80(Cpu *c) { c->x[1]++; }
 void f_7000428fb0(Cpu *c) { c->x[1]++; }
 void f_70004288bc(Cpu *c) { c->x[0] = 1; }
+// Nextendo friend card transitions (experimental.guard_mii_transition_callbacks, e9b4885)
+void f_70003f5f08(Cpu *c) { (void)c; }
+void f_70003f5f1c(Cpu *c) { (void)c; }
+void f_7000429160(Cpu *c) {
+L_7000429164:;
+    { uint64_t ea = c->x[0] + 0x30ull; uint64_t v = LD64(ea); c->x[0] = (uint64_t)(v); }
+    __attribute__((musttail)) return f_70003f5f08(c);
+}
+void f_7000429168(Cpu *c) {
+L_700042916c:;
+    { uint64_t ea = c->x[0] + 0x30ull; uint64_t v = LD64(ea); c->x[0] = (uint64_t)(v); }
+    __attribute__((musttail)) return f_70003f5f1c(c);
+}
 int main(void) {
  uint32_t manager[16]={0}; Cpu c={0};
  for(mode=0;mode<=1;mode++) {
@@ -342,6 +368,7 @@ int main(void) {
                             '7000428d94', '7000428f80', '7000428fb0'):
                 raw += f'void f_{address}(Cpu *c) {{ animate_mii_slots(c); }}\n'.encode()
             raw += b'void f_70004288bc(Cpu *c) { query_mii_pose(c); }\n'
+            raw += FRIEND_CARD_CALLBACKS  # (e9b4885)
             src.write_bytes(raw)
             with self.assertRaises(ValueError):
                 experimental.patch_no_mii_unit(src, root/'out')
@@ -353,6 +380,7 @@ int main(void) {
             self.assertEqual(text.count('if (mk8_no_mii_renderer())'), 3)
             self.assertIn('LD32(c->x[0] + 0x18) == 0 && LD32(c->x[0] + 0x28) == 0', text)
             self.assertIn('check_mii_slots(c);', text)
+            self.assertEqual(text.count('if (!c->x[0] && mk8_no_mii_renderer()) return;'), 2)
             self.assertIn('c->x[0] = 12; return;', text)
             self.assertIn('c->x[0] = 1; return;', text)
             src.write_bytes(raw+raw)

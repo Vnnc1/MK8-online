@@ -108,6 +108,7 @@
     resolution: 'Equilíbrio entre detalhe e custo de renderização.',
     upscaler: 'FSR 3, FSR 4 e DLSS são experimentais.',
     antialias: 'Suaviza contornos serrilhados na imagem.',
+    anisotropy: 'Deixa nítidas as texturas vistas de lado, como a pista à frente. Vale na próxima abertura do jogo.',
     frame_gen: 'Adiciona quadros à imagem sem acelerar a simulação do jogo.',
     skip_intro: 'Pula os logotipos na próxima abertura.',
     ahead_fast: 'Usa todos os núcleos da CPU para preparar shaders na próxima abertura.',

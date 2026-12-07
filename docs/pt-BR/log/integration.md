@@ -562,3 +562,9 @@ Cobertura existente: geometria/GLB e persistência, perfis/manifestos, transport
 
 Pendências priorizadas para publicação: [docs/ROADMAP.md](../ROADMAP.md). Prioridade atual do usuário: criar e editar Miis e integrar seus modelos 3D ao MK8 nativo e online na branch fix-chore. A investigação de VRAM permanece pendente. Acompanhar memória ativa e reservada, tempo de quadro e integridade da imagem em sessões prolongadas. Multiplayer segue pendente em duas máquinas e pela internet com relay público, incluindo mais de quatro jogos reais. Permanecem pendentes iluminação/frametime/relógio, qualificação completa da corrida e integração de modelos Mii. Sem ampliar versões, DLC, plataformas ou frequências antes de qualificar esse percurso. Atualize este arquivo com evidência nova; evite manter um diário duplicado de cada boot.
 
+
+## Tamanho dos arquivos do Booster Course Pass reempacotado (#257)
+
+O pacote relatado listava o ticket do Booster Course Pass e os dois tipos esperados de arquivo de conteúdo. Os arquivos não passaram pelo filtro de tamanho original. Uma cópia local com 512 bytes de preenchimento na NCA de metadados reproduziu a rejeição na 0.7.0. O novo caminho para dois arquivos, com tamanho total limitado, passou pelas verificações nativas de título, metadados e integridade, e pelos hashes dos dois arquivos RomFS extraídos. Falta testar o pacote exato do relator.
+
+A resolução do conflito preserva a alternativa mais abrangente do upstream e os diagnósticos da ferramenta nativa. Os testes cobrem um pacote de dois arquivos com tamanhos diferentes, a rejeição de RomFS divergente e a orientação para extrair uma nova cópia quando o pacote de DLC conhecido passa do limite de arquivos.

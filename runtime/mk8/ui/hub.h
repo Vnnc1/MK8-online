@@ -72,6 +72,11 @@ static void mk8_hub_icon(ImDrawList *d, ImVec2 p, float s, int kind, ImU32 ink) 
     } else if (kind == 2) {
         d->AddCircle(ImVec2(p.x,p.y-6*s),5*s,ink,16,t);
         d->AddBezierCubic(ImVec2(p.x-11*s,p.y+11*s),ImVec2(p.x-11*s,p.y-3*s),ImVec2(p.x+11*s,p.y-3*s),ImVec2(p.x+11*s,p.y+11*s),ink,t);
+    } else if (kind == MENU_EXIT) {
+        d->AddRect(ImVec2(p.x-11*s,p.y-11*s),ImVec2(p.x+2*s,p.y+11*s),ink,0,0,t);
+        d->AddLine(ImVec2(p.x-3*s,p.y),ImVec2(p.x+11*s,p.y),ink,t);
+        d->AddLine(ImVec2(p.x+6*s,p.y-5*s),ImVec2(p.x+11*s,p.y),ink,t);
+        d->AddLine(ImVec2(p.x+6*s,p.y+5*s),ImVec2(p.x+11*s,p.y),ink,t);
     } else {
         for (int i=0;i<3;++i) {
             float y=p.y+(i-1)*9*s, x=p.x+(i==1?5:-4)*s;
@@ -90,6 +95,7 @@ static void mk8_hub_draw(float scale) {
     static int account_return=-1;
     static bool nextendo_from_play,focus_account,focus_play,reset_room_scroll,reset_friend_scroll;
     auto open_home_page=[&](int destination) {
+        if (page==MENU_EXIT && destination!=MENU_EXIT) mk8_quit_detail_back();
         page=destination; account_return=-1; nextendo_from_play=focus_account=focus_play=false;
         reset_room_scroll=reset_friend_scroll=true;
     };
@@ -301,8 +307,10 @@ static void mk8_hub_draw(float scale) {
             ImGui::SameLine();
         }
         if (ImGui::Button(mk8_menu_label(language,mk8_play_back))) set_open(false);
+    } else if (page == MENU_EXIT) {
+        tab_quit(scale,true);
     } else {
-        for (int i=0;i<MENU_GROUP_COUNT;++i) {
+        for (int i=0;i<MENU_SETTINGS_GROUP_COUNT;++i) {
             const char *name=mk8_menu_label(language,mk8_menu_groups[i]);
             if (i && ImGui::GetItemRectMax().x + style.ItemSpacing.x + ImGui::CalcTextSize(name).x + 2*style.FramePadding.x <
                 ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x) ImGui::SameLine();
@@ -333,7 +341,6 @@ static void mk8_hub_draw(float scale) {
         else if (settings_page == MENU_AUDIO) tab_audio();
         else if (settings_page == MENU_CONTROLS) tab_about();
         else if (settings_page == MENU_MODS) tab_mods();
-        else if (settings_page == MENU_QUIT) tab_quit(scale,true);
         else if (online_rows_available()) tab_online();
         else ImGui::TextWrapped("%s",tr("Choose Play on Nextendo in the launcher, then sign in through your browser.", "No launcher, selecione Jogar no Nextendo e faça login pelo navegador.", "Selecciona Jugar en Nextendo en el lanzador e inicia sesión en el navegador."));
     }
@@ -344,11 +351,11 @@ static void mk8_hub_draw(float scale) {
     ImGui::TextColored(muted,"%s",tr("LB / RB or Q / E: switch tabs     A: select     B / Esc: back to game", "LB / RB ou Q / E: abas     A: selecionar     B / Esc: voltar ao jogo", "LB / RB o Q / E: cambiar pestaña     A: seleccionar     B / Esc: volver al juego"));
     ImGui::PopTextWrapPos();
     const bool back_used = mods_page_used_back() ||
-        (page==MENU_SETTINGS && settings_page==MENU_QUIT && mk8_quit_consumed_back);
+        (page==MENU_EXIT && mk8_quit_consumed_back);
     const bool back_key=ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
         (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight,false) || ImGui::IsKeyPressed(ImGuiKey_Escape,false));
     if (!popup && !typing && !ui_text_busy() && !back_used && back_key) {
-        if (!(page==MENU_SETTINGS && settings_page==MENU_QUIT && mk8_quit_detail_back())) {
+        if (!(page==MENU_EXIT && mk8_quit_detail_back())) {
             if(page==MENU_SETTINGS && settings_page==MENU_ACCOUNT && account_return>=0) {
                 page=account_return; account_return=-1; focus_account=true;
             } else if((page==MENU_NEXTENDO || page==MENU_SOCIAL) && nextendo_from_play) {

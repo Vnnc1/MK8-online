@@ -34,7 +34,7 @@ O MK8-online é uma recompilação estática experimental do **Mario Kart 8 Delu
 - **Jogo online:** no matchmaking nativo pelo [Nextendo](https://nextendo.network/), a lista de pilotos mostra a bandeira do país da sua conta. Com o runtime atualizado, o login no Nextendo permanece após reiniciar o launcher no Windows e no [Linux com chaveiro do ambiente gráfico](docs/pt-BR/LINUX.md#login-no-nextendo). As salas Steam permitem convidar amigos.
 - **Gráficos:** escala da resolução interna com FSR 1/3/4 e DLSS, além de ultrawide e geração de quadros experimentais. A distância da câmera e o enquadramento ultrawide também funcionam no VS local em equipes, nos cinco modos de batalha local e no VS mundial do Nextendo com um jogador local. A correção de bloom em resoluções ampliadas também cobre as luzes das árvores em Vancouver Velocity. O cinema do MKTV também mantém a iluminação ao voltar de corridas VS.
 - **Seletor de câmera:** Cada jogador local começa em terceira pessoa. Abra as estatísticas do kart ou pause o jogo e incline o analógico direito para um dos lados para escolher terceira pessoa, primeira pessoa (veículo) ou primeira pessoa (personagem). Com um Joy-Con na horizontal, pressione o analógico para avançar para a próxima vista. Clicar no painel de câmera também avança a vista daquele jogador.
-- **Controles:** controles SDL, teclado, Pro Controller e Joy-Con do Switch, com vibração HD, direção por movimento e tela dividida local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles) para usar a direção por movimento com a Entrada Steam no Windows. O menu de configurações do jogo oferece quatro temas nativos e troca de seção por L/R.
+- **Controles:** controles SDL, teclado, Pro Controller e Joy-Con do Switch, com vibração HD, direção por movimento e tela dividida local. Veja o [guia de controles](docs/pt-BR/GUIDE.md#controles) para usar a direção por movimento com a Entrada Steam no Windows. O menu de configurações do jogo oferece quatro temas nativos e troca de seção por L/R. **Sair** fica no menu principal do F1.
 - **Pular quadros:** ative nos ajustes de vídeo para reutilizar vistas quando a renderização da corrida atrasa. Funciona no modo solo e em tela dividida e começa desativado.
 - **Tela cheia:** o ponteiro do mouse é ocultado por padrão quando fica parado. A opção fica nos ajustes de vídeo.
 - **Música das pistas:** desligue a opção nos ajustes de áudio para silenciar as faixas e a música da Superestrela, mantendo os efeitos sonoros.
@@ -100,6 +100,8 @@ O MK8-online está em **teste público**. Ele chega ao menu e completa copas int
 [Estado atual](docs/pt-BR/STATUS.md) · [Roteiro](docs/pt-BR/ROADMAP.md)
 
 ## Contribuir
+
+Os créditos do projeto estão no fim da página **Suporte**.
 
 Ao relatar um bug, anexe o ZIP de diagnóstico de **Suporte → Gerar relatório**. Se o jogo travar, deixe-o aberto enquanto gera o ZIP para que o launcher possa solicitar uma captura das threads ([como relatar](docs/pt-BR/GUIDE.md#relatar-um-problema)). Para compilar a partir do código-fonte ou enviar mudanças, leia o [CONTRIBUTING](docs/pt-BR/CONTRIBUTING.md). Agentes de IA também devem seguir o [AGENTS](AGENTS.md).
 

@@ -1,5 +1,6 @@
 """Prepare the Linux tool environment and check native build dependencies."""
 import os
+import platform
 from pathlib import Path
 import shutil
 import subprocess
@@ -46,7 +47,10 @@ void check() {
         if not (include / "vk_mem_alloc.h").is_file():
             return False
         source += '#include "vk_mem_alloc.h"\n'
-    return subprocess.run(["clang++", "--target=x86_64-linux-gnu", "-march=x86-64-v2",
+    # (the host's architecture, as toolchain/native.py builds the game code: x86-64 or AArch64, #309)
+    arm = platform.machine().lower() in ("aarch64", "arm64")
+    target = ["--target=aarch64-linux-gnu", "-march=armv8-a"] if arm else ["--target=x86_64-linux-gnu", "-march=x86-64-v2"]
+    return subprocess.run(["clang++", *target,
                            *cflags, "-I", include, "-std=c++17", "-fsyntax-only", "-x", "c++", "-"],
                           input=source, text=True).returncode == 0
 

@@ -115,6 +115,19 @@
           ]
         },
         {
+          "key": "anisotropy",
+          "label": "Filtragem anisotrópica",
+          "default": "0",
+          "kind": "select",
+          "options": [
+            ["0", "Padrão do jogo"],
+            ["2", "2x"],
+            ["4", "4x"],
+            ["8", "8x"],
+            ["16", "16x"]
+          ]
+        },
+        {
           "key": "frame_gen",
           "label": "Geração de quadros",
           "default": "off",

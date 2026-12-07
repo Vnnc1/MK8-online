@@ -158,7 +158,7 @@ O Nativo é o tema padrão do menu do jogo. Neon combina violeta e turquesa, Gla
 
 Abra o menu com **Home/Guide**, **Menos + Mais** (Back + Start), **F1** ou a chave inglesa. Em **Ajustes → Vídeo → Tema do menu**, use esquerda e direita para experimentar as cores. Os botões de ombro L/R (LB/RB) trocam a seção. B volta um nível. Também é possível escolher em **Configurações → Vídeo** no launcher.
 
-Pressione **F1** ou **Menos + Mais** para abrir o menu do jogo. **Jogar** volta à partida ou abre o Perfil Mii; **Ajustes** tem vídeo, áudio, controles e mods. Após o login no Nextendo, ele também mostra as salas reais do MK8 e os amigos. O **menu nativo de configurações**, opcional, acrescenta uma chave inglesa ao menu principal do jogo.
+Pressione **F1** ou **Menos + Mais** para abrir o menu do jogo. **Jogar** volta à partida ou abre o Perfil Mii; **Ajustes** tem vídeo, áudio, controles e mods. Abra **Sair** no menu principal para reiniciar, voltar à tela inicial ou fechar o jogo. Cada ação pede confirmação. Após o login no Nextendo, ele também mostra as salas reais do MK8 e os amigos. O **menu nativo de configurações**, opcional, acrescenta uma chave inglesa ao menu principal do jogo.
 
 O botão **Info** do menu principal abre a janela local **How to Play**, com controles, drift, itens, assistências e modos. Feche com **Back to game** ou Esc.
 
@@ -252,4 +252,4 @@ Se o jogo travar, deixe a janela aberta e volte ao launcher com **Alt+Tab**. Use
 | Lista de amigos Steam vazia ou falta `SteamAPI_SteamFriends_v017` | Veja [DLL Steam](#salas-steam-com-amigos). |
 | `discord_unlinked` no Nextendo | Vincule o Discord à mesma conta Nextendo e tente de novo. |
 | O controle não responde | Informe o modelo e o tipo de conexão junto com o relatório de **Suporte**. |
-| Linux: **Ferramentas** diz que o Python 3.12 não foi encontrado | Desde a 0.7.1, o launcher baixa um Python 3.12 privado quando o sistema não tem um. Se o erro aparecer, confira a conexão, ou defina `MK8_PYTHON312` com o caminho de um Python 3.12 e reabra o launcher. |
+| Linux: **Ferramentas** diz que o Python 3.12 não foi encontrado | Desde a 0.7.1, o launcher baixa um Python 3.12 privado quando o sistema não tem um. Se o erro aparecer, confira a conexão, ou defina `MK8_PYTHON312` com o caminho de um Python 3.12 e reabra o launcher. O launcher também procura instalações do uv em `UV_PYTHON_INSTALL_DIR` ou `XDG_DATA_HOME/uv/python`. |

@@ -4,9 +4,13 @@
 
 A candidata 0.7.1 traz seis correções de issues abertas após a 0.7.0. As buscas do Nextendo no Windows não recebem mais como erro os avisos de rede do sistema (2618-0006). A correção do shader de sombra passa a valer para toda a família NVIDIA Maxwell. Dumps reempacotados do Booster Course Pass são identificados pelo cabeçalho. O launcher pede a atualização da build quando a zona morta não chega ao jogo. No Linux, o launcher não abre mais cinza, o Python 3.12 é instalado quando falta e a página FSR explica a geração de quadros. Ela traz também a tela dividida local experimental com 5–8 jogadores (port do mk8dx-8p), mods RomFS gerenciados pelo launcher e correções das pistas do CTGP Deluxe. Os testes automatizados passaram; faltam as conferências nas configurações afetadas. Evidências em [Nextendo](log/nextendo.md), [gráficos](log/graphics.md), [CTGP e DLC](log/ctgp-dlc.md), [controles](log/controllers.md) e [launcher](log/launcher-install.md).
 
+O menu principal do F1 tem uma opção **Sair**, com confirmação para reiniciar, voltar à tela inicial ou fechar o jogo. [Detalhes do menu](log/launcher-install.md)
+
 Esta página é o resumo atual. Investigações datadas, medições e evidências por issue ficam no [registro técnico](log/README.md). As pendências estão no [roteiro](ROADMAP.md).
 
 A instalação pelo launcher da 0.7.0 começa pelos arquivos do jogo. A ação **Preparar jogo** instala as ferramentas que faltam e compila o jogo. Uma pasta 4.0.1 extraída pode usar as fontes padrão do sistema. **Atualizar a build** reaproveita uma biblioteca de jogo compatível e verificada. Quando não for possível confirmar a compatibilidade, o launcher faz a preparação completa. Instalações novas e atualizações da 0.6.5 chegaram à tela de título no Windows e no Linux. [Validação da versão](log/releases.md#ensaio-dos-pacotes-070-2026-12-04)
+
+Os créditos do projeto e os links dos perfis estão no fim da página **Suporte**.
 
 No modo portátil, o **Suporte** mostra qual pasta mover e avisa quando os dados ficam fora dela. No Windows, **Baixar ZIP portátil** verifica o arquivo e mostra onde ele foi salvo para substituir o `Launcher.exe` manualmente. [Registro do launcher](log/launcher-install.md#modo-portátil-do-windows-no-suporte)
 

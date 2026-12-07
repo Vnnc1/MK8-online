@@ -78,6 +78,10 @@ int main(int argc,char **argv) {
         assert(mk8_stick_deadzone_percent()==atoi(argv[3]+9));
         return 0;
     }
+    if(argc==4 && !strncmp(argv[3],"aniso:",6)) {
+        assert(g_settings.anisotropy==atoi(argv[3]+6));
+        return 0;
+    }
     assert(mk8_settings_input_native());
     mk8_settings_values_context(true); mk8_settings_values_sync();
     if(argc==4 && !strncmp(argv[3],"theme:",6)) {
@@ -116,7 +120,7 @@ int main(int argc,char **argv) {
         assert(g_bind_key[BIND_ZL]==SDL_SCANCODE_SPACE && g_bind_key[BIND_ZR]==SDL_SCANCODE_LALT);
         return 0;
     }
-    assert(mk8_settings_values_count(0)==17 && mk8_settings_values_count(1)==5 && mk8_settings_values_count(2)==22);
+    assert(mk8_settings_values_count(0)==18 && mk8_settings_values_count(1)==5 && mk8_settings_values_count(2)==22);
     Mk8Setting video_row;
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,0,&video_row) && video_row.id==MK8_MENU_THEME);
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,1,&video_row) && video_row.id==MK8_MENU_ASPECT);
@@ -192,6 +196,15 @@ int main(int argc,char **argv) {
     assert(skip.id==MK8_MENU_FRAME_SKIPPING && !g_settings.frame_skipping && !strcmp(skip.value,"Off"));
     request(SETTINGS_STEP,skip.id,1);
     assert(g_settings.frame_skipping && !strcmp(find(0,"Frame skipping").value,"On"));
+    Mk8Setting af=find(0,"Anisotropic filtering");  // (#311)
+    assert(af.id==MK8_MENU_ANISOTROPY && g_settings.anisotropy==0 && !strcmp(af.value,"Game default") && af.enabled);
+    request(SETTINGS_STEP,af.id,1);
+    request(SETTINGS_STEP,af.id,1);
+    assert(g_settings.anisotropy==4 && !strcmp(find(0,"Anisotropic filtering").value,"4x"));
+    // back to the running value, so the restart checks below concern the options they change
+    request(SETTINGS_STEP,af.id,-1);
+    request(SETTINGS_STEP,af.id,-1);
+    assert(g_settings.anisotropy==0);
     Mk8Setting bloom=find(0,"Bloom");
     assert(bloom.id==MK8_MENU_BLOOM && mk8_bloom_enabled() && !strcmp(bloom.value,"On"));
     request(SETTINGS_STEP,bloom.id,1);
@@ -261,6 +274,7 @@ int main(int argc,char **argv) {
     check_tips();
     mk8_settings_values_context(false); mk8_settings_values_sync();
     assert(!find(0,"Skip intro").enabled && !find(0,"Full-speed shaders").enabled);
+    assert(!find(0,"Anisotropic filtering").enabled);  // (samplers are cached: next start, outside races)
     assert(!find(2,"Game language").enabled);
     assert(!strcmp(find(2,"Game language").help,"Exit the race to modify."));
     int language=g_settings.language;
@@ -375,12 +389,18 @@ int main(int argc,char **argv) {
                 probe.write_bytes(f'stick_deadzone = {value}\r\n'.encode())
                 subprocess.run([exe,probe,root/'missing/settings.ini',f'deadzone:{expected}'],
                                env={**env,'LARECOMP_SETTINGS':str(probe)},check=True,timeout=25)
+            # (#311) only the menu's levels are read; anything else keeps the game's own anisotropy
+            for value,expected in [('16',16), ('2',2), ('8  ',8), ('3',0), ('32',0), ('-4',0), ('x',0), ('',0)]:
+                probe.write_bytes(f'anisotropy = {value}\r\n'.encode())
+                subprocess.run([exe,probe,root/'missing/settings.ini',f'aniso:{expected}'],
+                               env={**env,'LARECOMP_SETTINGS':str(probe)},check=True,timeout=25)
             text=ini.read_text()
             self.assertIn('theme = Native',text)
             self.assertIn('aspect = ultrawide',text)
             self.assertIn('volume = 1.50',text)
             self.assertIn('split_screen_60fps = 1',text)
             self.assertIn('frame_skipping = 1',text)
+            self.assertIn('anisotropy = 0',text)
             self.assertIn('bloom = 0',text)
             self.assertIn('auto_hide_cursor = 0',text)
             self.assertIn('controller_vibration = 0',text)

@@ -12,6 +12,21 @@ Fica ligado por padrão só com `MK8_EIGHT_PLAYERS`, então o jogo com 1–4 jog
 
 Validação: `tests/test_conditional_gpu.py` (8 testes) verifica as fontes preparadas do executor e do dispositivo, compila-as com Clang 18 e executa `tests/native_conditional_gpu.c` no Mesa lavapipe. Esse teste desenha consultas de oclusão reais, copia os predicados e confere as quatro combinações de visibilidade e modo, inclusive um predicado levado para um envio posterior. O harness de oclusão em `tests/test_occlusion.py` substitui o novo ponto de entrada e passa. Cinco falhas em `test_compute_flush`, `test_descriptor_lifetime` e `test_split_race_cadence` acontecem igualmente sem esta mudança (harness só para Windows, módulo `test_native_cache` ausente). Numa build isolada do runtime Linux, `exec.c` e `device.c` compilaram com as opções de release. A ligação não foi alcançada porque `eight_players/glue.c` precisa do cabeçalho gerado junto com o código do jogo, que só a build completa produz. Ainda faltam uma build Windows e uma corrida com oito jogadores com `MK8_OCCL_GPU=0` e `=1`, na mesma pista e configuração e com `LARECOMP_VK_PROF=1` e `MK8_FRAME_TIMES=1`. As imagens das duas execuções devem ser comparadas quanto a objetos e brilhos de luz.
 
+## Filtragem anisotrópica (#311) — 06/12/2026
+
+Nova opção em Vídeo, no launcher e no menu F1: Padrão do jogo, 2x, 4x, 8x ou 16x (`anisotropy` no `mk8d.ini`).
+
+Medição numa RX 580, no Contra o Relógio em 16x: o jogo não pede anisotropia em nenhum sampler (256 de 256 pedem 0 ou 1). Por isso a pista vista de longe borra.
+
+Como funciona (`toolchain/anisotropy.py`):
+- **Nível da sessão:** é fixado quando o dispositivo Vulkan é criado, a partir da opção, do recurso `samplerAnisotropy` e do limite `maxSamplerAnisotropy` da GPU. O `game.log` registra `[mk8] anisotropic filtering 16x (asked 16x, GPU limit 16x)`.
+- **O que é elevado:** samplers com mipmap e minificação linear. Na medição foram 250 de 256.
+- **O que fica como o jogo define:** samplers sem mipmap (interface, pós-processamento), com filtro mais próximo, de sombra (com comparação), e os que já pedem mais.
+
+Como os samplers ficam em cache, a opção vale na próxima abertura do jogo. No F1 ela só pode ser alterada fora das corridas, com o mesmo aviso de reinício das outras opções desse tipo.
+
+O teste em jogo rodou a 60 FPS, com imagem correta. Na reta de largada, que tem pouca pista distante, o detalhe de bordas subiu 2,3% contra o Padrão do jogo.
+
 ## FSR no Linux parecia indisponível com geração de quadros ligada (#273)
 
 No Bazzite, com a 0.6.5 e uma Radeon 8060S, o relator compilou os provedores FSR e viu apenas Bilinear e FSR 1 nas Configurações. No Linux, essa lista sempre esconde FSR 3, FSR 4 e DLSS, e o botão ao lado leva à página FSR, onde a escolha é feita. O `game.log` mostrou a geração de quadros FSR 3 ativa e `MK8_FSR_FG is set: the FSR upscaler stays off`. Com a geração de quadros ligada, o runtime usa a imagem nativa e desliga a ampliação. A 8060S é RDNA 3.5, então o FSR 4 não estaria disponível de qualquer forma.

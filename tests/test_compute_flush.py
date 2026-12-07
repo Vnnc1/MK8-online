@@ -80,6 +80,8 @@ int main(int argc, char **argv) {
             track = between(text, '// MK8 (toolchain/compute_flush.py): guest memory written', 'static void gpu_read_clear(void) {')
             readers = between(text, '// MK8: CPU copies at a command boundary', 'static void dispatch_compute(')
             draw = between(text, '// Vertex streams and indices the draw binds in place', 'static void draw(CmdRec *r, bool indexed) {')
+            # (pipeline_key_cache.py puts its key cache right before draw(); it has its own tests)
+            draw = draw.split('// pipe_revision covers every ExecState input read by pipe_key', 1)[0]
             fixture = r'''
 #include <stdbool.h>
 #include <stdint.h>

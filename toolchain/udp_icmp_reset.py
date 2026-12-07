@@ -26,8 +26,12 @@ def prepare(runtime):
         if (!hsock_would_block(e) || nb) {
             if (got) { result_len(resp, (int32_t)got, 0, 0); return; }''', '''        int e = hsock_errno();
         if (s->type == 2 && mk8_udp_icmp_error(e)) {
-            // (an ICMP report for an earlier datagram: no data was lost, read the next one)
-            if (bsd_trace()) LOG("[bsd] recv %d: ICMP report %d dropped\\n", fd, e);
+            // (an ICMP report for an earlier datagram: no data was lost, read the next one). The first ones are
+            // logged without LARECOMP_TRACE_BSD, so a report ZIP shows whether a mid-race drop met them (#141, #146).
+            static _Atomic unsigned mk8_icmp_dropped;
+            unsigned dropped = atomic_fetch_add(&mk8_icmp_dropped, 1) + 1;
+            if (bsd_trace() || dropped <= 8 || (dropped & (dropped - 1)) == 0)
+                LOG("[bsd] recv %d: ICMP report %d dropped (%u so far)\\n", fd, e, dropped);
             continue;
         }
         if (!hsock_would_block(e) || nb) {

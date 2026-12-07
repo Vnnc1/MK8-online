@@ -9,9 +9,20 @@ use std::{
 };
 
 const VERSION: &str = "3.12.16";
+/// The pinned archive for the launcher's own architecture (sizes and hashes from the release's SHA256SUMS,
+/// checked against the downloaded files). AArch64 Linux: #309.
+#[cfg(not(target_arch = "aarch64"))]
 const SHA256: &str = "9c494efad4224aa6f6ed2e0083ff26abd2a743c6698451fd99758974b453a617";
+#[cfg(not(target_arch = "aarch64"))]
 const BYTES: u64 = 34_760_539;
+#[cfg(not(target_arch = "aarch64"))]
 const URL: &str = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz";
+#[cfg(target_arch = "aarch64")]
+const SHA256: &str = "75e8448caee1ad84d8ed3b923e7f48046da746b5f944acc9ff0834b5d27d4f67";
+#[cfg(target_arch = "aarch64")]
+const BYTES: u64 = 29_468_926;
+#[cfg(target_arch = "aarch64")]
+const URL: &str = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz";
 
 /// Where the private interpreter lives once installed.
 pub fn interpreter(root: &Path) -> PathBuf {
@@ -157,5 +168,19 @@ mod tests {
             .ends_with("local/cpython-3.12.16-standalone/python/bin/python3.12"));
         assert!(install(Path::new("relative")).is_err());
         fs::remove_dir_all(local).unwrap();
+    }
+
+    #[test]
+    fn archive_matches_the_launcher_architecture() {
+        let arch = if cfg!(target_arch = "aarch64") {
+            "aarch64"
+        } else {
+            "x86_64"
+        };
+        assert!(URL.contains(&format!(
+            "%2B20261201-{arch}-unknown-linux-gnu-install_only_stripped"
+        )));
+        assert_eq!(SHA256.len(), 64);
+        assert!(BYTES > 20_000_000);
     }
 }

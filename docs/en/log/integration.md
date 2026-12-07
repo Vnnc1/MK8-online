@@ -371,3 +371,9 @@ Native launcher (2026-11-06): 16 Rust tests (4 new ones run the sequence of tool
 Existing coverage: geometry/GLB and persistence, profiles/manifests, transport, API/browser, ABI layouts, hooks by hash, video events, texture lifetime/update and TLD4S→GLSL→SPIR-V translation. The SDK's private test accepts 62,208 editor combinations and rejects an invalid field; this validates CharInfo, not the model in the game.
 
 Prioritized pending items for publication: [docs/ROADMAP.md](../ROADMAP.md). The user's current priority: create and edit Miis and integrate their 3D models into native and online MK8 on the fix-chore branch. The VRAM investigation remains pending. Track active and reserved memory, frame time and image integrity in prolonged sessions. Multiplayer remains pending on two machines and over the internet with a public relay, including more than four real games. Lighting/frametime/clock, full race qualification and integration of Mii models remain pending. Do not broaden versions, DLC, platforms or frequencies before qualifying this path. Update this file with new evidence; avoid keeping a duplicate diary of each boot.
+
+## Repacked Booster Course Pass archive sizes (#257)
+
+The reported package listed the Booster Course Pass ticket and the two expected types of content files. Its archives did not pass the original size filter. A local copy with 512 bytes of padding on its metadata NCA reproduced the rejection on 0.7.0. The new bounded two-entry fallback passed the native title, metadata and integrity checks and matched both extracted RomFS hashes. The reporter's exact package remains untested.
+
+The conflict resolution retains the broader upstream fallback and the native tool’s diagnostics. Tests cover a two-entry package with changed sizes, rejection of mismatched RomFS data and a fresh-dump hint for a known DLC package that exceeds the member limit.

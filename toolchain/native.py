@@ -3,6 +3,7 @@ import concurrent.futures
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import shutil
@@ -14,12 +15,28 @@ ROOT = Path(__file__).resolve().parents[1]
 # The launcher shares one tool folder between its unpacked versions (no junction: WinError 448).
 TOOLS = Path(os.environ.get('MK8_NATIVE_TOOLS') or ROOT / 'local/native-tools')
 WINDOWS = os.name == 'nt'
-TARGET = 'x86_64-windows-gnu' if WINDOWS else 'x86_64-linux-gnu'
-GAME_ABI_ID = 'dev' if WINDOWS else 'mk8-linux-x86_64-v1'
+
+
+def build_target(windows, machine):
+    """The game code's host target: (target, flags, game ABI id, CPU level, extra Linux code-model flags).
+
+    Linux builds the game code for the machine it runs on: x86-64, or AArch64 (#309). The generated C keeps the portable
+    FP/SIMD lowering (profile "simd": "c") on both, so the same guest patches apply; only the host target changes.
+    Windows stays x86-64 (Windows on ARM runs it under emulation).
+    """
+    if windows:
+        return 'x86_64-windows-gnu', ['-target', 'x86_64-windows-gnu', '-mcpu=x86_64_v2'], 'dev', 'x86-64-v2', []
+    arch = 'aarch64' if machine.lower() in ('aarch64', 'arm64') else 'x86_64'
+    level = 'armv8-a' if arch == 'aarch64' else 'x86-64-v2'
+    # The x86-64 game library is linked with the large code model. AArch64's default model already reaches +-4 GB
+    # from PC-relative code, far more than the ~120 MB of game code, and clang refuses the large model with -fPIC there.
+    model = ['-mcmodel=large'] if arch == 'x86_64' else []
+    return arch + '-linux-gnu', ['--target=' + arch + '-linux-gnu', '-march=' + level], f'mk8-linux-{arch}-v1', level, model
+
+
+TARGET, TARGET_FLAGS, GAME_ABI_ID, CPU_LEVEL, LINUX_CODE_MODEL = build_target(WINDOWS, platform.machine())
 DEFAULT_COMPILER = (TOOLS / 'zig-x86_64-windows-0.17.0/zig.exe' if WINDOWS
                     else Path(shutil.which('clang') or 'clang'))
-TARGET_FLAGS = (['-target', TARGET, '-mcpu=x86_64_v2'] if WINDOWS
-                else ['--target=' + TARGET, '-march=x86-64-v2'])
 
 
 def cc(compiler=DEFAULT_COMPILER, cpp=False):
@@ -197,7 +214,7 @@ def compile_modules(source, generated, output, modules, compiler=DEFAULT_COMPILE
     output.mkdir(parents=True, exist_ok=True)
     headers = {str(p.relative_to(source)): digest(p) for p in sorted((source/'runtime').rglob('*.h'))}
     identity = hashlib.sha256(json.dumps({'headers': headers, 'compiler': digest(compiler)}, sort_keys=True).encode()).hexdigest()
-    flags = [*TARGET_FLAGS, *([] if WINDOWS else ['-fPIC', '-mcmodel=large', '-DGAMELIB_ID="'+GAME_ABI_ID+'"']), optimization, '-fno-strict-aliasing',
+    flags = [*TARGET_FLAGS, *([] if WINDOWS else ['-fPIC', *LINUX_CODE_MODEL, '-DGAMELIB_ID="'+GAME_ABI_ID+'"']), optimization, '-fno-strict-aliasing',
              '-Wno-return-type', '-Wno-unused-label', '-D_FILE_OFFSET_BITS=64', '-I' + str(source/'runtime')]
     if optimization != '-O0':
         flags.append('-g0')

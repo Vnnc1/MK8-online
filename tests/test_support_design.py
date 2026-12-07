@@ -102,6 +102,20 @@ class SupportDesignTests(unittest.TestCase):
                                     headers={'X-MK8-Token':self.token}, data={'url':targets[0]})
         self.assertIn('prévia web', refused.json()['error'])
 
+    def test_credits_live_on_support_and_open_in_browser(self):
+        page = self.page
+        credits = page.locator('#support #support-credits')
+        expect(credits.get_by_role('heading', name='Créditos')).to_be_visible()
+        expect(page.locator('#play #support-credits')).to_have_count(0)
+        expect(credits.get_by_role('link')).to_have_count(9)
+        link = credits.get_by_role('link', name='Gohanlevi7')
+        target = 'https://github.com/Gohanlevi7'
+        page.context.route(target, lambda route: route.fulfill(body='Contributor'))
+        with page.expect_popup() as popup:
+            link.click()
+        expect(popup.value).to_have_url(target)
+        popup.value.close()
+
     def test_report_zip_draft_export_and_reviewed_github_link(self):
         page = self.page
         endpoint = self.url+'/api/report/download'

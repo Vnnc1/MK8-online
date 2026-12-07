@@ -2,6 +2,27 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Sair no menu principal do F1 (#313) — 06/12/2026
+
+Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.
+
+## Linux em ARM64 (#309) — 06/12/2026
+
+**Etapa 1: a toolchain.** No Linux, o código do jogo é compilado na própria máquina pelo clang do sistema, e o alvo era fixo em x86-64. O `toolchain/native.py` agora escolhe o alvo pela arquitetura (`build_target`): em AArch64 usa `--target=aarch64-linux-gnu -march=armv8-a` e o identificador de ABI `mk8-linux-aarch64-v1`, para que uma biblioteca x86-64 nunca seja carregada no ARM e vice-versa. Usa também o modelo de código padrão, porque o clang recusa `-mcmodel=large` com `-fPIC` no AArch64, e o padrão alcança ±4 GB, contra ~120 MB de código do jogo. A sonda do `scripts/setup-linux.py` segue a mesma regra. Windows e Linux x86-64 não mudam: a biblioteca do jogo da bateria foi preservada.
+
+Por que é viável:
+- O runtime de base já roda em ARM64. O upstream é desenvolvido primeiro no macOS Apple Silicon, trata páginas de até 16 KB (`PLAT_PAGE`) e lê registradores AArch64 nas falhas.
+- O `runtime/mk8` e os patches da toolchain não usam nada específico de x86.
+- O código gerado continua com o SIMD portável (`"simd": "c"`), sobre o qual os patches do guest foram escritos. O modo `asm` do upstream seria mais rápido no ARM, mas quebraria essas âncoras.
+
+Limites conhecidos, ainda sem teste em hardware:
+- A janela do jogo fica em 0x7000000000. Em kernels com espaço de 39 bits (Raspberry Pi OS com páginas de 4 KB), ela pode colidir com bibliotecas, e o jogo mostra "can't reserve the game's memory window".
+- O DLSS não existe para ARM.
+
+**Etapa 2: o launcher.** Em Linux sem Python 3.12, um launcher AArch64 instala o CPython 3.12.16 standalone ARM64 da mesma release fixada (SHA-256 `75e8448c…4f67`, 29.468.926 bytes, conferidos contra o arquivo baixado). O DLSS e o FSR pronto são componentes só do Windows, então nada errado é baixado no ARM.
+
+Próxima etapa: os pacotes (AppImage/tar) com o runner ARM do CI. Publicar binários exige primeiro um teste em hardware real.
+
 ## Aviso quando o DLSS/FSR não amplia a imagem
 
 O runtime só aplica FSR 3, FSR 4 ou DLSS quando a tela é maior que a resolução interna. Caso contrário, registra `display ... is smaller than render ...: not an upscale`, como no log da #303 (render 1920x1080 numa janela de 1280x720). O launcher aceitava essa combinação sem aviso. Agora mostra um aviso abaixo da ampliação em dois casos. Com resolução fixa (1x a 4x) igual ou maior que a altura da tela, avisa que a ampliação não tem efeito. Com resolução "Igual à tela", avisa que ela só suaviza as bordas. Nos dois casos, sugere 50% ou 75%. FSR 1, o padrão, nunca mostra o aviso. Teste: `test_upscaler_hint_flags_resolutions_without_upscaling`.
@@ -440,6 +461,12 @@ As prévias de Bloom em 16:9 usam duas capturas em 1280 × 720 de Contra o Reló
 O launcher adapta os diagramas de controle, o controle único de volume e a prévia fixa em janelas largas da [PR #277](https://github.com/Vnnc1/MK8-online/pull/277), de Gohanlevi7. O controle de volume tem passos de 1% e preserva o valor exato ao salvar outra preferência. A barra de salvamento ocupa um espaço abaixo da rolagem. Ao fechar ou reiniciar o jogo, o launcher lê os valores gravados e mantém rascunhos para as opções que o jogo não alterou.
 
 As configurações do jogo têm descrições curtas e cada grupo de mapeamento explica como capturar o comando. Jogar usa o mesmo estilo de título para os três interruptores de conteúdo adicional. O seletor de Miis pede confirmação pelo nome. Ao excluir o Mii ativo, o launcher seleciona o primeiro perfil restante ou abre a criação se a biblioteca estiver vazia. A operação verifica a pasta do perfil e preserva os saves e os recursos compartilhados de Mii.
+
+Os créditos do projeto passaram de Jogar para o fim da página Suporte. Os links dos contribuidores usam o mesmo mecanismo de links da comunidade.
+
+## Python 3.12 no Linux com uv
+
+O launcher procura um Python 3.12 de 64 bits no diretório gerenciado do uv, incluindo `UV_PYTHON_INSTALL_DIR` e um `XDG_DATA_HOME` absoluto. Quando não encontra um interpretador adequado, a preparação baixa ou reaproveita o Python independente verificado de fix-chore.
 
 ## Mods RomFS no Windows e escolha de início com o Nextendo
 

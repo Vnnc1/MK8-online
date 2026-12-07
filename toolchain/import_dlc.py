@@ -168,11 +168,13 @@ def stage_repacked(stream, index, stage, missing):
         return
     titles = package_titles(index)
     found = f" O pacote contém: {titles}." if titles else ""
+    has_dlc_ticket = f"{TITLE:016x}" in titles.lower()
+    hint = ("Extraia uma nova cópia do Booster Course Pass do seu console." if has_dlc_ticket else
+            "Selecione o arquivo da DLC, não o do jogo ou da atualização.")
     unsupported = ValueError(f"DLC: falta o arquivo {missing} (ou a variante .ncz) no NSP/NSZ do Booster Course Pass "
-                             f"{TITLE:016X} v65536, e nenhum conteúdo equivalente foi encontrado.{found} "
-                             "Selecione o arquivo da DLC, não o do jogo ou da atualização.")
+                             f"{TITLE:016X} v65536, e nenhum conteúdo equivalente foi encontrado.{found} {hint}")
     # Only tickets of other titles: the player selected the game or the update.
-    if titles and f"{TITLE:016x}" not in titles.lower():
+    if titles and not has_dlc_ticket:
         log_package_members(index)
         raise unsupported
     # (#257) Other dumpers re-encrypt or pad the NCAs to other sizes. Give every small NCA to the native tool:

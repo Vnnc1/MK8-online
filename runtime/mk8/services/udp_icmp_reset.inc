@@ -2,6 +2,7 @@
 // PIA lowers IP_TTL on its NAT probes. ICMP "time exceeded" then surfaces as WSAENETRESET and "port
 // unreachable" as WSAECONNRESET on the next recvfrom. The game treats that as a broken matchmaking socket
 // and stops with error 2618-0006 (#252, #271, #303). Turn both reports off and drop any that still arrive.
+#include <stdatomic.h>
 #ifdef _WIN32
 #ifndef IOC_VENDOR
 #define IOC_VENDOR 0x18000000

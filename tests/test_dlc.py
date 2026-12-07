@@ -326,6 +326,17 @@ class DlcImportTests(unittest.TestCase):
                 self.assertIn("c" * 32 + ".ncz", log.getvalue())
                 self.assertNotIn(".tik", log.getvalue())
 
+                # A two-entry repack can change the container sizes while preserving its RomFS.
+                resized = {("c" * 32 + ".nca").encode(): header + body + b"padding",
+                           ("d" * 32 + ".cnmt.nca").encode(): b"M" * 4096}
+                package_path.write_bytes(package(resized))
+                staged.clear()
+                import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
+                self.assertEqual(staged, {name.decode(): data for name, data in resized.items()})
+                (authored / "contents.dat").write_bytes(b"unverified")
+                with self.assertRaisesRegex(ValueError, "arquivo não corresponde ao perfil"):
+                    import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
+
     def test_repack_with_other_sizes_goes_to_the_native_tool_by_header(self):
         # (#257) A BCP package whose cnmt and data NCAs have other sizes than the pinned ones.
         with tempfile.TemporaryDirectory() as temporary:
@@ -387,6 +398,14 @@ class DlcImportTests(unittest.TestCase):
                 package_path.write_bytes(package({("9" * 32 + ".nca").encode(): b"D" * 5000,
                                                   b"0100152000022800000000000000000a.tik": b"ticket da atualizacao"}))
                 with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "não o do jogo"):
+                    import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
+                self.assertEqual(staged, {})
+
+                # A DLC ticket in an oversized member set gets the fresh-dump hint.
+                too_many = {f"{i:032x}.nca".encode(): b"D" * 5000 for i in range(import_dlc.REPACK_LIMIT + 1)}
+                too_many[b"0100152000023001000000000000000a.tik"] = b"ticket autoral"
+                package_path.write_bytes(package(too_many))
+                with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "Extraia uma nova cópia"):
                     import_dlc.install(package_path, root / "fixture.keys", local, reinstall=True)
                 self.assertEqual(staged, {})
 

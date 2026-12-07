@@ -2,6 +2,27 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Quit on the main F1 menu (#313) — 2026-12-06
+
+Quit is below Settings in the native F1 menu and in the fallback sidebar. The three actions still require confirmation and save settings before exiting. In the Windows 4.0.1 runtime, scripted input opened the new row, cancelled the desktop confirmation and returned focus to Quit. With the private menu layout omitted from an isolated copy, the fallback also exposed the three actions. Ten compiled regressions passed, including confirmation, failed saves, and keyboard, controller and pointer navigation.
+
+## Linux on ARM64 (#309) — 2026-12-06
+
+**Step 1: the toolchain.** On Linux the game code is compiled on the player's machine by the system clang, and the target was fixed to x86-64. `toolchain/native.py` now picks the target from the architecture (`build_target`): on AArch64 it uses `--target=aarch64-linux-gnu -march=armv8-a` and the ABI id `mk8-linux-aarch64-v1`, so an x86-64 game library is never loaded on ARM, or the reverse. It also uses the default code model, because clang refuses `-mcmodel=large` with `-fPIC` on AArch64, and the default reaches ±4 GB against ~120 MB of game code. The `scripts/setup-linux.py` probe follows the same rule. Windows and Linux x86-64 are unchanged: the battery's game library was preserved.
+
+Why it is feasible:
+- The base runtime already runs on ARM64. Upstream is developed first on macOS Apple silicon, handles pages up to 16 KB (`PLAT_PAGE`) and reads AArch64 registers on faults.
+- `runtime/mk8` and the toolchain patches use nothing x86-specific.
+- The generated code keeps the portable SIMD lowering (`"simd": "c"`), which the guest patches are written against. Upstream's `asm` mode would be faster on ARM but would break those anchors.
+
+Known limits, not yet tested on hardware:
+- The game window sits at 0x7000000000. On kernels with a 39-bit address space (Raspberry Pi OS with 4 KB pages) it can collide with libraries, and the game shows "can't reserve the game's memory window".
+- DLSS does not exist for ARM.
+
+**Step 2: the launcher.** On Linux without Python 3.12, an AArch64 launcher installs the ARM64 standalone CPython 3.12.16 from the same pinned release (SHA-256 `75e8448c…4f67`, 29,468,926 bytes, checked against the downloaded file). DLSS and prebuilt FSR are Windows-only components, so nothing wrong is downloaded on ARM.
+
+Next step: the packages (AppImage/tar) on CI's ARM runner. Publishing binaries first needs a test on real hardware.
+
 ## Notice when DLSS/FSR does not upscale
 
 The runtime only applies FSR 3, FSR 4 or DLSS when the display is larger than the internal resolution. Otherwise it logs `display ... is smaller than render ...: not an upscale`, as in the #303 log (1920x1080 render in a 1280x720 window). The launcher accepted that combination without a notice. It now shows a notice under the upscaler in two cases. With a fixed resolution (1x to 4x) at or above the screen height, it says upscaling has no effect. With "Match display", it says upscaling only smooths edges. In both cases it suggests 50% or 75%. FSR 1, the default, never shows the notice. Test: `test_upscaler_hint_flags_resolutions_without_upscaling`.
@@ -429,6 +450,12 @@ The 16:9 Bloom previews use two 1280 × 720 Time Trial captures supplied by the 
 The launcher adapts Gohanlevi7’s controller diagrams, single volume slider and sticky desktop preview from [PR #277](https://github.com/Vnnc1/MK8-online/pull/277). The volume slider has 1% steps and keeps the exact saved volume when saving an unrelated setting. The save bar occupies its own space below the scrolling settings. On game exit or restart, the launcher reloads the saved values and retains drafts for settings the game did not change.
 
 Game settings have short descriptions and each bindings group explains how to capture input. Play uses the same heading style for the three add-on switches. The Mii selector confirms deletion by name. Deleting the active Mii selects the first remaining saved profile or opens creation when the library is empty. The operation validates the target profile folder and leaves game saves and shared Mii resources in place.
+
+The project credits moved from Play to the bottom of Support. The same contributor links open through the launcher’s community link handler.
+
+## Linux Python 3.12 with uv
+
+The launcher searches for a 64-bit Python 3.12 in uv’s managed install directory, including `UV_PYTHON_INSTALL_DIR` and an absolute `XDG_DATA_HOME`. When no suitable interpreter is present, setup downloads or reuses the verified standalone Python supported by fix-chore.
 
 ## Windows RomFS mods and the Nextendo launch choice
 

@@ -617,6 +617,25 @@ class SettingsModulesTests(unittest.TestCase):
         expect(skip).to_be_checked()
         self.assertIn('frame_skipping = 1', (self.local/'user-no-mii/mk8d.ini').read_text())
 
+    def test_anisotropic_filtering_defaults_to_the_game_and_survives_reload(self):  # (#311)
+        page = self.page
+        page.locator('#language').select_option('en')
+        level = page.locator('#config-field-anisotropy')
+        expect(level).to_have_value('0')
+        expect(level.locator('option')).to_have_text(['Game default', '2x', '4x', '8x', '16x'])
+        level.select_option('8')
+        with page.expect_response(lambda r: r.url.endswith('/api/settings') and r.request.method == 'POST') as response:
+            page.locator('#settings-save').click()
+        self.assertTrue(response.value.json()['ok'])
+        page.reload()
+        expect(page.locator('#config-field-anisotropy')).to_have_value('8')
+        ini = self.local/'user-no-mii/mk8d.ini'
+        self.assertIn('anisotropy = 8', ini.read_text())
+        # a level the runtime would not read shows as the game default
+        ini.write_text(ini.read_text().replace('anisotropy = 8', 'anisotropy = 3'))
+        page.reload()
+        expect(page.locator('#config-field-anisotropy')).to_have_value('0')
+
     def test_bloom_reads_and_writes_the_shared_ini(self):
         page = self.page
         bloom = page.locator('#config-field-bloom')

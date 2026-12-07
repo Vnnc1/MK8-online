@@ -2,6 +2,15 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Views de attachments em paralelo (`toolchain/view_batch.py`) — não portado (06/12/2026)
+
+O `view_batch.py` cria em paralelo as image views de cada pass. Ele foi medido em 1,19 s no primeiro quadro de corrida (2.221 views a ~0,95 ms cada, no Linux), e está desligado desde #104/#105. Medição nesta RX 580 (Windows, `LARECOMP_VK_PROF=1`, contra o relógio):
+- 2.041 views criadas na entrada da pista;
+- o quadro mais longo levou 295 ms: 130 ms de execução, que contém todas as views, mais 126 ms de prefetch;
+- portanto, menos de 0,064 ms por view.
+
+O ganho aqui seria de poucas dezenas de ms, com o risco de threads de trabalho criando as cópias R32 da sombra (#105). Não foi portado. O custo alto por view parece específico do driver onde foi medido. Se um relatório de entrada de pista mostrar "views created" alto com `cpu exec` alto, reabra esta decisão.
+
 ## Memória do processo crescendo por pista (#206) — 05–06/12/2026
 
 **Medição (RX 580, runtime 0.7.1, GP de 4 corridas, `MK8_TRACE_VRAM=1`).** A memória privada vai de 4,4 para 6,5–6,7 GB e o working set de 2,4 para 3,6 GB. O crescimento acontece em degraus na carga de cada pista nova e fica estável durante a corrida. O rastreio agora divide a memória comprometida por dono:

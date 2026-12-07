@@ -112,11 +112,16 @@ static void check_native_pages() {
 static void check_quit_back() {
     closed=false;
     native_frame();
-    press(ImGuiKey_Q);  // Play wraps back to Settings.
-    click("Quit");
+    press(ImGuiKey_Q);  // Play wraps to the top-level Quit page.
+    visible("Quit to Desktop");
     for (bool use_nes : {false,true}) {
         nes=use_nes;
         closed=false;
+        click("Quit to Desktop");
+        visible("Yes, quit to Desktop");
+        press(ImGuiKey_Q);
+        assert(mk8_quit_choice==0 && native_frame().find("Quit to Desktop")==std::string::npos);
+        press(ImGuiKey_GamepadR1);
         click("Quit to Desktop");
         visible("Yes, quit to Desktop");
         ImGuiKey key=use_nes ? ImGuiKey_GamepadFaceRight : ImGuiKey_Escape;

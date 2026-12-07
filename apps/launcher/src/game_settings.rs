@@ -171,6 +171,13 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
     if values["resolution"] == "67%" {
         values["resolution"] = json!("75%");
     }
+    // (#311) The runtime reads only these levels; anything else is the game's own anisotropy.
+    if !matches!(
+        values["anisotropy"].as_str(),
+        Some("0" | "2" | "4" | "8" | "16")
+    ) {
+        values.insert("anisotropy".into(), json!("0"));
+    }
     if !values["camera_distance"]
         .as_str()
         .is_some_and(valid_camera_distance)

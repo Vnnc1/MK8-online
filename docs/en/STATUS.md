@@ -4,9 +4,13 @@
 
 The 0.7.1 candidate brings six fixes for issues opened after 0.7.0. Nextendo searches on Windows no longer receive the system's network notices as errors (2618-0006). The shadow shader fix now covers the whole NVIDIA Maxwell family. Repacked Booster Course Pass dumps are identified by header. The launcher asks for a build update when the dead zone would not reach the game. On Linux the launcher no longer opens gray, Python 3.12 is installed when missing, and the FSR page explains frame generation. It also brings experimental 5–8-player local split screen (port of mk8dx-8p), RomFS mods managed from the launcher, and CTGP Deluxe course fixes. The automated tests passed; checks on the affected setups are still pending. Evidence in [Nextendo](log/nextendo.md), [graphics](log/graphics.md), [CTGP and DLC](log/ctgp-dlc.md), [controllers](log/controllers.md) and [launcher](log/launcher-install.md).
 
+The main F1 menu has a **Quit** row with confirmation for restarting, returning to the start screen, and quitting to desktop. [Menu details](log/launcher-install.md)
+
 This page is the current summary. Dated investigations, measurements and per-issue evidence are kept in the [technical log](log/README.md). Open work is tracked in the [roadmap](ROADMAP.md).
 
 Launcher setup in 0.7.0 starts with game files. One **Prepare game** action installs any missing tools and builds the game. An extracted 4.0.1 folder can use the default system fonts. **Update build** reuses a verified compatible game library and falls back to full preparation when compatibility cannot be established. Fresh preparation and upgrades from 0.6.5 reached the title screen on Windows and Linux. [Release validation](log/releases.md#070-package-rehearsal-2026-12-04)
+
+The project credits and profile links are at the bottom of **Support**.
 
 In portable mode, **Support** shows the folder to move and flags data stored outside it. On Windows, **Download portable ZIP** verifies the archive and shows where it was saved for manual replacement of `Launcher.exe`. [Launcher log](log/launcher-install.md#windows-portable-mode-in-support)
 

@@ -426,6 +426,18 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             self.assertFalse(candidate['direct_lan_guest_supported'])
             self.assertTrue(candidate['dlc_supported'])
             self.assertTrue(candidate['pack_supported'])  # (runtime/mk8/support/romfs_overlay.c)
+            # the new runtime must still load the kept game library, as in the launcher's runtime update
+            def rejected(command, *args, **kwargs):
+                if '--check-game-library' in map(str, command):
+                    raise pipeline.subprocess.CalledProcessError(1, command)
+                return dependencies(command, *args, **kwargs)
+            before = (local/'candidate.json').read_text()
+            with (patch('host.build_host', return_value=exe),
+                  patch.object(pipeline.subprocess, 'run', side_effect=rejected),
+                  patch('settings_layout.prepare', return_value=layout)):
+                with self.assertRaisesRegex(ValueError, 'preparação completa'):
+                    pipeline.refresh_runtime(local)
+            self.assertEqual((local/'candidate.json').read_text(), before)
 
     def test_update_requires_a_matching_receipt_unchanged_game_and_a_working_loader(self):
         from host import GAME_NAME, HOST_NAME, WINDOWS

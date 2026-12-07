@@ -12,6 +12,21 @@ It is on by default only with `MK8_EIGHT_PLAYERS`, so 1–4 player play is uncha
 
 Validation: `tests/test_conditional_gpu.py` (8 tests) checks the prepared executor and device sources, compiles them with Clang 18, and runs `tests/native_conditional_gpu.c` on Mesa lavapipe. That test draws real occlusion queries, copies the predicates and checks the four visibility/mode combinations, including a predicate carried into a later submission. The occlusion harness in `tests/test_occlusion.py` stubs the new entry point and passes. Five failures in `test_compute_flush`, `test_descriptor_lifetime` and `test_split_race_cadence` happen identically without this change (Windows-only harness, missing `test_native_cache` module). In an isolated Linux runtime build, `exec.c` and `device.c` compiled with the release flags. The link was not reached because `eight_players/glue.c` needs the header generated with the game code, which only the full build produces. A Windows build and a matching eight-player race with `MK8_OCCL_GPU=0` and `=1` are still needed, with the same track and settings and `LARECOMP_VK_PROF=1` and `MK8_FRAME_TIMES=1`. Images of both runs should be compared for objects and light glows.
 
+## Anisotropic filtering (#311) — 2026-12-06
+
+New Video option in the launcher and the F1 menu: Game default, 2x, 4x, 8x or 16x (`anisotropy` in `mk8d.ini`).
+
+Measured on an RX 580, in Time Trial at 16x: the game asks for no anisotropy on any sampler (256 of 256 ask for 0 or 1). That is why the road blurs in the distance.
+
+How it works (`toolchain/anisotropy.py`):
+- **Session level:** fixed when the Vulkan device is created, from the option, the GPU's `samplerAnisotropy` feature and its `maxSamplerAnisotropy` limit. `game.log` records `[mk8] anisotropic filtering 16x (asked 16x, GPU limit 16x)`.
+- **What is raised:** mipmapped samplers with linear minification. In the measurement that was 250 of 256.
+- **What keeps the game's settings:** samplers without mipmaps (UI, post-processing), with nearest filtering, for shadows (with comparison), and those that already ask for more.
+
+Because samplers are cached, the option applies the next time the game starts. In F1 it can only be changed outside races, with the same restart notice as the other options of that kind.
+
+The in-game test ran at 60 FPS with a correct image. On the start straight, which has little distant road, edge detail rose 2.3% against Game default.
+
 ## Linux FSR looked unavailable with frame generation on (#273)
 
 On Bazzite with 0.6.5 and a Radeon 8060S, the reporter built the FSR providers and saw only Bilinear and FSR 1 in Settings. On Linux that list always hides FSR 3, FSR 4 and DLSS, and the button next to it opens the FSR page, where the choice is made. `game.log` showed FSR 3 frame generation active and `MK8_FSR_FG is set: the FSR upscaler stays off`. With frame generation on, the runtime uses the native image and turns upscaling off. The 8060S is RDNA 3.5, so FSR 4 would not be available in any case.

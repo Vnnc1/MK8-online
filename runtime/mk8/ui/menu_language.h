@@ -29,22 +29,24 @@ static inline const char *const *mk8_theme_labels(Mk8MenuLanguage language) {
 static const Mk8MenuLabel mk8_theme_title={"Menu theme","Tema do menu","Tema del menú"};
 static const Mk8MenuLabel mk8_theme_help={"Changes the menu and notifications.","Altera o menu e as notificações.","Cambia el menú y las notificaciones."};
 
-enum Mk8MenuPage { MENU_PLAY, MENU_NEXTENDO, MENU_SOCIAL, MENU_SETTINGS, MENU_PAGE_COUNT };
+enum Mk8MenuPage { MENU_PLAY, MENU_NEXTENDO, MENU_SOCIAL, MENU_SETTINGS, MENU_EXIT, MENU_PAGE_COUNT };
 static const Mk8MenuLabel mk8_menu_pages[MENU_PAGE_COUNT] = {
     {"Play","Jogar","Jugar"}, {"Nextendo","Nextendo","Nextendo"}, {"Social","Social","Social"},
-    {"Settings","Ajustes","Ajustes"}
+    {"Settings","Ajustes","Ajustes"}, {"Quit","Sair","Salir"}
 };
-enum { HOME_PLAY, HOME_NEXTENDO, HOME_SETTINGS, HOME_COUNT };
-static const enum Mk8MenuPage mk8_home_pages[HOME_COUNT]={MENU_PLAY,MENU_NEXTENDO,MENU_SETTINGS};
+enum { HOME_PLAY, HOME_NEXTENDO, HOME_SETTINGS, HOME_EXIT, HOME_COUNT };
+static const enum Mk8MenuPage mk8_home_pages[HOME_COUNT]={MENU_PLAY,MENU_NEXTENDO,MENU_SETTINGS,MENU_EXIT};
 static inline unsigned mk8_home_row(int page) {
+    if (page==MENU_EXIT) return HOME_EXIT;
     return page==MENU_SETTINGS ? HOME_SETTINGS : page==MENU_PLAY ? HOME_PLAY : HOME_NEXTENDO;
 }
 static const Mk8MenuLabel mk8_nx_views[]={{"Rooms","Salas","Salas"},{"Friends","Amigos","Amigos"}};
 
-enum Mk8MenuGroup { MENU_QUICK, MENU_VIDEO, MENU_AUDIO, MENU_CONTROLS, MENU_ACCOUNT, MENU_MODS, MENU_QUIT, MENU_GROUP_COUNT };
-static const Mk8MenuLabel mk8_menu_groups[MENU_GROUP_COUNT] = {
+enum Mk8MenuGroup { MENU_QUICK, MENU_VIDEO, MENU_AUDIO, MENU_CONTROLS, MENU_ACCOUNT, MENU_MODS,
+    MENU_SETTINGS_GROUP_COUNT, MENU_QUIT=MENU_SETTINGS_GROUP_COUNT };
+static const Mk8MenuLabel mk8_menu_groups[MENU_SETTINGS_GROUP_COUNT] = {
     {"Quick settings","Rápidos","Ajustes rápidos"}, {"Video","Vídeo","Vídeo"}, {"Audio","Áudio","Audio"},
-    {"Controls","Controle","Controles"}, {"Account","Conta","Cuenta"}, {"Mods","Mods","Mods"}, {"Quit","Sair","Salir"}
+    {"Controls","Controle","Controles"}, {"Account","Conta","Cuenta"}, {"Mods","Mods","Mods"}
 };
 
 static inline const char *mk8_menu_save_error(void) {

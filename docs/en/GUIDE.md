@@ -158,7 +158,7 @@ Native is the default in-game menu theme. Neon pairs violet with teal, Glacier u
 
 Open the menu with **Home/Guide**, **Back + Start**, **F1** or the wrench. In **Settings → Video → Menu theme**, use left and right to try the colors. The shoulder buttons (L/R or LB/RB) switch sections. B goes back one level. You can also choose a theme under **Settings → Video** in the launcher.
 
-Press **F1** or **Back + Start** to open the in-game menu. **Play** resumes or opens your Mii profile; **Settings** has video, audio, controls and mods. After signing in to Nextendo, it also lists live MK8 rooms and friends. The optional **native settings menu** adds a wrench entry to the game's main menu.
+Press **F1** or **Back + Start** to open the in-game menu. **Play** resumes or opens your Mii profile; **Settings** has video, audio, controls and mods. Open **Quit** from the main menu to restart, return to the start screen, or quit to desktop. Each action asks for confirmation. After signing in to Nextendo, it also lists live MK8 rooms and friends. The optional **native settings menu** adds a wrench entry to the game's main menu.
 
 The main menu's **Info** button opens a local **How to Play** window covering controls, drifting, items, assists and modes. Close it with **Back to game** or Esc.
 
@@ -250,4 +250,4 @@ If the game freezes, leave its window open and switch back to the launcher with 
 | Steam friends list is empty or `SteamAPI_SteamFriends_v017` is missing | See [Steam DLL](#steam-rooms-with-friends). |
 | `discord_unlinked` on Nextendo | Link Discord to the same Nextendo account and try again. |
 | Controller does not respond | Include its model and connection type with the report from **Support**. |
-| Linux: **Tools** says Python 3.12 was not found | Since 0.7.1 the launcher downloads a private Python 3.12 when the system has none. If the error still appears, check the connection, or set `MK8_PYTHON312` to a Python 3.12 path and reopen the launcher. |
+| Linux: **Tools** says Python 3.12 was not found | Since 0.7.1 the launcher downloads a private Python 3.12 when the system has none. If the error still appears, check the connection, or set `MK8_PYTHON312` to a Python 3.12 path and reopen the launcher. The launcher also checks uv installs in `UV_PYTHON_INSTALL_DIR` or `XDG_DATA_HOME/uv/python`. |

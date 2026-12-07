@@ -105,6 +105,12 @@ def shared_video_controls(text, runtime):
                    'opt_choice(mk8_menu_option(MK8_MENU_UPSCALER)->label, &selected, choices.names, choices.count, 1, help)')
     omit('    static const char *aa[] =', '    opt_choice("Anti-aliasing"')
     text = replace(text, 'opt_choice("Anti-aliasing", &g_settings.antialias, aa, 2, AA_OFF,', 'mk8_video_choice(MK8_MENU_ANTIALIAS,')
+    # (#311) Anisotropic filtering, right after anti-aliasing; it applies from the next start (samplers are cached).
+    text = replace(text, '"blends only along them, so textures stay sharp. Most useful at a lower internal resolution.");\n',
+                   '"blends only along them, so textures stay sharp. Most useful at a lower internal resolution.");\n'
+                   '    mk8_video_choice(MK8_MENU_ANISOTROPY, "Keeps textures sharp on surfaces seen at a grazing angle, '
+                   'such as the road ahead. Game default keeps what each texture asks for; 2x-16x raise mipmapped '
+                   'textures to that level, up to the GPU limit. Applies from the next start.");\n')
     omit('#if defined(__APPLE__)\n    static const char *fg[]', '    opt_choice("Frame generation"')
     text = replace(text, 'opt_choice("Frame generation", &g_settings.frame_gen, fg, nfg, FRAMEGEN_OFF,', 'mk8_video_choice(MK8_MENU_FRAME_GEN,')
     text = replace(text, 'opt_action("Shader preparation", v,', 'opt_action(mk8_menu_option(MK8_MENU_SHADERS)->label, v,')
@@ -279,6 +285,7 @@ void settings_load(void) {''')
         original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "stick_deadzone = %d\\n", mk8_stick_deadzone_percent());\n    fprintf(f, "volume =')
         fields = replace(header.read_text(encoding='utf-8'), '} Settings;', '''    bool split_screen_60fps;
     bool frame_skipping;
+    int anisotropy;  // (#311) 0: each sampler's own; 2-16: raise mipmapped textures (next start)
 } Settings;
 bool mk8_split_screen_60fps_enabled(void);
 void mk8_set_split_screen_60fps(bool enabled);''')
@@ -297,8 +304,12 @@ void settings_load(void) {''')
             mk8_set_split_screen_60fps(*val == '1' && !val[1 + strspn(val + 1, " \t")]);
         else if (!strcmp(key, "frame_skipping"))
             __atomic_store_n(&g_settings.frame_skipping, *val == '1' && !val[1 + strspn(val + 1, " \\t")], __ATOMIC_RELAXED);
+        else if (!strcmp(key, "anisotropy")) {
+            int level = atoi(val);
+            g_settings.anisotropy = level == 2 || level == 4 || level == 8 || level == 16 ? level : 0;
+        }
         else if (!strcmp(key, "volume"))''')
-        original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "split_screen_60fps = %d\\n", mk8_split_screen_60fps_enabled());\n    fprintf(f, "frame_skipping = %d\\n", __atomic_load_n(&g_settings.frame_skipping, __ATOMIC_RELAXED));\n    fprintf(f, "volume =')
+        original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "split_screen_60fps = %d\\n", mk8_split_screen_60fps_enabled());\n    fprintf(f, "frame_skipping = %d\\n", __atomic_load_n(&g_settings.frame_skipping, __ATOMIC_RELAXED));\n    fprintf(f, "anisotropy = %d\\n", g_settings.anisotropy);\n    fprintf(f, "volume =')
         fields = replace(header.read_text(encoding='utf-8'), '} Settings;', '''    bool bloom;
     bool auto_hide_cursor;
     int rumble_intensity;

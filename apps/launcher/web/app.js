@@ -1659,7 +1659,7 @@ function confirmNextendo(start) {
   return viewOnly;
 }
 $("nextendo-cancel").onclick = () => $("nextendo-consent").close();
-$("community-links").onclick = document.querySelector(".play-credits").onclick = event => {
+$("community-links").onclick = $("support-credits").onclick = event => {
   const link = event.target.closest("a");
   if (!link || (!window.__TAURI_INTERNALS__ && $("community-links").dataset.native !== "true")) return;
   event.preventDefault();

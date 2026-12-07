@@ -33,6 +33,7 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
     C(RESOLUTION, VIDEO, "Internal resolution", res_mode, resolutions, resolution_values, 3, ALWAYS, "Higher values use more GPU memory.") \
     S(UPSCALER, VIDEO, "Upscaler", CHOICE, "Used below the display resolution.") \
     C(ANTIALIAS, VIDEO, "Anti-aliasing", antialias, antialias, NULL, 0, ALWAYS, "Smooth jagged edges with SMAA.") \
+    C(ANISOTROPY, VIDEO, "Anisotropic filtering", anisotropy, anisotropy, anisotropy_values, 0, ON_RESTART, "Sharper textures at angles; next start.") \
     C(FRAME_GEN, VIDEO, "Frame generation", frame_gen, framegen, NULL, 0, ALWAYS, "High refresh; game stays at 60.") \
     T(SKIP_INTRO, VIDEO, "Skip intro", skip_intro, false, ON_RESTART, "Skip logos on the next launch.") \
     S(SHADERS, VIDEO, "Shader preparation", INFO, "Prepares shaders in background.") \
@@ -79,6 +80,9 @@ static inline const Mk8MenuOption *mk8_menu_option(int id) {
     static const char *const resolutions[]={"25%","50%","75%","Match display","Dynamic","1x (1080p)","2x","3x","4x"};
     static const int resolution_values[]={RES_Q25,RES_Q50,RES_Q75,RES_MATCH,RES_DYNAMIC,1,2,3,4};
     static const char *const antialias[]={"Off","SMAA"};
+    // (#311) "Game default" keeps the anisotropy each sampler asks for; the others raise mipmapped textures to it.
+    static const char *const anisotropy[]={"Game default","2x","4x","8x","16x"};
+    static const int anisotropy_values[]={0,2,4,8,16};
     static const char *const framegen[]={"Off","120 FPS"
 #ifdef __APPLE__
         ,"120 FPS (replay)"

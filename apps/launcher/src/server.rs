@@ -3251,7 +3251,7 @@ mod tests {
     #[test]
     fn every_credit_link_can_be_opened() {
         let html = include_str!("../web/index.html");
-        let credits = &html[html.find("play-credits").unwrap()..];
+        let credits = &html[html.find("support-credits").unwrap()..];
         let credits = &credits[..credits.find("</aside>").unwrap()];
         let links: Vec<&str> = credits
             .split("href=\"")

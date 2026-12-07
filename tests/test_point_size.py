@@ -84,7 +84,7 @@ class PointSizeTests(unittest.TestCase):
 #include <math.h>
 #include <stdbool.h>
 #include <vulkan/vulkan.h>
-typedef struct { float fixed_point_size; } State;
+typedef struct { float fixed_point_size; uint64_t pipe_revision; } State;  // (pipe_revision: toolchain/pipeline_key_cache.py)
 typedef struct {float f[4];} Command;
 enum {CMD_SET_POINT_SIZE};
 static bool apply(State *s, int op, const Command *r) {

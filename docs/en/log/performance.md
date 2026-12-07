@@ -2,6 +2,15 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Parallel attachment views (`toolchain/view_batch.py`) — not ported (2026-12-06)
+
+`view_batch.py` creates each pass's image views in parallel. It was measured at 1.19 s on the first race frame (2,221 views at ~0.95 ms each, on Linux), and has been off since #104/#105. Measured on this RX 580 (Windows, `LARECOMP_VK_PROF=1`, time trial):
+- 2,041 views created at course entry;
+- the longest frame took 295 ms: 130 ms of execution, which contains all the views, plus 126 ms of prefetch;
+- so under 0.064 ms per view.
+
+The gain here would be a few tens of ms, at the risk of worker threads creating the R32 shadow copies (#105). It was not ported. The high per-view cost looks specific to the driver it was measured on. If a course-entry report shows a high "views created" count with a high `cpu exec`, reopen this decision.
+
 ## Process memory growing per course (#206) — 2026-12-05/06
 
 **Measurement (RX 580, 0.7.1 runtime, four-race Grand Prix, `MK8_TRACE_VRAM=1`).** Private memory goes from 4.4 to 6.5–6.7 GB and the working set from 2.4 to 3.6 GB. The growth comes in steps at each new course load and stays flat during races. The trace now splits committed memory by owner:

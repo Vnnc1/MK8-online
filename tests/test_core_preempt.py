@@ -100,9 +100,9 @@ int main(int argc, char **argv) {
     pthread_create(&b, NULL, high_main, NULL);
     pthread_join(a, NULL);
     pthread_join(b, NULL);
-    printf("waited %.1f ms; job ended %.1f ms after the other left; overlap %llu; flag %d\n",
+    printf("waited %.1f ms; job ended %.1f ms after the other left; overlap %llu; flag %d; got %.1f ms after the job\n",
            (high_got - high_asked) / 1e6, ((double)low_done - (double)high_left) / 1e6,
-           (unsigned long long)overlap, atomic_load(&mk8_preempt_any));
+           (unsigned long long)overlap, atomic_load(&mk8_preempt_any), ((double)high_got - (double)low_done) / 1e6);
     return 0;
 }
 '''
@@ -112,7 +112,7 @@ def run(exe, *args, env=None):
     result = subprocess.run([str(exe), *args], capture_output=True, text=True, timeout=60, env=env)
     assert result.returncode == 0, result.stdout + result.stderr
     words = result.stdout.split()
-    return float(words[1]), float(words[5]), int(words[12].rstrip(';')), int(words[14])
+    return float(words[1]), float(words[5]), int(words[12].rstrip(';')), int(words[14].rstrip(';')), float(words[16])
 
 
 class CorePreemptTests(unittest.TestCase):
@@ -142,18 +142,21 @@ class CorePreemptTests(unittest.TestCase):
             subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', str(harness), '-o', str(exe)],
                            env=compiler_env(), check=True, capture_output=True)
             env = {k: v for k, v in os.environ.items() if not k.startswith(('MK8_', 'RECOMP_'))}
-            waited, after, overlap, flag = run(exe, env=env)
+            waited, after, overlap, flag, _ = run(exe, env=env)
             self.assertLess(waited, 30, 'the waiter of better priority got the core at once')
             self.assertGreater(after, 100, 'the job resumed after it and went on')
             self.assertEqual(overlap, 0, 'never two threads of one core at once')
             self.assertEqual(flag, 0, 'no contention left')
             # equal priority: no preemption (as Horizon), it waits for the job
-            waited, after, overlap, _ = run(exe, '45', env=env)
-            self.assertGreater(waited, 200)
+            # (ordinal, not a wall-clock bound: sleeps stretch under load, and a 198 ms wait was once measured)
+            waited, after, overlap, _, got = run(exe, '45', env=env)
+            self.assertGreaterEqual(got, 0, 'it got the core only once the job had ended')
+            self.assertGreater(waited, 100)
             self.assertEqual(overlap, 0)
             # off: as the pinned kernel, it waits for the job
-            waited, after, overlap, _ = run(exe, env={**env, 'MK8_NO_PREEMPT': '1'})
-            self.assertGreater(waited, 200)
+            waited, after, overlap, _, got = run(exe, env={**env, 'MK8_NO_PREEMPT': '1'})
+            self.assertGreaterEqual(got, 0, 'it got the core only once the job had ended')
+            self.assertGreater(waited, 100)
             self.assertEqual(overlap, 0)
 
 

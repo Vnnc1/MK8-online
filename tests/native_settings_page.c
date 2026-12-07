@@ -1355,6 +1355,7 @@ int main(void) {
     now+=80000000; sample(1ull<<14); assert(entering && LD8(HEAP_BASE+12200+0x59)==127);
     now+=80000000; sample(1ull<<14); assert(!entering && !category && LD8(HEAP_BASE+12200+0x59)==255); sample(0);
     assert(open_sounds==1 && menu_level==MENU_HOME && focus==MENU_PLAY);
+    assert(!strcmp(rendered_labels[HOME_EXIT+1],"Quit"));
     ST8(HEAP_BASE+12064+0x58,1);
     panes->dialog_cursor=HEAP_BASE+16000; panes->cursor_animation=HEAP_BASE+15800;
     revision++; sample(0);
@@ -1369,17 +1370,11 @@ int main(void) {
     check_native_friends(); press(1ull<<15);
     press(1); assert(menu_level==MENU_OPTIONS && category==SETTINGS_QUICK && !panes->menu_cursor_active);
     assert(!(LD8(HEAP_BASE+15100+0x58)&1) && (LD8(HEAP_BASE+14200+0x58)&1));
-    for(int group=MENU_QUIT;group>=MENU_ACCOUNT;group--) {
+    for(int group=MENU_MODS;group>=MENU_ACCOUNT;group--) {
         press(1ull<<12); assert(rich_group==group && focus==0);
         assert(!rendered_labels[1][0] && !strcmp(rendered[1],"Yes, quit to Start Screen"));
         assert(pane_float(panes->values[1],0x30)==-195);
         assert(LD8(panes->values[1]+0x59)<LD8(panes->values[2]+0x59));
-        if(group==MENU_QUIT) {
-            press(1ull<<15); press(1ull<<15);
-            sample(1); assert(rich_level==1 && !slide_direction && focus==1);
-            sample(0); sample(2); assert(!rich_level && !slide_direction && focus==2);
-            sample(0); press(1ull<<15); assert(!focus);
-        }
     }
     press(1ull<<15); press(1ull<<15); press(1);
     assert(rich_level==1 && focus==1);
@@ -1388,6 +1383,20 @@ int main(void) {
     assert(rich_level==1);
     press(2); assert(rich_level==0 && focus==2);
     press(2); assert(menu_level==MENU_HOME && focus==HOME_SETTINGS && rich_group<0);
+    press(1ull<<15); assert(focus==HOME_EXIT);
+    press(1); assert(quit_page() && rich_group==MENU_QUIT && focus==1);
+    press(1ull<<7); assert(quit_page() && focus==1);
+    press(1ull<<13); assert(focus==2);
+    sample(1); assert(rich_level==1 && !slide_direction && focus==1);
+    sample(0); sample(2); assert(!rich_level && !slide_direction && focus==2);
+    sample(0);
+    finger=true; tx=640; ty=280; sample(0); finger=false; sample(0);
+    assert(rich_level==1);
+    press(2); assert(quit_page() && !rich_level && focus==2);
+    press(2); assert(menu_level==MENU_HOME && focus==HOME_EXIT && rich_group<0);
+    finger=true; tx=640; ty=420; sample(0); finger=false; sample(0); settle_slide();
+    assert(quit_page() && focus==1);
+    press(2); assert(menu_level==MENU_HOME && focus==HOME_EXIT);
     finger=true; tx=640; ty=355; sample(0); finger=false; sample(0); settle_slide();
     assert(menu_level==MENU_OPTIONS && category==SETTINGS_QUICK);
     press(1ull<<14); assert(menu_level==MENU_OPTIONS && category==0 && pane_float(panes->values[1],0x30)==0);
@@ -1450,7 +1459,7 @@ int main(void) {
     now+=80000000; sample(0); assert(active && LD8(HEAP_BASE+12200+0x59)==127);
     now+=80000000; sample(0); assert(active && exiting && !returns); // Await save acknowledgment.
     save_state=2; sample(0); assert(!active && cursor_mask==11 && returns==1);
-    open_page(); press(1ull<<13); press(1); press(1ull<<12); press(1ull<<12);
+    open_page(); press(1ull<<13); press(1ull<<13); press(1); press(1ull<<12);
     assert(rich_group==MENU_MODS);
     assert(mk8_settings_page_toggle()); sample(0); sample(0);
     save_state=-1; now+=80000000; sample(0);

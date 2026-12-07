@@ -261,11 +261,55 @@ fn terminate_tree_with(child: &mut Child, program: &str) -> Result<()> {
     Ok(())
 }
 
-fn failure_detail(log: &str) -> &str {
-    log.lines()
+const INTERRUPTED: &str =
+    "Preparação interrompida. Consulte o log; ao tentar de novo, as etapas concluídas são reaproveitadas.";
+
+/// What the player sees when the preparation fails. A package integrity failure is shown as is. Otherwise the
+/// reason toolchain/build.py prints last (its error) goes in the message, so a report or a screenshot of Easy Setup
+/// says why (#312), not only that it stopped. A failed tool step ("... returned non-zero exit status 1") is
+/// explained by the last exception that tool printed before it.
+fn failure_detail(log: &str) -> String {
+    if let Some(line) = log
+        .lines()
         .rev()
         .find(|line| line.starts_with("Falha de integridade no pacote "))
-        .unwrap_or("Preparação interrompida. Consulte o log; ao tentar de novo, as etapas concluídas são reaproveitadas.")
+    {
+        return line.into();
+    }
+    let lines: Vec<&str> = log
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            !line.is_empty() && !line.starts_with("Etapa:") && !line.starts_with("progress ")
+        })
+        .collect();
+    let Some(last) = lines.last() else {
+        return INTERRUPTED.into();
+    };
+    let mut reason = last.to_string();
+    if last.contains("returned non-zero exit status") {
+        if let Some(cause) = lines
+            .iter()
+            .rev()
+            .skip(1)
+            .take(40)
+            .find(|line| is_exception(line))
+        {
+            reason = cause.to_string();
+        }
+    }
+    let reason: String = reason.chars().take(300).collect();
+    let reason = reason.trim_end_matches('.');
+    format!("Preparação interrompida: {reason}. Consulte o log; ao tentar de novo, as etapas concluídas são reaproveitadas.")
+}
+
+/// A Python exception line: "ValueError: ...", "MemoryError", "subprocess.CalledProcessError: ...".
+fn is_exception(line: &str) -> bool {
+    let name = line.split(':').next().unwrap_or("");
+    let name = name.rsplit('.').next().unwrap_or("");
+    !name.is_empty()
+        && !name.contains(' ')
+        && (name.ends_with("Error") || name.ends_with("Exception") || name == "KeyboardInterrupt")
 }
 
 impl Manager {
@@ -291,7 +335,7 @@ impl Manager {
                             .as_ref()
                             .and_then(|path| fs::read(path).ok())
                             .unwrap_or_default();
-                        failure_detail(&String::from_utf8_lossy(&log)).into()
+                        failure_detail(&String::from_utf8_lossy(&log))
                     };
                     self.status.pid = None;
                     if ok {
@@ -412,9 +456,27 @@ mod tests {
             let log = format!("Importação: reconstruindo os arquivos NCA dos pacotes.\r\n{message}\r\nHash do conteúdo diverge do perfil 4.0.1.\r\n");
             assert_eq!(super::failure_detail(&log), message);
         }
-        assert!(
-            super::failure_detail("Falha no compilador").starts_with("Preparação interrompida.")
+        // build.py's last line (its error) is the reason
+        assert_eq!(
+            super::failure_detail("Etapa: compilar.\r\nFalha no compilador\r\n"),
+            "Preparação interrompida: Falha no compilador. Consulte o log; ao tentar de novo, as etapas concluídas são reaproveitadas."
         );
+        // a failed tool step is explained by the exception that tool printed (#312: "Translating game code")
+        let log = "Etapa: traduzir AArch64 para C e preparar runtime em paralelo.\n\
+                   Traceback (most recent call last):\n  File \"gen.py\", line 9, in <module>\n\
+                   MemoryError\n\
+                   Command '['python', 'generate.py']' returned non-zero exit status 1.\n";
+        assert!(super::failure_detail(log).starts_with("Preparação interrompida: MemoryError. "));
+        // nothing but progress: the generic message
+        for log in [
+            "",
+            "Etapa: preparar os dados do jogo.\n",
+            "progress 0.31 Translating game code\n",
+        ] {
+            assert_eq!(super::failure_detail(log), super::INTERRUPTED);
+        }
+        let long = "x".repeat(1000);
+        assert!(super::failure_detail(&long).chars().count() < 450);
     }
 
     #[test]

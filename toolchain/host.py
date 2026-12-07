@@ -686,6 +686,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_descriptor_sets(runtime)
     from draw_packets import prepare as prepare_draw_packets
     prepare_draw_packets(runtime)
+    from conditional_gpu import prepare as prepare_conditional_gpu
+    prepare_conditional_gpu(runtime)
     return runtime
 
 

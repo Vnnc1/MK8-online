@@ -70,6 +70,9 @@ VkResult VKAPI_CALL vkGetQueryPoolResults(VkDevice d, VkQueryPool pool, uint32_t
     return VK_SUCCESS;
 }
 ''' + state + r'''
+// toolchain/conditional_gpu.py: its GPU path is covered by tests/test_conditional_gpu.py; here the CPU path.
+static bool mk8_cr_live;
+static bool mk8_cr_try(const uint64_t *q, uint64_t mode) { (void)q; (void)mode; mk8_cr_live = false; return false; }
 static void vk_wait_seq(uint64_t seq) {
     assert(!locked); assert(wait_why && !strcmp(wait_why,"conditional samples"));
     waits++; waited_seq=seq;

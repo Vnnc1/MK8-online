@@ -184,8 +184,12 @@ int main(void) {
 ''', encoding='utf-8')
             exe = out/'occl.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-I'+str(DEPS/'include'),
-                                    '-UNDEBUG', str(source), '-o', str(exe)], env=env, capture_output=True, text=True)
+            command = [str(DEFAULT_COMPILER), '-O2', '-I'+str(DEPS/'include'),
+                       '-UNDEBUG', str(source), '-o', str(exe)]
+            if os.name == 'nt':
+                command = [str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+                           '-O2', '-I'+str(DEPS/'include'), '-UNDEBUG', str(source), '-o', str(exe)]
+            build = subprocess.run(command, env=env, capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])
             subprocess.run([str(exe)], check=True, timeout=30)
 

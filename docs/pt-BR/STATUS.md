@@ -2,7 +2,7 @@
 
 [English](../en/STATUS.md) · **Português** · Atualizado em 05/12/2026 · Versão pública 0.7.0 · [Candidata 0.7.1](../releases/0.7.1.md)
 
-A candidata 0.7.1 traz seis correções de issues abertas após a 0.7.0. As buscas do Nextendo no Windows não recebem mais como erro os avisos de rede do sistema (2618-0006). A correção do shader de sombra passa a valer para toda a família NVIDIA Maxwell. Dumps reempacotados do Booster Course Pass são identificados pelo cabeçalho. O launcher pede a atualização da build quando a zona morta não chega ao jogo. No Linux, o launcher não abre mais cinza, o Python 3.12 é instalado quando falta e a página FSR explica a geração de quadros. Ela traz também mods RomFS gerenciados pelo launcher e correções das pistas do CTGP Deluxe. Os testes automatizados passaram; faltam as conferências nas configurações afetadas. Evidências em [Nextendo](log/nextendo.md), [gráficos](log/graphics.md), [CTGP e DLC](log/ctgp-dlc.md), [controles](log/controllers.md) e [launcher](log/launcher-install.md).
+A candidata 0.7.1 traz seis correções de issues abertas após a 0.7.0. As buscas do Nextendo no Windows não recebem mais como erro os avisos de rede do sistema (2618-0006). A correção do shader de sombra passa a valer para toda a família NVIDIA Maxwell. Dumps reempacotados do Booster Course Pass são identificados pelo cabeçalho. O launcher pede a atualização da build quando a zona morta não chega ao jogo. No Linux, o launcher não abre mais cinza, o Python 3.12 é instalado quando falta e a página FSR explica a geração de quadros. Ela traz também a tela dividida local experimental com 5–8 jogadores (port do mk8dx-8p), mods RomFS gerenciados pelo launcher e correções das pistas do CTGP Deluxe. Os testes automatizados passaram; faltam as conferências nas configurações afetadas. Evidências em [Nextendo](log/nextendo.md), [gráficos](log/graphics.md), [CTGP e DLC](log/ctgp-dlc.md), [controles](log/controllers.md) e [launcher](log/launcher-install.md).
 
 O menu principal do F1 tem uma opção **Sair**, com confirmação para reiniciar, voltar à tela inicial ou fechar o jogo. [Detalhes do menu](log/launcher-install.md)
 
@@ -100,6 +100,7 @@ O instalador na `fix-chore` reúne as mudanças desde a versão pública 0.6.3. 
 - Prévia do Mii diferente depois de trocar o save por outro (o save guarda uma cópia do Mii).
 - GPUs integradas Intel, monitor 4K em tela cheia e monitor 32:9 real precisam de reteste com logs de jogadores.
 - Corrida Steam entre dois PCs e reconexão no Nextendo.
+- Tela dividida com 5–8 jogadores (#261): port experimental do mk8dx-8p, opcional com `MK8_EIGHT_PLAYERS=1`. Oito controles virtuais completaram um Grand Prix no Windows na branch de teste. Os dois grupos de vistas agora se alternam nas corridas. A opção Pular quadros reduz ainda mais a frequência das vistas quando a renderização acumula atrasos. Ainda faltam uma corrida com controles físicos e a concordância do autor do mod com a licença. [Registro](log/controllers.md#tela-dividida-local-com-58-jogadores-port-do-mk8dx-8p-261--05122026)
 
 ## Medições
 

@@ -61,8 +61,8 @@
   const subnav = document.createElement('nav');
   subnav.className = 'config-subnav';
   subnav.setAttribute('role', 'tablist');
-  subnav.setAttribute('aria-label', i18n.t('Vídeo, áudio e controles'));
-  i18n.html(subnav, '<button type="button" role="tab" id="config-sub-image" data-config-sub="image" aria-controls="settings-fields">Imagem</button><button type="button" role="tab" id="config-sub-audio" data-config-sub="audio" aria-controls="settings-fields">Áudio</button><button type="button" role="tab" id="config-sub-controls" data-config-sub="controls" aria-controls="settings-fields">Controles</button>');
+  subnav.setAttribute('aria-label', i18n.t('Vídeo, áudio, controles e experimental'));
+  i18n.html(subnav, '<button type="button" role="tab" id="config-sub-image" data-config-sub="image" aria-controls="settings-fields">Imagem</button><button type="button" role="tab" id="config-sub-audio" data-config-sub="audio" aria-controls="settings-fields">Áudio</button><button type="button" role="tab" id="config-sub-controls" data-config-sub="controls" aria-controls="settings-fields">Controles</button><button type="button" role="tab" id="config-sub-experimental" data-config-sub="experimental" aria-controls="settings-fields">Experimental</button>');
   const workspace = document.createElement('div');
   workspace.className = 'config-workspace';
   fields.setAttribute('role', 'tabpanel');
@@ -99,6 +99,7 @@
     fullscreen: 'Também pode alternar com F11 ou Alt+Enter.',
     camera_distance: 'De 75% a 150% em corridas e batalhas compatíveis com um jogador local. 100% é a distância original.',
     split_screen_60fps: 'Substitui o limite de 30 FPS ao jogar com 3 ou 4 jogadores. Recomenda-se uma GPU potente.',
+    eight_players: 'Ativa a tela dividida local experimental para 5 a 8 jogadores na próxima abertura do jogo.',
     bloom: 'Cria um halo ao redor de objetos brilhantes.',
     auto_hide_cursor: 'Oculta o cursor parado em tela cheia.',
     frame_skipping: 'Reduz a frequência de atualização das vistas quando a renderização da corrida atrasa.',
@@ -124,7 +125,7 @@
   function enhanceFields() {
     for (const group of get('settings-groups').querySelectorAll('.settings-group')) {
       const first = group.querySelector('[data-key]')?.dataset.key;
-      group.dataset.configSection = first === 'theme' ? 'image' : first === 'volume' ? 'audio' : 'controls';
+      group.dataset.configSection = first === 'theme' ? 'image' : first === 'volume' ? 'audio' : first === 'eight_players' ? 'experimental' : 'controls';
       group.querySelector('h2')?.setAttribute('hidden', '');
       if (group.tagName === 'DETAILS' && !group.querySelector('.binding-help')) {
         const keyboard = first.startsWith('bind_key_');

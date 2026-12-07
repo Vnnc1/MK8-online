@@ -238,6 +238,17 @@
       ]
     },
     {
+      "title": "Experimental",
+      "fields": [
+        {
+          "key": "eight_players",
+          "label": "Tela dividida local para 5–8 jogadores",
+          "default": "0",
+          "kind": "bool"
+        }
+      ]
+    },
+    {
       "title": "Mapeamento do controle",
       "binding": true,
       "fields": [

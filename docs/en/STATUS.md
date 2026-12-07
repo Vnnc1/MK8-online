@@ -2,7 +2,7 @@
 
 **English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-05 · Public release 0.7.0 · [0.7.1 release candidate](../releases/0.7.1.md)
 
-The 0.7.1 candidate brings six fixes for issues opened after 0.7.0. Nextendo searches on Windows no longer receive the system's network notices as errors (2618-0006). The shadow shader fix now covers the whole NVIDIA Maxwell family. Repacked Booster Course Pass dumps are identified by header. The launcher asks for a build update when the dead zone would not reach the game. On Linux the launcher no longer opens gray, Python 3.12 is installed when missing, and the FSR page explains frame generation. It also brings RomFS mods managed from the launcher, and CTGP Deluxe course fixes. The automated tests passed; checks on the affected setups are still pending. Evidence in [Nextendo](log/nextendo.md), [graphics](log/graphics.md), [CTGP and DLC](log/ctgp-dlc.md), [controllers](log/controllers.md) and [launcher](log/launcher-install.md).
+The 0.7.1 candidate brings six fixes for issues opened after 0.7.0. Nextendo searches on Windows no longer receive the system's network notices as errors (2618-0006). The shadow shader fix now covers the whole NVIDIA Maxwell family. Repacked Booster Course Pass dumps are identified by header. The launcher asks for a build update when the dead zone would not reach the game. On Linux the launcher no longer opens gray, Python 3.12 is installed when missing, and the FSR page explains frame generation. It also brings experimental 5–8-player local split screen (port of mk8dx-8p), RomFS mods managed from the launcher, and CTGP Deluxe course fixes. The automated tests passed; checks on the affected setups are still pending. Evidence in [Nextendo](log/nextendo.md), [graphics](log/graphics.md), [CTGP and DLC](log/ctgp-dlc.md), [controllers](log/controllers.md) and [launcher](log/launcher-install.md).
 
 The main F1 menu has a **Quit** row with confirmation for restarting, returning to the start screen, and quitting to desktop. [Menu details](log/launcher-install.md)
 
@@ -98,6 +98,7 @@ The installer on `fix-chore` includes the changes since the public 0.6.3 release
 - Mii preview differs after swapping in another save (the save keeps a copy of the Mii).
 - Intel integrated GPUs, a 4K monitor in fullscreen and a real 32:9 monitor need retests with player logs.
 - A Steam race between two PCs and Nextendo reconnection.
+- 5–8 player split screen (#261): experimental port of mk8dx-8p, opt-in with `MK8_EIGHT_PLAYERS=1`. Eight virtual controllers completed a Windows Grand Prix in the test branch. The two groups of views now alternate in races. The opt-in Frame skipping setting further reduces view refresh during sustained rendering delays. A physical-controller run and the mod author’s licence agreement are still pending. [Log](log/controllers.md#58-player-local-split-screen-port-of-mk8dx-8p-261--2026-12-05)
 
 ## Benchmarks
 

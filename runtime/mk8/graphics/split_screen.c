@@ -39,7 +39,7 @@ unsigned mk8_frame_skip_cadence(uint64_t scheduler, uint32_t views, unsigned int
     static uint32_t active_views;
     static bool reduced;
     if (!__atomic_load_n(&g_settings.frame_skipping, __ATOMIC_RELAXED) ||
-        !views || views > 4 || (interval != 1 && interval != 2) || !race_rules()) {
+        !views || views > 8 || (interval != 1 && interval != 2) || !race_rules()) {
         active_scheduler = 0;
         return 0;
     }

@@ -2,6 +2,72 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## CPUs with few cores: the shader build pool — 2026-12-07
+
+The pool that builds shaders and pipelines had `logical cores − 4` threads (at least 4) at normal priority. On a 4-thread CPU those 4 competed with the game's threads for the cores; a process limited to 4 cores of a larger CPU even got 16.
+
+`toolchain/build_priority.py` changes two things:
+- **Size:** it counts the cores the process may use (affinity). With 8 or fewer, the pool gets half of them (at least 2).
+- **Priority:** on those CPUs, the build threads run below normal. A draw that needs a pipeline still queued builds it itself, so nothing is left unbuilt.
+
+`MK8_BUILD_PRIORITY=0` restores the previous behaviour.
+
+A/B with the game pinned to 4 logical CPUs, cold cache, one-course GP, two runs each:
+
+| | Before | After |
+|---|---|---|
+| Frames over 33 ms | 49 / 51 | 36 / 32 |
+| Frames over 50 ms | 27 / 29 | 15 / 14 |
+| Frames over 100 ms | 6 / 8 | 4 / 6 |
+| 0.1% low | 14 / 12 FPS | 18 / 16 FPS |
+
+Average FPS stayed the same (about 58.5–59.1).
+
+## Weaker PCs: slow motion, course entry and dynamic resolution — 2026-12-07
+
+**Game time follows frames.** In a Time Trial forced to ~22 FPS (4x internal resolution on an RX 580), the race clock read 0:13.79 at frame 3600, the same as at 60 FPS. Below 60 FPS the game runs in slow motion (30 FPS is half speed). That is why the `[mk8:perf]` lines now show the game speed.
+
+**"Stuck at 30" (#302) is neither the vsync nor the pacer.** In the same run:
+- there was no `[pace]` line;
+- frames spread between 33 and 50 ms, not stuck at 33.
+
+The limit is the GPU or CPU itself. The lever is holding 60 FPS.
+
+**Course entry (cold vs warm cache, one-course GP, RX 580):**
+
+| | Cold cache | Warm cache |
+|---|---|---|
+| Average FPS | 59.4 | 59.7 |
+| Frames over 100 ms | 5 | 2 |
+| Worst frame | 682 ms | 340 ms |
+
+The long frames all fall in a course's first 5 s (the intro flyover). Mid-race, asynchronous shader compiles and the prefetch hold the pace, even with 53 compiling intervals.
+
+**Dynamic resolution:**
+- **Median instead of mean** (`toolchain/dynres_median.py`). Without GPU timing on Vulkan, it decided on the mean of 30 frames, and one loading frame made it oscillate: 8 changes in 50 s on a GPU with headroom. Each change reallocates the render targets, a hitch of its own. With the median there were 0 changes, at the same FPS.
+- **Starting point on integrated GPUs** (`toolchain/auto_resolution.py`). While `mk8d.ini` has no `resolution` line, the session starts with Dynamic. The launcher writes only what the player changed, so the line means a choice was made. `game.log` records the decision. When saving settings, the game writes the choice, which then shows in the launcher and in F1. A resolution the player chose, Match display included, is kept.
+
+## Performance summary in game.log — 2026-12-07
+
+Most performance reports (#302, #222) arrived without numbers. `game.log` now carries, with no debug variable:
+- **One line per course**, written when the next one starts (it survives a later crash).
+- **One line for the session**, at exit.
+
+Real example (RX 580, two-course GP):
+
+```
+[mk8:perf] course Gu_FirstCircuit: 12555 frames, 59.7 fps average, 1% low 54 fps, 0.1% low 30 fps; over 33 ms 12, over 50 ms 8, over 100 ms 3 (1 with shader compiles, 2 at course entry); worst 559 ms; pauses over 2 s 0
+[mk8:perf] session: 18498 frames, 59.5 fps average, 1% low 54 fps, ...
+```
+
+How it works:
+- **Current course:** taken from the RomFS reads of `Course/<folder>/` (the upstream hook was empty in MK8). It now also appears in the `level` field of the `[vk] t=` lines.
+- **Shader compile:** a long frame is put down to one when a pipeline or program compiled since the previous frame.
+- **Course entry:** the first 5 seconds after the course changes.
+- **Pauses:** frames over 2 s (a minimized window, a long load) stay out of the averages.
+
+Files: `runtime/mk8/graphics/perf_summary.c` and `toolchain/perf_summary.py`.
+
 ## Parallel attachment views (`toolchain/view_batch.py`) — not ported (2026-12-06)
 
 `view_batch.py` creates each pass's image views in parallel. It was measured at 1.19 s on the first race frame (2,221 views at ~0.95 ms each, on Linux), and has been off since #104/#105. Measured on this RX 580 (Windows, `LARECOMP_VK_PROF=1`, time trial):
@@ -268,3 +334,7 @@ Findings, in order of investigation:
 6. **Risk already demonstrated — aggressive discard did not solve the long session.** `toolchain/pool_release.py` keeps `MK8_RELEASE_POOL_TEXTURES` off by default. The historical comparison raised the reserved peak from 2,272 to 2,528 MiB and, on the fourth track, showed 50.91 against 59.52 FPS, with an increase in `SyncWait` even without new compilations. Do not promote this option as a solution for VRAM. The cause of that regression remains open.
 
 Next validation: instrument creation/finalization and references per pool (descriptors, history, commands and guest owner), bytes of images and pending discard, together with frame times and shader/prefetch/SyncWait times. Repeat the same cup at least three times in the same process, recording track entry/exit and menu; use the same initial cache in the comparisons. Separate first visit from repeat, captures from timed windows, and active memory from reserved/dedicated/shared. Prioritize the pool ownership fix before any age-based eviction. Validate finalization with work still in the queue, multiple aliases, reset and more than 64 pool cycles. There is no validated performance fix nor new gameplay qualification in this audit.
+
+### Parallel compilers on Linux (Steam Deck)
+
+`native.default_workers` used half the threads on Linux (up to 8): 4 compilers on a Steam Deck (4 cores, 8 threads), while Windows uses every thread but two, bounded by free memory (320 MiB per compiler, 1 GiB reserved). Linux now follows the same rule with `/proc/meminfo`'s `MemAvailable`: 6 compilers on the Deck with ~11 GB free; without `/proc/meminfo`, the former half. `MK8_NATIVE_JOBS` still overrides. The time saved has not been measured on a Deck yet.

@@ -2,6 +2,72 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## CPUs com poucos núcleos: pool de compilação de shaders — 07/12/2026
+
+O pool que compila shaders e pipelines tinha `núcleos lógicos − 4` threads (no mínimo 4) em prioridade normal. Numa CPU de 4 threads, essas 4 disputavam os núcleos com as threads do jogo; um processo limitado a 4 núcleos de uma CPU maior chegava a receber 16.
+
+O `toolchain/build_priority.py` muda duas coisas:
+- **Tamanho:** conta os núcleos que o processo pode usar (afinidade). Com 8 ou menos, o pool fica com a metade (no mínimo 2).
+- **Prioridade:** nessas CPUs, as threads de compilação rodam abaixo do normal. Um desenho que precisa de um pipeline ainda na fila o compila ele mesmo, então nada fica sem compilar.
+
+`MK8_BUILD_PRIORITY=0` restaura o comportamento antigo.
+
+A/B com o jogo preso a 4 processadores lógicos, cache frio, GP de uma pista, duas execuções de cada lado:
+
+| | Antes | Depois |
+|---|---|---|
+| Quadros acima de 33 ms | 49 / 51 | 36 / 32 |
+| Quadros acima de 50 ms | 27 / 29 | 15 / 14 |
+| Quadros acima de 100 ms | 6 / 8 | 4 / 6 |
+| 0,1% mais lento | 14 / 12 FPS | 18 / 16 FPS |
+
+O FPS médio ficou igual (cerca de 58,5–59,1).
+
+## PCs mais fracos: câmera lenta, entrada de pista e resolução dinâmica — 07/12/2026
+
+**O tempo de jogo anda por quadro.** No Contra o Relógio forçado a cerca de 22 FPS (resolução interna 4x numa RX 580), o cronômetro marcou 0:13.79 no quadro 3.600, o mesmo valor a 60 FPS. Abaixo de 60 FPS o jogo roda em câmera lenta (30 FPS é metade da velocidade). Por isso as linhas `[mk8:perf]` agora mostram a velocidade do jogo.
+
+**O "preso em 30" (#302) não é o vsync nem o regulador de ritmo.** Na mesma execução:
+- não houve nenhuma linha `[pace]`;
+- os quadros ficaram espalhados entre 33 e 50 ms, sem ficar presos em 33.
+
+O limite é a própria GPU ou CPU. A alavanca é manter 60 FPS.
+
+**Entrada de pista (cache frio × quente, GP de uma pista, RX 580):**
+
+| | Cache frio | Cache quente |
+|---|---|---|
+| FPS médio | 59,4 | 59,7 |
+| Quadros acima de 100 ms | 5 | 2 |
+| Pior quadro | 682 ms | 340 ms |
+
+Os quadros longos caem todos nos primeiros 5 s da pista (sobrevoo de apresentação). No meio da corrida a compilação assíncrona de shaders e o prefetch seguram o ritmo, mesmo com 53 intervalos compilando.
+
+**Resolução dinâmica:**
+- **Mediana em vez de média** (`toolchain/dynres_median.py`). Sem tempo de GPU no Vulkan, ela decidia pela média de 30 quadros, e um quadro de carregamento a fazia oscilar: 8 trocas em 50 s numa GPU folgada. Cada troca realoca os render targets, o que é outro engasgo. Com a mediana, foram 0 trocas, com o mesmo FPS.
+- **Ponto de partida em GPUs integradas** (`toolchain/auto_resolution.py`). Enquanto o `mk8d.ini` não tem a linha `resolution`, a sessão começa em Dinâmica. O launcher grava só o que o jogador mudou, então essa linha indica uma escolha. O `game.log` registra a decisão. Ao salvar as configurações, o jogo grava a escolha, que passa a aparecer no launcher e no F1. Uma resolução escolhida pelo jogador, inclusive Match display, é mantida.
+
+## Resumo de desempenho no game.log — 07/12/2026
+
+A maioria dos relatos de desempenho (#302, #222) chegava sem números. Agora o `game.log` traz, sem nenhuma variável de depuração:
+- **Uma linha por pista**, gravada quando a próxima começa (sobrevive a um crash posterior).
+- **Uma linha da sessão**, ao sair.
+
+Exemplo real (RX 580, GP de duas pistas):
+
+```
+[mk8:perf] course Gu_FirstCircuit: 12555 frames, 59.7 fps average, 1% low 54 fps, 0.1% low 30 fps; over 33 ms 12, over 50 ms 8, over 100 ms 3 (1 with shader compiles, 2 at course entry); worst 559 ms; pauses over 2 s 0
+[mk8:perf] session: 18498 frames, 59.5 fps average, 1% low 54 fps, ...
+```
+
+Como funciona:
+- **Pista atual:** vem das leituras de `Course/<pasta>/` na RomFS (o gancho do upstream estava vazio no MK8). Ela também passa a aparecer no campo `level` das linhas `[vk] t=`.
+- **Compilação de shader:** um quadro longo é atribuído a ela quando houve compilação de pipeline ou programa desde o quadro anterior.
+- **Entrada da pista:** são os 5 primeiros segundos depois que a pista muda.
+- **Pausas:** quadros acima de 2 s (janela minimizada, carregamento longo) ficam fora das médias.
+
+Arquivos: `runtime/mk8/graphics/perf_summary.c` e `toolchain/perf_summary.py`.
+
 ## Views de attachments em paralelo (`toolchain/view_batch.py`) — não portado (06/12/2026)
 
 O `view_batch.py` cria em paralelo as image views de cada pass. Ele foi medido em 1,19 s no primeiro quadro de corrida (2.221 views a ~0,95 ms cada, no Linux), e está desligado desde #104/#105. Medição nesta RX 580 (Windows, `LARECOMP_VK_PROF=1`, contra o relógio):
@@ -342,3 +408,7 @@ Achados, em ordem de investigação:
 
 Próxima validação: instrumentar criação/finalização e referências por pool (descritores, histórico, comandos e dono guest), bytes de imagens e descarte pendente, junto dos frametimes e tempos de shaders/prefetch/SyncWait. Repetir a mesma copa pelo menos três vezes no mesmo processo, registrando entrada/saída de pista e menu; usar o mesmo cache inicial nas comparações. Separar primeira visita de repetição, capturas de janelas cronometradas e memória ativa de reservada/dedicada/compartilhada. Priorizar a correção de ownership dos pools antes de qualquer expulsão por idade. Validar finalização com trabalho ainda na fila, múltiplos aliases, reset e mais de 64 ciclos de pool. Não há correção de performance validada nem nova qualificação de gameplay nesta auditoria.
 
+
+### Compiladores em paralelo no Linux (Steam Deck)
+
+`native.default_workers` usava no Linux metade das threads (até 8): 4 compiladores num Steam Deck (4 núcleos, 8 threads), enquanto o Windows usa todas as threads menos duas, limitadas pela memória livre (320 MiB por compilador, 1 GiB reservado). O Linux agora segue a mesma regra, com o `MemAvailable` de `/proc/meminfo`: 6 compiladores no Deck com ~11 GB livres; sem `/proc/meminfo`, a metade de antes. `MK8_NATIVE_JOBS` continua forçando. O ganho de tempo ainda não foi medido num Deck.

@@ -1,8 +1,8 @@
 # Project status
 
-**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-06 · Public release 0.7.0 · [0.7.1 release candidate](../releases/0.7.1.md)
+**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-07 · Public release 0.7.1 · [0.7.1 release notes](../releases/0.7.1.md)
 
-The 0.7.1 candidate brings six fixes for issues opened after 0.7.0. Nextendo searches on Windows no longer receive the system's network notices as errors (2618-0006). The shadow shader fix now covers the whole NVIDIA Maxwell family. Repacked Booster Course Pass dumps are identified by header. The launcher asks for a build update when the dead zone would not reach the game. On Linux the launcher no longer opens gray, Python 3.12 is installed when missing, and the FSR page explains frame generation. It also brings experimental 5–8-player local split screen (port of mk8dx-8p), RomFS mods managed from the launcher, and CTGP Deluxe course fixes. The automated tests passed; checks on the affected setups are still pending. Evidence in [Nextendo](log/nextendo.md), [graphics](log/graphics.md), [CTGP and DLC](log/ctgp-dlc.md), [controllers](log/controllers.md) and [launcher](log/launcher-install.md).
+0.7.1 is the current public release. It brings the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
 
 The main F1 menu has a **Quit** row with confirmation for restarting, returning to the start screen, and quitting to desktop. [Menu details](log/launcher-install.md)
 
@@ -98,7 +98,6 @@ The installer on `fix-chore` includes the changes since the public 0.6.3 release
 - Mii preview differs after swapping in another save (the save keeps a copy of the Mii).
 - Intel integrated GPUs, a 4K monitor in fullscreen and a real 32:9 monitor need retests with player logs.
 - A Steam race between two PCs and Nextendo reconnection.
-- 5–8 player split screen (#261): experimental mk8dx-8p port, opt-in with `MK8_EIGHT_PLAYERS=1`. Eight virtual controllers completed a Windows Grand Prix on an earlier test build with alternating view groups. This branch selects full-rate original views for actual 5–8-player mod races, with the merged setup resetting all active groups to full rate; the 1–4-player setting is unchanged. The opt-in Frame skipping setting still reduces view refresh during sustained rendering delays. New draw diagnostics are opt-in with `MK8_DRAW_PROFILE=1`; eight-player races now translate with chunked submissions, a prefetch thread, parallel Vulkan recording and a submission thread (26.4 → 31.4 FPS on a Windows RTX 2060 race; 52.3 with Frame skipping), but are not yet at 60. Native regressions pass, but the combined build needs Windows cadence/performance and full gameplay retests; physical controllers and the mod author's licence agreement remain pending. [Controllers](log/controllers.md#58-player-local-split-screen-port-of-mk8dx-8p-261--2026-12-05) · [Graphics](log/graphics.md#eight-player-original-view-cadence-2026-12-06)
 
 ## Benchmarks
 

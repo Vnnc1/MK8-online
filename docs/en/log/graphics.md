@@ -347,6 +347,8 @@ The build completed the 484 units with two compilers, linked the three modules a
 
 Next test on that machine: update the compatible graphics driver, restart and open the existing build, checking Vulkan >=1.3 in the new log. It is not necessary to recompile the guest to update the driver. The installed driver version is not in the reports; the update is not yet tested, nor is the compatibility of the other Vulkan features or the performance of the Intel UHD. Official driver reference in `docs/THIRD_PARTY.md`. The README in both languages now states Vulkan 1.3 explicitly; runtime and launcher were not changed by this investigation. `gameplay_verified` remains false.
 
+**#326 (December 2026):** the same `FATAL: no Vulkan 1.3 device` with `0xc0000409` was reported again without an explanation, and a comment on the issue offered a malicious command as a "fix". The launcher now explains it: on exit, the raw line becomes a translated message naming the GPUs from the log (`[vk] gpu N`) and what to do; and from the start, a probe in a separate process (`graphics::requirement`, the same choice as `pick_device`: 1.3 only, then discrete) shows the warning in Install → Build and in Play, before the long preparation. Nothing is blocked: an updated driver works again.
+
 ## Resuming the graphics diagnosis
 
 Measured hardware: Xeon E5-2666 v3, 16 GB RAM, RX 580 2048SP. Candidate and exact paths in `local/candidate.json`. Do not run binaries from old builds by assumption.

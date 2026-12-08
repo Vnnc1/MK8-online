@@ -47,3 +47,34 @@ class LinuxArchTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LinuxWorkersTests(unittest.TestCase):
+    """Linux compiles with every thread but two as memory allows, as Windows does (a Steam Deck: 6, not 4)."""
+
+    def workers(self, logical, available):
+        import native
+        from unittest.mock import patch
+        with patch.object(native.os, 'name', 'posix'), patch.object(native.os, 'cpu_count', return_value=logical), \
+                patch.dict(native.os.environ, {}, clear=False), \
+                patch.object(native, 'linux_available_memory', return_value=available):
+            native.os.environ.pop('MK8_NATIVE_JOBS', None)
+            return native.default_workers()
+
+    def test_steam_deck_and_desktops(self):
+        gib = 1024**3
+        self.assertEqual(self.workers(8, 11 * gib), 6)       # Steam Deck: 4 cores / 8 threads, 16 GB shared
+        self.assertEqual(self.workers(16, 28 * gib), 14)
+        self.assertEqual(self.workers(32, 60 * gib), 16)     # (at most 16)
+        self.assertEqual(self.workers(16, 2 * gib), 3)       # little free memory bounds it
+        self.assertEqual(self.workers(2, 8 * gib), 1)
+        self.assertEqual(self.workers(8, None), 4)           # no /proc/meminfo: the former half
+
+    def test_reads_mem_available(self):
+        import native
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            meminfo = Path(folder) / 'meminfo'
+            meminfo.write_text('MemTotal:       16000000 kB\nMemAvailable:   11534336 kB\n', encoding='ascii')
+            self.assertEqual(native.linux_available_memory(meminfo), 11534336 * 1024)
+            self.assertIsNone(native.linux_available_memory(Path(folder) / 'missing'))

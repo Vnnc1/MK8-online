@@ -818,6 +818,18 @@ class LauncherTests(unittest.TestCase):
         page.evaluate('() => refresh()')
         page.locator('#flow-step-0').click()
 
+    def keep_config(self, page, index=0):
+        """Restores the shared launcher's config after the test: a chosen extracted folder would otherwise switch
+        the later tests to the folder source ("Extraídos", Prepare disabled)."""
+        endpoint = self.urls[index] + "/api/config"
+        headers = {"X-MK8-Token": page.locator('meta[name="mk8-token"]').get_attribute("content")}
+        original = page.request.get(endpoint, headers=headers).json()["data"]
+        def restore():
+            restorer = self.browser.new_page()
+            restorer.request.post(endpoint, headers=headers, data=json.dumps(original))
+            restorer.close()
+        self.addCleanup(restore)
+
     def prepare_error(self,page,index=0):
         token=page.locator('meta[name="mk8-token"]').get_attribute('content')
         result=page.request.post(self.urls[index]+'/api/prepare',headers={'X-MK8-Token':token},data={}).json()
@@ -1258,6 +1270,13 @@ class LauncherTests(unittest.TestCase):
                 page.wait_for_timeout(100)
             return False
         self.assertIn("Convite inválido", api(client, 1, "session/join", {"invite": "mk8://invalid"})["error"])
+        # Both sessions end even when an assertion fails, or every later test of the shared launchers is refused
+        # with "Feche o jogo ou aguarde a operação atual.".
+        def leave():
+            for page, index in ((client, 1), (host, 0)):
+                api(page, index, "session/stop", {})
+                page.close()
+        self.addCleanup(leave)
         self.assertTrue(api(host, 0, "session/host", {"bind": "127.0.0.1:0"})["ok"])
         self.assertTrue(connected(host, 0))
         session = api(host, 0, "status")["data"]["session"]
@@ -1273,14 +1292,14 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse(api(client, 1, "session/join", {"invite": "MK8S-invalid"})["ok"])
         self.assertTrue(api(client, 1, "session/join", {"invite": invite})["ok"])
         self.assertTrue(connected(client, 1))
-        # The tab shows the room in progress (the host's own transport is not a guest).
+        # Online shows the room in progress under the Steam service (the simplified Online tab has no status pill).
         host.locator('[data-tab="session"]').click()
+        host.locator('#online-steam').click()
         expect(host.locator("#steam-room")).to_be_visible(timeout=10000)
-        expect(host.locator("#network-state")).to_have_text("Na sala", timeout=10000)
+        expect(host.locator("#steam-host")).to_be_hidden()
         host.screenshot(path=str(ROOT/"local/screenshots/launcher-session.png"),full_page=True)
         for page, index in ((client, 1), (host, 0)):
             self.assertTrue(api(page, index, "session/stop", {})["ok"])
-            page.close()
 
     @unittest.skipUnless(os.environ.get("MK8_TEST_RELAY_EXE"), "Relay binary not configured")
     def test_internet_code_and_bidirectional_udp(self):
@@ -1288,13 +1307,21 @@ class LauncherTests(unittest.TestCase):
         for page in (host, guest):
             page.locator('[data-tab="session"]').click()
         host_token = host.locator('meta[name="mk8-token"]').get_attribute("content")
+        guest_token = guest.locator('meta[name="mk8-token"]').get_attribute("content")
+        # Both sessions end even when an assertion fails (the launchers are shared with the later tests).
+        def leave():
+            for page, index, token in ((guest, 1, guest_token), (host, 0, host_token)):
+                page.request.post(self.urls[index]+"/api/session/stop", headers={"X-MK8-Token":token}, data="{}")
+                page.close()
+        self.addCleanup(leave)
         code = host.request.post(self.urls[0]+"/api/session/host-internet", headers={"X-MK8-Token":host_token}, data="{}").json()["data"]["code"]
         self.assertRegex(code, r"^MK8-[A-Za-z0-9_-]{22}$")
         self.assertFalse(host.request.post(self.relay_url+"/v1/close", data={"code":code, "owner":"invalid"}).json()["ok"])
         self.assertFalse(guest.request.post(self.relay_url+"/v1/join", data={"code":code, "identity":"wrong"}).json()["ok"])
-        guest_token = guest.locator('meta[name="mk8-token"]').get_attribute("content")
         self.assertTrue(guest.request.post(self.urls[1]+"/api/session/join", headers={"X-MK8-Token":guest_token}, data=json.dumps({"invite":code})).json()["ok"])
-        expect(guest.locator("#network-state")).to_have_text("Na sala", timeout=10000)
+        # In the room: the Steam service shows it (the simplified Online tab has no status pill).
+        guest.locator('#online-steam').click()
+        expect(guest.locator("#steam-room")).to_be_visible(timeout=10000)
 
         def bridge(page, index):
             token = page.locator('meta[name="mk8-token"]').get_attribute("content")
@@ -1322,8 +1349,6 @@ class LauncherTests(unittest.TestCase):
         again = host.request.post(self.urls[0]+"/api/session/host-internet", headers={"X-MK8-Token":host_token}, data="{}").json()["data"]["code"]
         self.assertNotEqual(again, code)
         self.assertTrue(host.request.post(self.urls[0]+"/api/session/stop", headers={"X-MK8-Token":host_token}, data="{}").json()["ok"])
-        host.close()
-        guest.close()
 
     def test_04_mobile_no_horizontal_overflow(self):
         page=self.page(viewport={"width":390,"height":844})
@@ -1345,6 +1370,7 @@ class LauncherTests(unittest.TestCase):
         (folder/'control/control.nacp').touch()
         (folder/'exefs/main.npdm').write_bytes(raw)
         page=self.page()
+        self.keep_config(page)
         self.show_files(page)
         page.locator("#source-folder").check()
         page.get_by_label('Pasta do jogo extraído', exact=True).fill(str(folder))
@@ -1376,6 +1402,7 @@ class LauncherTests(unittest.TestCase):
         nacp.write_bytes(metadata)
 
         page = self.page()
+        self.keep_config(page)
         self.show_files(page)
         packages = page.locator("#source-packages")
         extracted = page.locator("#source-folder")

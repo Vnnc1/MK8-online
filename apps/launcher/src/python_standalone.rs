@@ -24,6 +24,9 @@ const BYTES: u64 = 29_468_926;
 #[cfg(target_arch = "aarch64")]
 const URL: &str = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz";
 
+// The pins are checked when the launcher is compiled (clippy refuses constant assertions in tests).
+const _: () = assert!(SHA256.len() == 64 && BYTES > 20_000_000);
+
 /// Where the private interpreter lives once installed.
 pub fn interpreter(root: &Path) -> PathBuf {
     root.join(format!(
@@ -180,7 +183,5 @@ mod tests {
         assert!(URL.contains(&format!(
             "%2B20261201-{arch}-unknown-linux-gnu-install_only_stripped"
         )));
-        assert_eq!(SHA256.len(), 64);
-        const { assert!(BYTES > 20_000_000) };
     }
 }

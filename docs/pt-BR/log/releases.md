@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/releases.md)
 
+## Publicação da 0.7.1 (2026-12-07)
+
+Pacotes do PR #324 gerados no CI (execução 47942437799, commit 15c56ec): Windows, FFmpeg e Linux verdes; o setup.exe e o ZIP portátil baixados conferiram com os SHA-256. O mantenedor testou manualmente o setup no Windows, incluindo a prévia do Mii animada. Antes, nesta máquina: Rust (fmt, clippy, testes), suíte Python com 677 testes sem falhas (os erros restantes são de ambiente: Nextendo sem `local/candidate.json` e módulos que importam `toolchain`), testes ponta a ponta do launcher 43/43 em três rodadas, injeção de falhas na prévia do Mii em Chromium, WebKit e Firefox, e o AppRun do Linux testado no WSL com substitutos de `distrobox`, `kdialog` e `konsole`. Não testados: Distrobox e Podman reais, Steam Deck físico, Linux AArch64. `gameplay_verified` continua falso.
+
 ## Ensaio dos pacotes 0.7.0 (2026-12-04)
 
 A candidata local `48cb3cdb` passou pela preparação nova e pela atualização da 0.6.5 com o ZIP portátil Windows, o AppImage e o tarball Linux. As duas atualizações recompilaram a biblioteca do jogo e preservaram o save, os ajustes e o perfil Mii. Uma atualização só do runtime no Windows também preservou os cinco arquivos compatíveis da biblioteca byte a byte. Os quatro cenários chegaram à tela de título e encerraram normalmente. Os testes Linux usaram Ubuntu 24.04 no WSL com Vulkan llvmpipe. O assistente do instalador Windows abriu.

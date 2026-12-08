@@ -149,6 +149,9 @@ struct VkPhysicalDevicePropertiesRaw {
     bytes: [u8; 1024],
 }
 
+/// VK_MAKE_API_VERSION(0, 1, 3, 0): the renderer needs dynamic rendering and maintenance4 (#126).
+pub(crate) const VULKAN_1_3: u32 = (1 << 22) | (3 << 12);
+
 pub(crate) fn probe_gpu() -> Result<GpuInfo> {
     with_best_device(|info, _, _| info.clone())
 }
@@ -258,10 +261,15 @@ pub(crate) fn with_best_device<T>(
                 device_type: read(16),
                 device_name: String::from_utf8_lossy(&raw.bytes[20..20 + name_end]).into_owned(),
             };
+            // As the runtime's pick_device: only a Vulkan 1.3 device can run the game, then discrete first.
             let rank = match info.device_type {
                 2 => 3, // discrete
                 1 => 2, // integrated
                 _ => 1,
+            } + if info.api_version >= VULKAN_1_3 {
+                10
+            } else {
+                0
             };
             if best.as_ref().is_none_or(|(_, current, _)| rank > *current) {
                 best = Some((info, rank, device));

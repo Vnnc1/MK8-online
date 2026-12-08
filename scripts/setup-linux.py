@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 from downloads import fetch
+import linux_packages
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = Path(os.environ.get("MK8_NATIVE_TOOLS") or ROOT / "local/native-tools")
@@ -55,13 +56,32 @@ void check() {
                           input=source, text=True).returncode == 0
 
 
-def check_dependencies():
+def dependency_problem():
     required = ("clang", "clang++", "ld.lld", "llvm-ar", "pkg-config", "curl", "tar")
     missing = [name for name in required if not shutil.which(name)]
     if missing:
-        raise ValueError("Ferramentas Linux ausentes: " + ", ".join(missing))
-    subprocess.run(["pkg-config", "--print-errors", "--exists", *PACKAGES[1:]], check=True,
-                   env=pkg_config_env())
+        return "Ferramentas Linux ausentes: " + ", ".join(missing)
+    if subprocess.run(["pkg-config", "--print-errors", "--exists", *PACKAGES[1:]], env=pkg_config_env()).returncode:
+        return "Bibliotecas de desenvolvimento ausentes (pkg-config)."
+    return None
+
+
+def check_dependencies(install=False):
+    """With `install`, on Ubuntu/Debian the missing packages are installed where sudo needs no password (the
+    Steam Deck's Distrobox); elsewhere the error names the exact apt command, not the whole list."""
+    problem = dependency_problem()
+    if not problem:
+        return
+    absent = linux_packages.missing() if linux_packages.ubuntu_like() else []
+    if install and absent and linux_packages.passwordless_sudo():
+        print("Instalando os pacotes do Ubuntu que faltam: " + " ".join(absent), flush=True)
+        linux_packages.install(absent)
+        problem = dependency_problem()
+        if not problem:
+            return
+    if absent:
+        problem += " Instale com: sudo apt install " + " ".join(absent)
+    raise ValueError(problem)
 
 
 def setup_vma():
@@ -113,7 +133,7 @@ def main():
         return
     if shutil.disk_usage(ROOT).free < 4 * 1024**3 + 256 * 1024**2:
         raise ValueError("Ferramentas Linux requerem espaço além da reserva de 4 GiB.")
-    check_dependencies()
+    check_dependencies(install=True)
     if not sdk_ready():
         result = subprocess.run([sys.executable, ROOT / "scripts/setup-linux-sdk.py"])
         if result.returncode:

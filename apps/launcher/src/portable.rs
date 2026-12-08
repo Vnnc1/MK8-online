@@ -175,7 +175,9 @@ pub fn relocate(home: &Path, root: &Path, local: &Path) -> Result<(), Error> {
         .read(true)
         .write(true)
         .open(local.join(".build.lock"))?;
-    build_lock.try_lock()?;
+    build_lock
+        .try_lock()
+        .map_err(|e| mk8_build_manager::lock_message(e, "Preparação em andamento nesta pasta"))?;
     if let Some(previous) = previous {
         let mut paths = Vec::new();
         // Only mutable metadata, never embedded sources, saves or game data.

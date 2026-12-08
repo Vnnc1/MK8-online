@@ -55,6 +55,127 @@ class LinuxPackageLaunchTests(unittest.TestCase):
             present = subprocess.run(args, env=env, capture_output=True, text=True, timeout=10, check=True)
             self.assertEqual(present.stdout.splitlines(), [str(root), "--data-dir", "existing data"])
 
+    def test_immutable_system_prepares_and_enters_its_distrobox(self):
+        # SteamOS: no WebKitGTK on the host, Distrobox built in. The first open asks once, prepares the Ubuntu
+        # box in a terminal window and enters it; later opens (the menu or Steam shortcut) enter it directly.
+        with tempfile.TemporaryDirectory(prefix="mk8 deck ") as folder:
+            root = Path(folder)
+            entry, launcher = root / "AppRun", root / "usr/bin/Launcher"
+            launcher.parent.mkdir(parents=True)
+            launcher.write_text("#!/bin/sh\nexit 0\n")
+            log = root / "calls.txt"
+            fakes = {
+                "ldd": 'printf "%s\\n" "libwebkit2gtk-4.1.so.0 => not found"\n',
+                "distrobox": f'''echo "distrobox $*" >> "{log}"
+case "$1" in
+  list) echo "ID | NAME | STATUS | IMAGE"; [ -e "{root}/box" ] && echo "abc | mk8-ubuntu | Up | ubuntu:24.04" ;;
+  create) touch "{root}/box" ;;
+esac
+exit 0
+''',
+                "kdialog": f'echo "kdialog $*" >> "{log}"\nexit "$(cat "{root}/answer")"\n',
+                "konsole": f'echo "konsole $1 $2" >> "{log}"\nshift 2\n"$@"\n',
+            }
+            for name, body in fakes.items():
+                (root / name).write_text("#!/bin/sh\n" + body)
+            metadata = json.dumps({"target_directory": str(root / "target")})
+            with patch.dict(sys.modules), patch.object(subprocess, "check_output", return_value=metadata):
+                entry.write_text(load_script("release-linux").APP_RUN)
+            for path in (entry, launcher, *(root / name for name in fakes)):
+                path.chmod(0o755)
+            env = {k: v for k, v in os.environ.items() if k not in ("CONTAINER_ID", "APPIMAGE", "WAYLAND_DISPLAY")}
+            env.update(PATH=f'{root}{os.pathsep}{os.environ["PATH"]}', DISPLAY=":0")
+            run = lambda *args, **extra: subprocess.run([entry, *args], env=dict(env, **extra), stdin=subprocess.DEVNULL,
+                                                         capture_output=True, text=True, timeout=30)
+            (root / "answer").write_text("1")
+            declined = run("--play")
+            self.assertEqual(declined.returncode, 1)
+            self.assertNotIn("distrobox create", log.read_text())
+            (root / "answer").write_text("0")
+            first = run("--play")
+            self.assertEqual(first.returncode, 0, first.stderr)
+            calls = log.read_text()
+            self.assertIn("kdialog --title MK8-online --yesno", calls)
+            self.assertIn("konsole --separate -e", calls)
+            create = next(line for line in calls.splitlines() if line.startswith("distrobox create"))
+            self.assertIn("--image docker.io/library/ubuntu:24.04", create)
+            self.assertIn("libwebkit2gtk-4.1-dev", create)
+            self.assertIn("mesa-vulkan-drivers", create)
+            self.assertTrue(calls.rstrip().endswith(f"distrobox enter --name mk8-ubuntu -- {entry} --play"), calls)
+            log.write_text("")
+            image = root / "MK8-online.AppImage"
+            again = run("--play", APPIMAGE=str(image))
+            self.assertEqual(again.returncode, 0, again.stderr)
+            calls = log.read_text()
+            self.assertNotIn("kdialog", calls)
+            self.assertIn(f"distrobox enter --name mk8-ubuntu -- {image} --appimage-extract-and-run --play", calls)
+            # Inside the box itself, nothing is redirected again.
+            log.write_text("")
+            inside = run(CONTAINER_ID="mk8-ubuntu")
+            self.assertEqual(inside.returncode, 127)
+            self.assertNotIn("enter", log.read_text())
+
+    def test_old_glibc_is_explained_in_a_dialog_when_opened_from_the_desktop(self):
+        # Ubuntu 22.04, Debian 12, Mint 21: the build needs glibc 2.39, and the loader alone only prints
+        # "version `GLIBC_2.39' not found" to a terminal the user does not see.
+        with tempfile.TemporaryDirectory(prefix="mk8 package ") as folder:
+            root = Path(folder)
+            entry, launcher = root / "AppRun", root / "usr/bin/Launcher"
+            launcher.parent.mkdir(parents=True)
+            launcher.write_text("#!/bin/sh\nexit 0\n")
+            loader = root / "ldd"
+            loader.write_text("#!/bin/sh\nprintf '%s\\n' \"$1: /lib/x86_64-linux-gnu/libc.so.6: version "
+                              "\\`GLIBC_2.39' not found (required by $1)\" >&2\nexit 1\n")
+            dialog = root / "kdialog"
+            dialog.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{root}/dialog.txt"\n')
+            metadata = json.dumps({"target_directory": str(root / "target")})
+            with patch.dict(sys.modules), patch.object(subprocess, "check_output", return_value=metadata):
+                entry.write_text(load_script("release-linux").APP_RUN)
+            for path in (entry, launcher, loader, dialog):
+                path.chmod(0o755)
+            env = dict(os.environ, PATH=f'{root}{os.pathsep}{os.environ["PATH"]}')
+            env.pop("WAYLAND_DISPLAY", None)
+            headless = subprocess.run([entry], env=dict(env, DISPLAY=""), capture_output=True, text=True, timeout=10)
+            self.assertEqual(headless.returncode, 127)
+            self.assertIn("glibc 2.39", headless.stderr)
+            self.assertFalse((root / "dialog.txt").exists())  # (no session: no dialog)
+            desktop = subprocess.run([entry], env=dict(env, DISPLAY=":0"), capture_output=True, text=True, timeout=10)
+            self.assertEqual(desktop.returncode, 127)
+            shown = (root / "dialog.txt").read_text()
+            self.assertIn("--error", shown)
+            self.assertIn("Ubuntu 24.04 environment", shown)
+
+
+class LinuxPackagesTests(unittest.TestCase):
+    def test_tools_install_only_the_missing_packages_where_sudo_needs_no_password(self):
+        packages = SETUP.linux_packages
+        problems = iter(["Bibliotecas de desenvolvimento ausentes (pkg-config).", None])
+        install = Mock()
+        with (patch.object(SETUP, "dependency_problem", side_effect=lambda: next(problems)),
+              patch.multiple(packages, ubuntu_like=Mock(return_value=True),
+                             missing=Mock(return_value=["libdecor-0-dev"]),
+                             passwordless_sudo=Mock(return_value=True), install=install)):
+            SETUP.check_dependencies(install=True)
+        install.assert_called_once_with(["libdecor-0-dev"])
+        # Without passwordless sudo the error names the exact command with only the missing packages.
+        install = Mock()
+        with (patch.object(SETUP, "dependency_problem", return_value="Ferramentas Linux ausentes: clang"),
+              patch.multiple(packages, ubuntu_like=Mock(return_value=True),
+                             missing=Mock(return_value=["clang", "lld"]),
+                             passwordless_sudo=Mock(return_value=False), install=install)):
+            with self.assertRaises(ValueError) as raised:
+                SETUP.check_dependencies(install=True)
+        self.assertIn("sudo apt install clang lld", str(raised.exception))
+        install.assert_not_called()
+
+    def test_the_guides_list_is_the_package_list(self):
+        for guide in ("docs/en/LINUX.md", "docs/pt-BR/LINUX.md"):
+            text = (SCRIPTS.parent / guide).read_text(encoding="utf-8")
+            block = text[text.index("sudo apt install build-essential"):]
+            block = block[:block.index("```")].replace("\\\n", " ")
+            listed = block.split()[3:]
+            self.assertEqual(sorted(listed), sorted(SETUP.linux_packages.UBUNTU), guide)
+
 
 @unittest.skipUnless(sys.platform == "linux", "Requires an ordinary Linux Rust build")
 class LinuxPayloadPublicationTests(unittest.TestCase):

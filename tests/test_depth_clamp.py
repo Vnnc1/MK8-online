@@ -60,6 +60,7 @@ static void set_clamp_capability(VkBool32 supported) {
 typedef struct { ShaderInfo *vi,*fi,*gi; ShaderKey vkey,fkey,gkey; VkShaderModule vs,fs,gs; VkDescriptorSetLayout set_layout[3];
     VkPipelineLayout layout; uint64_t code[3], cmax[3]; _Atomic int state; bool async; } Prog;  // (the fields the pipeline build reads: exec.c)
 static _Atomic int stat_compiles;
+static _Atomic uint64_t mk8_perf_compiles;  /* (toolchain/perf_summary.py counts compiles next to stat_compiles) */
 static unsigned creations,async_finishes;
 static VkBool32 observed_clamp;
 static void mk8_pipeline_built(void) {} /* Cache-save bookkeeping is outside this pipeline-state test. */

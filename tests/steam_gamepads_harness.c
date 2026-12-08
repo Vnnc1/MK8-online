@@ -344,6 +344,56 @@ int main(void) {
     device_changed(0,NULL,&duplicate_pro.device,0,0,connected);
     mk8_poll_steam_gamepads();
     assert(!duplicate.refs && !duplicate_pro.refs);
+
+    // (#278) Steam Input on, two Xbox controllers: Windows lists one physical pad and Valve's records of both.
+    // The record that repeats the physical pad leaves the slots; the other controller's record takes player 2.
+    steam_motion_enabled = false; steam_pro_seen = false; steam_pro_mirrors = false; motion_target = 0;
+    Device xbox = {.device={&methods},.info={.size=sizeof(GIInfoPrefix),.vendor=0x045e,.product=0x028e}};
+    Device copy = {.device={&methods},.info={.size=sizeof(GIInfoPrefix),.vendor=0x28de,.product=0x11ff}};
+    Device friend_pad = {.device={&methods},.info=copy.info};
+    device_changed(0,NULL,&xbox.device,0,connected,0);
+    device_changed(0,NULL,&copy.device,0,connected,0);
+    device_changed(0,NULL,&friend_pad.device,0,connected,0);
+    mk8_poll_steam_gamepads();
+    SDL_JoystickID xid=pads[0].id, cid=pads[1].id, fid=pads[2].id;
+    assert(xid && cid && fid);
+    mk8_open_gamepad(xid); mk8_open_gamepad(cid); mk8_open_gamepad(fid);
+    assert(SDL_GetGamepadID(pad)==xid && SDL_GetGamepadID(extra_pad[0])==cid && SDL_GetGamepadID(extra_pad[1])==fid);
+    // The second player presses alone first: a lasting difference, never a mirror.
+    friend_pad.state.buttons = 1u << 4;
+    for (int frame = 0; frame < 8; ++frame) SDL_UpdateJoysticks();
+    friend_pad.state.buttons = 0;
+    SDL_UpdateJoysticks();
+    // One press of the same set on both players is not enough either.
+    xbox.state.buttons = friend_pad.state.buttons = 1u << 2;
+    SDL_UpdateJoysticks(); SDL_UpdateJoysticks();
+    xbox.state.buttons = friend_pad.state.buttons = 0;
+    SDL_UpdateJoysticks();
+    // Player 1 presses three sets; the physical pad and its Valve record read each alike.
+    const uint32_t sets[] = {1u << 2, 1u << 3, (1u << 2) | (1u << 10)};
+    for (int s = 0; s < 3; ++s) {
+        xbox.state.buttons = copy.state.buttons = sets[s];
+        SDL_UpdateJoysticks(); SDL_UpdateJoysticks();
+        xbox.state.buttons = copy.state.buttons = 0;
+        SDL_UpdateJoysticks();
+    }
+    mk8_poll_steam_gamepads();
+    assert(is_mirror(&copy.device) && !is_mirror(&friend_pad.device) && !is_mirror(&xbox.device));
+    assert(pads[0].id==xid && !pads[1].id && pads[2].id==fid);
+    assert(SDL_GetGamepadID(pad)==xid && SDL_GetGamepadID(extra_pad[0])==fid && !extra_pad[1]);
+    // It stays out while connected, and is forgotten once Windows drops it.
+    InterlockedExchange(&dirty,1);
+    mk8_poll_steam_gamepads();
+    assert(!pads[1].id && copy.refs==2);
+    device_changed(0,NULL,&copy.device,0,0,connected);
+    mk8_poll_steam_gamepads();
+    assert(!copy.refs && !is_mirror(&copy.device));
+    SDL_CloseGamepad(pad); SDL_CloseGamepad(extra_pad[0]);
+    pad = NULL; extra_pad[0] = NULL;
+    device_changed(0,NULL,&xbox.device,0,0,connected);
+    device_changed(0,NULL,&friend_pad.device,0,0,connected);
+    mk8_poll_steam_gamepads();
+    assert(!xbox.refs && !friend_pad.refs && !pads[0].id && !pads[2].id);
 #endif
     SDL_CloseGamepad(p1); SDL_CloseGamepad(p2);
     SDL_Quit();

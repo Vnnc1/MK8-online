@@ -39,7 +39,7 @@ mod title_art;
 mod update;
 mod vulkan;
 
-use mk8_manifest::{load, save, Config};
+use mk8_manifest::{save, Config};
 use serde_json::json;
 use std::{
     fs,
@@ -609,19 +609,51 @@ fn launcher_app(
     local: &Path,
     parent: Option<Arc<OnceLock<tauri::WebviewWindow>>>,
 ) -> Result<server::App, Error> {
-    let mut config = if local.join("config.json").exists() {
-        load(&local.join("config.json"))?
+    let defaults = Config {
+        upstream: root.join("upstream/smm2recomp").display().to_string(),
+        ..Config::default()
+    };
+    let path = local.join("config.json");
+    let mut config = if path.exists() {
+        read_config(&path, defaults)?
     } else {
-        Config {
-            upstream: root.join("upstream/smm2recomp").display().to_string(),
-            ..Config::default()
-        }
+        defaults
     };
     if cfg!(mk8_portable) {
         // (a data folder written by an earlier version names that version's sources)
         config.upstream = root.join("upstream/smm2recomp").display().to_string();
     }
     Ok(server::App::new(root, local.to_path_buf(), config, parent))
+}
+
+/// The launcher's `config.json`. It must not keep the player out of the launcher: fields written by a newer
+/// version (after going back to an older one) are dropped, and a damaged file (a manual edit, a write cut by a
+/// power loss) is kept aside as `config.json.damaged-<time>` while the launcher starts with the defaults; the
+/// game files are then chosen again. Only a file that cannot be read at all stops the start.
+fn read_config(path: &Path, defaults: Config) -> Result<Config, Error> {
+    let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if let Ok(config) = serde_json::from_slice(&bytes) {
+        return Ok(config);
+    }
+    if let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_slice(&bytes) {
+        if let serde_json::Value::Object(known) = serde_json::to_value(Config::default())? {
+            fields.retain(|key, _| known.contains_key(key));
+            if let Ok(config) = serde_json::from_value(serde_json::Value::Object(fields)) {
+                eprintln!("config.json: campos de outra versão ignorados.");
+                return Ok(config);
+            }
+        }
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let kept = path.with_file_name(format!("config.json.damaged-{stamp}"));
+    fs::rename(path, &kept)?;
+    eprintln!(
+        "config.json ilegível; guardado em {} e substituído pelos padrões.",
+        kept.display()
+    );
+    Ok(defaults)
 }
 
 fn launcher_server(
@@ -670,10 +702,47 @@ fn launcher_after_setup(
 mod tests {
     #[cfg(windows)]
     use super::share_tools;
-    use super::{canonical, publish_payload};
+    use super::{canonical, publish_payload, read_config, Config};
     use std::fs;
     #[cfg(windows)]
     use std::process::Command;
+
+    #[test]
+    fn config_never_keeps_the_launcher_from_starting() {
+        let folder = std::env::temp_dir().join(format!("mk8-config-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("config.json");
+        let defaults = || Config {
+            upstream: "default-upstream".into(),
+            ..Config::default()
+        };
+        // A field from a newer launcher (after going back a version) is dropped; the rest is kept.
+        fs::write(
+            &path,
+            r#"{"base_package":"base.nsp","prod_keys":"prod.keys","newer_option":true}"#,
+        )
+        .unwrap();
+        let config = read_config(&path, defaults()).unwrap();
+        assert_eq!(
+            (config.base_package.as_str(), config.prod_keys.as_str()),
+            ("base.nsp", "prod.keys")
+        );
+        assert!(path.exists());
+        // A damaged file is kept aside and the launcher starts with the defaults.
+        fs::write(&path, r#"{"base_package": "x", oops"#).unwrap();
+        let config = read_config(&path, defaults()).unwrap();
+        assert_eq!(config.upstream, "default-upstream");
+        assert!(!path.exists());
+        let kept: Vec<_> = fs::read_dir(&folder)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert!(
+            kept.iter().any(|n| n.starts_with("config.json.damaged-")),
+            "{kept:?}"
+        );
+        fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[cfg(windows)]
     #[test]

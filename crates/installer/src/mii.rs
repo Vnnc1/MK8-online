@@ -82,18 +82,43 @@ fn apply_face(data: &mut [u8], face: &crate::avatar::Face, old: Option<&crate::a
     }
 }
 
+fn checked(bytes: &[u8]) -> Result<Profile> {
+    let profile: Profile = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+    profile.appearance.validate()?;
+    if profile.schema != 1 || profile.id[8] & 0xc0 != 0x80 {
+        return Err("Perfil Mii local inválido.".into());
+    }
+    profile.data()?;
+    Ok(profile)
+}
+
+/// The active Mii. A damaged file (a manual edit, a write cut short) must not lock the Mii screen, where no
+/// Mii could then be created or imported and online rooms stay closed: it is kept aside, untouched, as
+/// `mii-profile.json.damaged-<time>`, and the player creates or imports a Mii again (its copy in `profiles/`
+/// is still listed). Only a file that cannot be read at all is an error.
 pub fn read(local: &Path) -> Result<Option<Profile>> {
     let path = local.join("mii-profile.json");
     if !path.exists() {
         return Ok(None);
     }
-    let profile: Profile = load(&path)?;
-    profile.appearance.validate()?;
-    if profile.schema != 1 || profile.id[8] & 0xc0 != 0x80 {
-        return Err("Perfil Mii local inválido; o arquivo foi preservado.".into());
+    let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    match checked(&bytes) {
+        Ok(profile) => Ok(Some(profile)),
+        Err(error) => {
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            let kept = path.with_file_name(format!("mii-profile.json.damaged-{stamp}"));
+            std::fs::rename(&path, &kept).map_err(|e| {
+                format!("Perfil Mii ilegível ({error}); não foi possível guardá-lo: {e}")
+            })?;
+            eprintln!(
+                "Perfil Mii ilegível ({error}); guardado em {}.",
+                kept.display()
+            );
+            Ok(None)
+        }
     }
-    profile.data()?;
-    Ok(Some(profile))
 }
 
 pub fn store(local: &Path, mut appearance: Appearance) -> Result<Profile> {
@@ -164,15 +189,18 @@ pub fn list(local: &Path) -> Result<Vec<Profile>> {
         if !entry.file_type().map_err(|e| e.to_string())?.is_dir() {
             continue;
         }
-        let p: Profile = load(&entry.path().join("profile.json"))?;
-        p.appearance.validate()?;
-        p.data()?;
-        if p.schema != 1
-            || p.id[8] & 0xc0 != 0x80
-            || entry.file_name().to_str() != Some(&id_text(&p))
+        // A damaged saved Mii is left in place and skipped; the others stay usable.
+        let file = entry.path().join("profile.json");
+        let p = match std::fs::read(&file)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| checked(&bytes))
         {
-            return Err("Arquivo de perfil inválido; nenhum perfil foi removido.".into());
-        }
+            Ok(p) if entry.file_name().to_str() == Some(&id_text(&p)) => p,
+            Ok(_) | Err(_) => {
+                eprintln!("Perfil Mii ignorado (arquivo inválido): {}", file.display());
+                continue;
+            }
+        };
         result.push(p);
     }
     result.sort_by(|a, b| {
@@ -316,6 +344,41 @@ fn persist_data(local: &Path, data: &[u8]) -> Result<Profile> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn damaged_profiles_never_lock_the_mii_screen() {
+        let root = std::env::temp_dir().join(format!("mk8-damaged-{}", rand::random::<u64>()));
+        let mut data = crate::mii_data::base();
+        data[8] = 0x80;
+        crate::mii_data::set_name(&mut data, "Salvo");
+        let saved = import(&root, &data).unwrap();
+        // A second saved Mii whose archive was damaged is skipped; the good one stays listed.
+        let broken = root.join("profiles/0123456789abcdef0123456789abcdef");
+        std::fs::create_dir_all(&broken).unwrap();
+        std::fs::write(broken.join("profile.json"), b"{oops").unwrap();
+        assert_eq!(list(&root).unwrap(), vec![saved.clone()]);
+        // A damaged active profile is kept aside; a new Mii can be created right away.
+        std::fs::write(
+            root.join("mii-profile.json"),
+            br#"{"schema": 1, "charinfo": [1,2,3]}"#,
+        )
+        .unwrap();
+        assert!(read(&root).unwrap().is_none());
+        let kept: Vec<_> = std::fs::read_dir(&root)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|n| n.starts_with("mii-profile.json.damaged-"))
+            .collect();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(list(&root).unwrap(), vec![saved]);
+        let appearance = Appearance {
+            name: "Novo".into(),
+            ..list(&root).unwrap()[0].appearance.clone()
+        };
+        assert_eq!(create(&root, appearance).unwrap().appearance.name, "Novo");
+        assert!(broken.join("profile.json").exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     #[test]
     fn imported_details_survive_export_and_name_edits() {
         let root = std::env::temp_dir().join(format!("mk8-import-{}", rand::random::<u64>()));

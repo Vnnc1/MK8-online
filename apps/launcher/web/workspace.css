@@ -176,6 +176,9 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
 .mii-stage-hint { color: var(--muted); font-size: .75rem; text-align: center; margin: 0; }
 .mii-guided .mii-view { justify-content: center; }
 .mii-guided .mii-view button { padding: .5rem .8rem; font-size: .8rem; }
+.mii-view { flex-wrap: wrap; align-items: center; }
+.mii-motion { display: flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .8rem; }
+.mii-motion select { width: auto; padding: .45rem .6rem; font-size: .8rem; }
 .mii-guided .mii-panel { padding: 0; background: transparent; }
 .mii-area-tabs { margin-bottom: .6rem; }
 .mii-guided .mii-tabs { flex-wrap: nowrap; gap: 0; overflow-x: auto; scrollbar-width: thin; padding: 0; margin: 0; }

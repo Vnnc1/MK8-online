@@ -29,7 +29,9 @@ The tag triggers `.github/workflows/release.yml`:
 - **Linux:** builds the AppImage and tar.gz, starts the launcher and exercises the importer and updater rollback.
 - **Publish:** depends on both platforms and verifies the SHA-256 files. A suffixed tag, or the historical `v0.3.0`, is published as a pre-release.
 
-The Linux code for this version is pinned by SHA in the `platforms/linux` submodule. Run `git submodule update --init platforms/linux` to build the port locally. When preparing a new version, update the workspace on the Linux line, publish that revision in the same repository and record the new submodule commit on the main branch. The packager checks the version against the tag. [Linux 0.5.0 source](https://github.com/Vnnc1/MK8-online/tree/edfc423697977594b49db64b67c433c73086664f)
+Packages built by `ci.yml` (pushes and pull requests, not tags) set `MK8_BUILD_COMMIT`, so their launcher reports `<version>-<short commit>` (for example `0.7.1-462f801`) in the sidebar, setup and diagnostic report. Release tags keep the plain version. File names are unchanged.
+
+The Linux code is part of the main tree: the same tag builds the Windows and Linux packages, and the Linux packager checks the version against the tag.
 
 Review `docs/releases/<version>.md`: the first line is the title and the rest forms the notes, together with the generated SHA-256 and notices. When asking an AI to prepare a release, have it update `docs/{en,pt-BR}/STATUS.md` and `ROADMAP.md` with the new evidence (dated detail goes in `docs/{en,pt-BR}/log/`), check the READMEs, and only then create the tag.
 

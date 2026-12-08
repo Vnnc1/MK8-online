@@ -122,6 +122,8 @@ pub struct App {
     steam_error: Option<String>,
     /// Steam was used before on this PC: connect again at start, so invites reach the launcher.
     steam_retry: Option<Instant>,
+    /// (#326) Whether this PC's GPU offers Vulkan 1.3, probed once in the background at start.
+    gpu_check: Arc<OnceLock<Option<Value>>>,
 }
 /// The console keys beside the base package (or in its `keys` folder) or in `%USERPROFILE%\.switch`.
 fn detect_keys(config: &Config) -> Option<PathBuf> {
@@ -207,6 +209,15 @@ impl App {
         window: Option<DialogParent>,
     ) -> Self {
         let tools = setup::tool_checks(&root);
+        let gpu_check = Arc::new(OnceLock::new());
+        // (not in unit tests: the probe's fork would briefly hold copies of the tests' lock files on Linux, and
+        // every App of the suite would start one)
+        if !cfg!(test) {
+            let (gpu_check, local) = (gpu_check.clone(), local.clone());
+            std::thread::spawn(move || {
+                let _ = gpu_check.set(crate::graphics::requirement(&local));
+            });
+        }
         let steam_auto_join = load(&local.join("steam-navigation.json")).unwrap_or(true);
         let username = load(&local.join("username.json"))
             .ok()
@@ -266,6 +277,7 @@ impl App {
             steam_join_after_mii: None,
             steam_error: None,
             steam_retry: None,
+            gpu_check,
         }
     }
 
@@ -1265,6 +1277,7 @@ impl App {
             .is_some_and(|game| game.direct_lan_guest_supported));
         status["offline_play"] = json!(self.offline_play);
         status["nextendo_fell_back"] = json!(self.nextendo_fell_back);
+        status["gpu_check"] = json!(self.gpu_check.get().cloned().flatten());
         status["nextendo_trusted"] = json!(mk8_installer::nextendo_trusted(&self.local));
         status["nextendo_mod_choice_saved"] = json!(nextendo_mod_choice(&self.local).is_some());
         status["nextendo_refusal_message"] = json!(self.nextendo_refusal.as_deref().map(|code| {
@@ -3375,16 +3388,16 @@ mod tests {
         let error = app
             .handle(&Method::Post, "/api/dlc/toggle", r#"{"enabled":true}"#)
             .unwrap_err();
-        assert!(error.contains("Outra instância"), "{error}");
+        assert_eq!(error, mk8_build_manager::BUSY); // (#321: no "would block" text)
         let error = app
             .handle(&Method::Post, "/api/fonts", r#"{"enabled":false}"#)
             .unwrap_err();
-        assert!(error.contains("Outra instância"), "{error}");
+        assert_eq!(error, mk8_build_manager::BUSY); // (#321: no "would block" text)
         assert!(!root.join("font-library.json").exists());
         let error = app
             .handle(&Method::Post, "/api/settings", r#"{"volume":"0.5"}"#)
             .unwrap_err();
-        assert!(error.contains("Outra instância"), "{error}");
+        assert_eq!(error, mk8_build_manager::BUSY); // (#321: no "would block" text)
         assert!(!root.join("user-no-mii/mk8d.ini").exists());
         let error = app
             .handle(
@@ -3393,7 +3406,7 @@ mod tests {
                 r#"{"package":"fixture.nsp"}"#,
             )
             .unwrap_err();
-        assert!(error.contains("Outra instância"), "{error}");
+        assert_eq!(error, mk8_build_manager::BUSY); // (#321: no "would block" text)
         assert!(!root.join("dlc.json").exists());
         drop(guards);
         let pipeline = fs::OpenOptions::new()

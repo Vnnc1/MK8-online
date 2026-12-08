@@ -171,7 +171,21 @@ mod package {
         None
     }
 
-    fn desktop_entry(entry: &Path) -> Result<String, Error> {
+    /// The menu entries: the launcher, and "MK8-online — Play" (`--play`) to add to Steam as a non-Steam game
+    /// (Game Mode on the Steam Deck). On immutable systems AppRun takes both into the Distrobox by itself.
+    fn desktop_entries(entry: &Path) -> Result<[String; 2], Error> {
+        let exec = desktop_exec(entry)?;
+        let common = "Icon=io.github.mk8online.launcher\nCategories=Game;\nTerminal=false\n";
+        Ok([
+            format!("[Desktop Entry]\nType=Application\nName=MK8-online\nExec={exec}\n{common}"),
+            format!(
+                "[Desktop Entry]\nType=Application\nName=MK8-online — Play\nName[pt_BR]=MK8-online — Jogar\n\
+                 Name[es]=MK8-online — Jugar\nExec={exec} --play\n{common}"
+            ),
+        ])
+    }
+
+    fn desktop_exec(entry: &Path) -> Result<String, Error> {
         let path = entry
             .to_str()
             .ok_or("O caminho do programa deve ser UTF-8.")?;
@@ -190,7 +204,7 @@ mod package {
                 _ => quoted.push(c),
             }
         }
-        Ok(format!("[Desktop Entry]\nType=Application\nName=MK8-online\nExec=\"{quoted}\"\nCategories=Game;\nTerminal=false\n"))
+        Ok(format!("\"{quoted}\""))
     }
 
     fn copy_package(
@@ -278,17 +292,44 @@ mod package {
             }
             copy_package(&source, &entry, &app, &target, image)?;
         }
-        let entry_text = desktop_entry(&target)?;
-        let folder = default_data_root()?
+        let [launcher_entry, play_entry] = desktop_entries(&target)?;
+        let share = default_data_root()?
             .parent()
             .ok_or("Pasta XDG indisponível.")?
-            .join("applications");
-        let desktop = folder.join("io.github.mk8online.launcher.desktop");
+            .to_path_buf();
+        let folder = share.join("applications");
+        let entries = [
+            (
+                folder.join("io.github.mk8online.launcher.desktop"),
+                launcher_entry,
+            ),
+            (
+                folder.join("io.github.mk8online.launcher.play.desktop"),
+                play_entry,
+            ),
+        ];
+        let icon = share.join("icons/hicolor/256x256/apps/io.github.mk8online.launcher.png");
         if options.desktop {
             fs::create_dir_all(&folder)?;
-            fs::write(&desktop, entry_text)?;
-        } else if desktop.exists() {
-            fs::remove_file(&desktop)?;
+            for (path, text) in &entries {
+                fs::write(path, text)?;
+            }
+            // (the menu and Steam show this icon; without it they only use the generic one)
+            // (inside the package: an AppImage's own folder is just where it was downloaded)
+            let png = std::env::var_os("MK8_PACKAGE_ROOT")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| source.clone())
+                .join("io.github.mk8online.launcher.png");
+            if png.is_file() {
+                fs::create_dir_all(icon.parent().ok_or("Pasta de ícones indisponível.")?)?;
+                fs::copy(&png, &icon)?;
+            }
+        } else {
+            for (path, _) in &entries {
+                if path.exists() {
+                    fs::remove_file(path)?;
+                }
+            }
         }
         mk8_manifest::save(
             &metadata_file()?,

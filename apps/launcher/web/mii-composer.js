@@ -36,6 +36,17 @@ function notifyEditor(){
 }
 
 // ---- stage: body + head --------------------------------------------------------------------------------------
+// The body plays MK8's own MiiBodyMiddle animations (idle, talk, dance...) and the FFL head follows its head bone.
+// Clips ending in _o/_oe play once in the game; _l ones loop.
+const AUTO_LOOPS=['Wait00_l','Talk00_l','Wait02_l','MessageHappy00_l','Wait05_l'];
+const AUTO_GESTURES=['LookAround00_o','Scratch00_o','Wait01_o','Surprise02_o'];
+// The body view is framed for the tallest Mii, so the height and build sliders visibly change the body.
+const FRAME_HEIGHT=10.56*1.27+8;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let rig=null, mixer=null, clips=new Map(), action=null, headBone=null, autoStep=0, autoLeft=0;
+// (a private or locked-down WebView may refuse storage; the choice is then only kept for this session)
+let motion=(()=>{try{return localStorage.getItem('mk8-mii-motion');}catch{return null;}})()||(calm?'Wait00_l':'auto');
+const bodyScale=new THREE.Vector3(1,1,1), targetScale=new THREE.Vector3(1,1,1);
 function setupStage(){
   const renderer=new THREE.WebGLRenderer({canvas:el('mii-stage'),antialias:true,preserveDrawingBuffer:true});
   renderer.setSize(560,640,false);renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -46,17 +57,84 @@ function setupStage(){
   floor.rotation.x=-Math.PI/2;scene.add(floor);
   const camera=new THREE.PerspectiveCamera(28,560/640,0.5,200);
   const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minDistance=8;controls.maxDistance=70;
-  const render=()=>renderer.render(scene,camera);controls.addEventListener('change',render);
-  stage={renderer,scene,camera,controls,render,view:'body'};
+  const render=()=>renderer.render(scene,camera);controls.addEventListener('change',()=>{if(!stage.running)render();});
+  stage={renderer,scene,camera,controls,render,view:'body',last:0,visible:true,running:false,framed:false};
+  // Animate only while the stage is on screen and the launcher window is shown.
+  new IntersectionObserver(([entry])=>{stage.visible=entry.isIntersecting;animate();}).observe(el('mii-stage'));
+  document.addEventListener('visibilitychange',animate);
   frame('body');
+}
+function animate(){
+  if(!stage)return;
+  const on=stage.visible&&!document.hidden&&!!rig;
+  if(on===stage.running)return;
+  stage.running=on;stage.last=performance.now();
+  stage.renderer.setAnimationLoop(on?tick:null);
+}
+function tick(){
+  const now=performance.now(),dt=Math.min((now-stage.last)/1000,.1);stage.last=now;
+  if(motion==='auto')autoMotion(dt);
+  mixer?.update(dt);
+  bodyScale.lerp(targetScale,1-Math.exp(-dt*9));
+  pose();
+  if(stage.view==='face')follow(dt);
+  stage.render();
+}
+function pose(){
+  if(rig)rig.scale.copy(bodyScale);
+  if(!head)return;
+  if(!headBone){head.meshes.position.set(0,headY,-0.4*bodyScale.z);return;}
+  rig.updateMatrixWorld(true);
+  headBone.getWorldPosition(head.meshes.position);
+  // The head turns with the bones but keeps its own size: the body scale stretches the body only.
+  head.meshes.quaternion.identity();
+  for(let b=headBone;b&&b!==rig;b=b.parent)head.meshes.quaternion.premultiply(b.quaternion);
+}
+function faceCenter(){
+  if(!head)return new THREE.Vector3(0,headY+3.6,0);
+  head.meshes.updateMatrixWorld(true);
+  return head.meshes.localToWorld(new THREE.Vector3(0,36,0));
+}
+function follow(dt){
+  const step=faceCenter().sub(stage.controls.target).multiplyScalar(1-Math.exp(-dt*6));
+  stage.controls.target.add(step);stage.camera.position.add(step);stage.controls.update();
 }
 function frame(view){
   stage.view=view;
   for(const b of document.querySelectorAll('.mii-view [data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===view));
-  const top=headY;
-  const height=top+9; // floor to the top of the head
-  const [y,distance]=view==='face'?[top+3.6,17]:[height*0.5,height*2.45];
-  stage.camera.position.set(0,y+1,distance);stage.controls.target.set(0,y,0);stage.controls.update();stage.render();
+  if(view==='face'){
+    const c=faceCenter();stage.controls.target.copy(c);stage.camera.position.set(c.x,c.y+1,c.z+17);
+  }else{
+    const y=FRAME_HEIGHT*.5;stage.controls.target.set(0,y,0);stage.camera.position.set(0,y+1,FRAME_HEIGHT*2.45);
+  }
+  stage.controls.update();stage.render();
+}
+function play(name){
+  if(!mixer)return;
+  const clip=clips.get(name);
+  if(!clip){
+    mixer.stopAllAction();action=null;
+    for(const body of Object.values(bodies))body.traverse(m=>m.isSkinnedMesh&&m.skeleton.pose());
+    return;
+  }
+  const next=mixer.clipAction(clip),once=!name.endsWith('_l');
+  next.reset();next.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,Infinity);next.clampWhenFinished=once;
+  if(action&&action!==next)action.fadeOut(.35);
+  next.fadeIn(action?.35:0).play();action=next;
+}
+function autoMotion(dt){
+  if((autoLeft-=dt)>0||!clips.size)return;
+  // A calm loop for a while, then a short gesture, as the Miis waiting in the game's lobby.
+  const gesture=autoStep%2===1,list=gesture?AUTO_GESTURES:AUTO_LOOPS;
+  const name=list[Math.floor(autoStep/2)%list.length];autoStep++;
+  if(!clips.has(name))return;
+  play(name);autoLeft=gesture?clips.get(name).duration:Math.max(6,clips.get(name).duration*2);
+}
+function chooseMotion(value){
+  motion=value;try{localStorage.setItem('mk8-mii-motion',value);}catch{/* optional preference */}
+  autoLeft=0;autoStep=0;
+  if(value!=='auto')play(value);
+  if(stage&&!stage.running)tick();
 }
 async function loadBodies(){
   if(!stage)return;
@@ -64,25 +142,49 @@ async function loadBodies(){
     const response=await fetch('/api/mii/body',{headers:{'X-MK8-Token':token}});
     if(!response.ok)throw Error((await response.json()).error);
     const gltf=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
+    const group=new THREE.Group();
+    for(const node of [...gltf.scene.children])group.add(node);  // (adding a node elsewhere removes it from gltf.scene)
     bodies={};
-    for(const node of [...gltf.scene.children]){  // (adding a node to the stage removes it from gltf.scene)
-      bodies[node.name]=node;node.visible=false;stage.scene.add(node);
-      node.traverse(m=>{if(m.isMesh)m.material=m.material.clone();});
+    for(const name of ['MaleBody','FemaleBody']){
+      const node=group.getObjectByName(name);
+      if(!node)throw Error('Corpo Mii: '+name+' ausente.');
+      bodies[name]=node;node.visible=false;
+      // The bind pose bounds do not cover the animated body.
+      node.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.frustumCulled=false;}});
     }
-  }catch(e){bodies=null;status(e.message);}
-  updateStage();
+    headBone=group.getObjectByName('head')??null;
+    stage.scene.add(group);rig=group;
+    mixer=new THREE.AnimationMixer(rig);
+    clips=new Map(gltf.animations.map(c=>[c.name,c]));
+    // A chosen one-time gesture repeats after a short pause.
+    mixer.addEventListener('finished',({action:done})=>{
+      if(motion!=='auto'&&done===action)setTimeout(()=>{if(done===action&&motion!=='auto')done.reset().play();},1200);
+    });
+    el('mii-motion').disabled=!clips.size;
+    if(motion!=='auto')play(clips.has(motion)||motion==='none'?motion:(motion='auto'));
+    el('mii-motion').value=motion;
+  }catch(e){bodies=null;rig=null;mixer=null;status(e.message);}
+  updateStage();animate();
+}
+// The game's body scale from the Mii's height (offset 41) and build (42), as FFL's getBodyScale.
+function bodyScaleOf(bytes){
+  if(!bytes)return {x:1,y:1,z:1};
+  const height=bytes[41],build=bytes[42];
+  const x=build*(height*(.47/128)+.4)/128+height*(.23/128)+.4;
+  return {x,y:height*(.77/128)+.5,z:x};
 }
 function updateStage(){
   if(!stage)return;
   const gender=data?.[40]===1?'FemaleBody':'MaleBody';
-  let favorite=new THREE.Color('#d21e14'), scale={x:1,y:1,z:1};
-  const next=ffl&&data?makeModel(data,stage.renderer):null;
-  if(next){favorite=next.favoriteColor.clone();scale=next.getBodyScale();}
+  let favorite=new THREE.Color('#d21e14');
+  const scale=bodyScaleOf(data),next=ffl&&data?makeModel(data,stage.renderer):null;
+  if(next)favorite=next.favoriteColor.clone();
+  targetScale.set(scale.x,scale.y,scale.z);
+  if(!stage.framed)bodyScale.copy(targetScale);  // the first body appears at its size; later changes grow or shrink
   if(bodies){
     for(const [name,node] of Object.entries(bodies)){
       node.visible=name===gender;
       if(node.visible)el('mii-stage').dataset.body=name;
-      node.scale.set(scale.x,scale.y,scale.z);
       node.traverse(m=>{
         if(!m.isMesh)return;
         const mat=m.material.name;
@@ -94,11 +196,13 @@ function updateStage(){
   if(head){stage.scene.remove(head.meshes);head.dispose();head=null;}
   if(next){
     const bone=bodies?.[gender]?.userData?.head??[0,10.56,-0.4];
+    headY=bone[1]*scale.y;
     next.meshes.scale.setScalar(HEAD_SCALE);
-    next.meshes.position.set(bone[0]*scale.x,bone[1]*scale.y,bone[2]*scale.z);
-    stage.scene.add(next.meshes);head=next;headY=next.meshes.position.y;el('mii-stage').dataset.head='true';
+    stage.scene.add(next.meshes);head=next;el('mii-stage').dataset.head='true';
   }
-  frame(stage.view);
+  pose();
+  if(!stage.framed){stage.framed=true;frame(stage.view);}
+  else if(!stage.running)stage.render();
 }
 function makeModel(bytes,renderer){
   try{
@@ -350,6 +454,7 @@ el('mii-save').onclick=async()=>{
 };
 el('mii-name').oninput=()=>{if(!creating){dirty=true;status('Alterações não salvas.');}};
 for(const b of document.querySelectorAll('.mii-view [data-view]'))b.onclick=()=>stage&&frame(b.dataset.view);
+el('mii-motion').value=motion;el('mii-motion').onchange=e=>chooseMotion(e.target.value);
 
 // ---- parts library and the game's Mii resources ------------------------------------------------------
 let libraryDownload=null,libraryReady=false,creatorReady=false;

@@ -13,8 +13,23 @@ static GIDevice *devices[max_players];
 static LONG dirty;
 static LONG device_count;
 
-typedef struct { GIDevice *device; SDL_JoystickID id; } Pad;
+typedef struct {
+    GIDevice *device;
+    SDL_JoystickID id;
+    // (#278) mirror detection against the other presented pads, indexed like pads[]
+    uint32_t buttons, watch, first_set[max_players];
+    unsigned watch_seq, seen_seq[max_players];
+    unsigned char hits[max_players], differ[max_players];
+    bool distinct[max_players], independent[max_players];
+} Pad;
 static Pad pads[max_players];
+
+// (#278) With Steam Input on, GameInput can list one controller twice: its physical record and Valve's virtual
+// record (28de:11ff) of the same pad. Both read the same presses, so one controller moved two players while the
+// other controller waited in a later slot. A virtual record that repeats a physical record's new button sets is a
+// mirror and leaves the player slots; a lasting disagreement marks the pair as two controllers for good.
+enum { mirror_hits = 3, mirror_differ = 5 };
+static GIDevice *mirrors[max_players];
 static bool steam_motion_enabled;
 static SDL_JoystickID motion_target;
 static bool motion_ambiguous, steam_pro_seen, steam_pro_mirrors;
@@ -132,11 +147,57 @@ static bool same_control(const SDL_Event *event, GIState s) {
     return false;
 }
 
+static bool valve_record(GIDevice *d) {
+    const GIInfoPrefix *info = d ? d->v->info(d) : NULL;
+    return info && info->vendor == 0x28de && info->product == 0x11ff;
+}
+
+static bool is_mirror(GIDevice *d) {
+    for (int i = 0; d && i < max_players; ++i)
+        if (mirrors[i] == d) return true;
+    return false;
+}
+
+// Called with each new reading of a presented pad. Readings of two records are taken one after the other, so a
+// press can differ for a frame; only mirror_differ disagreeing readings in a row make the pair independent.
+static void watch_mirror(Pad *p, uint32_t buttons) {
+    if (buttons && buttons != p->buttons) {
+        p->watch = buttons;
+        ++p->watch_seq;
+    }
+    p->buttons = buttons;
+    if (!valve_record(p->device) || is_mirror(p->device)) return;
+    for (int j = 0; j < max_players; ++j) {
+        Pad *o = &pads[j];
+        if (o == p || !o->device || valve_record(o->device) || p->independent[j]) continue;
+        if (buttons != o->buttons) {
+            if (++p->differ[j] >= mirror_differ) p->independent[j] = true;
+            continue;
+        }
+        p->differ[j] = 0;
+        if (!buttons || buttons != p->watch || p->seen_seq[j] == p->watch_seq) continue;
+        p->seen_seq[j] = p->watch_seq;  // (each new button set counts once)
+        if (!p->hits[j]) p->first_set[j] = buttons;
+        else if (buttons != p->first_set[j]) p->distinct[j] = true;
+        if (++p->hits[j] < mirror_hits || !p->distinct[j]) continue;
+        for (int k = 0; k < max_players; ++k) {
+            if (mirrors[k]) continue;
+            p->device->v->retain(p->device);
+            mirrors[k] = p->device;
+            break;
+        }
+        fprintf(stderr, "[input] Windows GameInput record 28de:11ff repeats another controller; ignored\n");
+        InterlockedExchange(&dirty, 1);
+        return;
+    }
+}
+
 static void SDLCALL update_pad(void *ctx) {
     Pad *p = ctx;
     SDL_Joystick *joy = SDL_GetJoystickFromID(p->id);
     if (!joy) return;
     GIState state = read_pad_state(p->device);
+    watch_mirror(p, state.buttons);
     for (unsigned i = 0; i < SDL_arraysize(buttons); ++i)
         SDL_SetJoystickVirtualButton(joy, buttons[i], (state.buttons & (1u << i)) != 0);
     const float axes[] = {state.lx, -state.ly, state.rx, -state.ry, 2 * state.lt - 1, 2 * state.rt - 1};
@@ -343,11 +404,29 @@ void mk8_poll_steam_gamepads(void) {
         if (!was_deferred && ep->deferred) mk8_move_gamepad(ep->id, 0, false);
         if (was_deferred && !ep->deferred) announce_gamepad(ep->id);
     }
+    // (#278) Mirrors that Windows no longer lists are forgotten.
+    for (int k = 0; k < max_players; ++k) {
+        bool listed = false;
+        for (int i = 0; i < max_players; ++i) listed |= mirrors[k] && snapshot[i] == mirrors[k];
+        if (mirrors[k] && !listed) {
+            mirrors[k]->v->release(mirrors[k]);
+            mirrors[k] = NULL;
+        }
+    }
     for (int i = 0; i < max_players; ++i) {
         Pad *p = &pads[i];
         GIDevice *d = snapshot[i];
-        if (p->device != d || native[i] || pro_alias[i]) detach(p);
-        if (d && !p->device && !native[i] && !pro_alias[i]) {
+        bool mirror = is_mirror(d);
+        if (mirror && p->device == d && p->id) {
+            // Its slot goes to the other controller's Steam record, when that sits in a later slot.
+            SDL_JoystickID other = 0;
+            for (int k = 0; k < max_players && !other; ++k)
+                if (k != i && pads[k].id && valve_record(pads[k].device) && !is_mirror(pads[k].device))
+                    other = pads[k].id;
+            mk8_move_gamepad(p->id, other, true);
+        }
+        if (p->device != d || native[i] || pro_alias[i] || mirror) detach(p);
+        if (d && !p->device && !native[i] && !pro_alias[i] && !mirror) {
             SDL_VirtualJoystickDesc desc;
             const GIInfoPrefix *info = d->v->info(d);
             SDL_INIT_INTERFACE(&desc);
@@ -407,6 +486,10 @@ static void stop_input(void) {
     for (int i = 0; i < max_players; ++i) {
         clear_endpoint(&endpoints[i]);
         detach(&pads[i]);
+        if (mirrors[i]) {
+            mirrors[i]->v->release(mirrors[i]);
+            mirrors[i] = NULL;
+        }
         if (devices[i]) {
             devices[i]->v->release(devices[i]);
             devices[i] = NULL;

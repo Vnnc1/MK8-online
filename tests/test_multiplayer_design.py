@@ -47,7 +47,10 @@ class MultiplayerDesignTests(unittest.TestCase):
         for endpoint in ('steam/host', 'steam/join', 'steam/dismiss', 'steam/invite', 'session/stop', 'session/steam-overlay-invite'):
             self.page.route('**/api/'+endpoint, self.action)
         self.page.goto(self.url+'/#session')
-        expect(self.page.locator('#mp-friends-count')).to_have_text('4', timeout=15000)
+        # Online opens on Nextendo; the Steam service lists the intercepted friends.
+        self.page.locator('#online-steam').click()
+        self.page.locator('#steam-invite-friends summary').click()
+        expect(self.page.locator('#steam-friends li')).to_have_count(4, timeout=15000)
         token = self.page.locator('meta[name="mk8-token"]').get_attribute('content')
         created = self.page.request.post(self.url+'/api/mii/create', headers={'X-MK8-Token':token},
                                          data={'name':'Piloto','color':0,'gender':0})
@@ -73,79 +76,59 @@ class MultiplayerDesignTests(unittest.TestCase):
         self.page.evaluate('scrollTo(0, 0)')
         self.page.screenshot(path=str(folder/f'multiplayer-{name}.png'), full_page=True, animations='disabled')
 
-    def test_guide_modes_filters_and_join_preserve_action_payloads(self):
+    def test_hosting_invites_rooms_and_search_preserve_action_payloads(self):
         page = self.page
-        self.assertLess(page.locator('.mp-quick-guide').bounding_box()['y'], page.locator('.mp-player').bounding_box()['y'])
-        for index in (1,2,0):
-            page.locator(f'[data-mp-guide="{index}"]').click()
-            expect(page.locator(f'[data-mp-guide="{index}"]')).to_have_attribute('aria-selected','true')
-        page.locator('[data-mp-guide="0"]').focus()
-        page.keyboard.press('ArrowRight')
-        expect(page.locator('[data-mp-guide="1"]')).to_be_focused()
         self.assertEqual(self.actions, [])
-        expect(page.locator('#steam-host')).to_be_visible()
-        expect(page.locator('#steam-host-manual')).to_be_hidden()
-        page.locator('#mp-host-mode [value="manual"]').check()
-        page.locator('#steam-host-manual').click()
-        page.wait_for_function('() => !busy')
-        page.locator('#mp-host-mode [value="automatic"]').check()
         page.locator('#steam-host').click()
         page.wait_for_function('() => !busy')
-        self.assertEqual(self.actions, [('steam/host',{'automatic':False}),('steam/host',{'automatic':True})])
-        page.locator('[data-mp-filter="online"]').click()
-        expect(page.locator('#steam-friends li:visible')).to_have_count(2)
-        page.locator('[data-mp-filter="rooms"]').click()
-        expect(page.locator('#steam-friends li:visible')).to_have_count(2)
+        page.locator('#steam-host-manual').click()
+        page.wait_for_function('() => !busy')
+        self.assertEqual(self.actions, [('steam/host',{'automatic':True}),('steam/host',{'automatic':False})])
+        # Invites and friends' rooms (Ana's 123 and Duda's 456), each joined with its own lobby.
+        invite = page.locator('#steam-invites li', has_text='Ana')
+        invite.get_by_role('button', name='Aceitar', exact=True).click()
+        page.wait_for_function('() => !busy')
+        self.assertEqual(self.actions[-1], ('steam/join',{'lobby':'123','players':1}))
+        invite.get_by_role('button', name='Recusar', exact=True).click()
+        page.wait_for_function('() => !busy')
+        self.assertEqual(self.actions[-1], ('steam/dismiss',{'lobby':'123'}))
+        expect(page.locator('#steam-rooms li')).to_have_count(2)
+        expect(page.locator('#steam-empty')).to_be_hidden()
+        page.route('**/api/steam/join', lambda route: route.fulfill(json={'ok':False,'error':'DLC incompatível no teste.'}))
+        page.locator('#steam-rooms li', has_text='Duda').get_by_role('button', name='Entrar', exact=True).click()
+        expect(page.locator('#notice')).to_contain_text('DLC incompatível')
+        # The search filters friends; names are text, never markup.
         page.locator('#friend-filter').fill('Bruno')
-        expect(page.locator('#mp-filter-empty')).to_be_visible()
-        page.locator('[data-mp-filter="all"]').click()
-        expect(page.locator('#steam-friends li:visible')).to_have_count(1)
+        expect(page.locator('#steam-friends li')).to_have_count(1)
         page.locator('#friend-filter').fill('Caio')
         expect(page.locator('#steam-friends li')).to_contain_text('<b>Caio</b>')
         expect(page.locator('#steam-friends li > span b')).to_have_count(0)
+        page.locator('#friend-filter').fill('ninguém')
+        expect(page.locator('#steam-friends')).to_contain_text('Nenhum amigo encontrado nesta busca.')
         page.locator('#friend-filter').fill('')
-        expect(page.locator('#mp-rooms-count')).to_have_text('3')
-        self.shot('01-friends')
-        page.locator('#mp-social-rooms').click()
-        page.locator('#steam-invites button', has_text='Aceitar').click()
-        page.wait_for_function('() => !busy')
-        self.assertEqual(self.actions[-1], ('steam/join',{'lobby':'123','players':1}))
-        page.locator('#steam-invites button', has_text='Recusar').click()
-        page.wait_for_function('() => !busy')
-        self.assertEqual(self.actions[-1], ('steam/dismiss',{'lobby':'123'}))
-        page.route('**/api/steam/join', lambda route: route.fulfill(json={'ok':False,'error':'DLC incompatível no teste.'}))
-        page.locator('#steam-rooms li', has_text='Duda').get_by_role('button',name='Entrar',exact=True).click()
-        expect(page.locator('#notice')).to_contain_text('DLC incompatível')
-        self.shot('02-invites')
+        self.shot('01-steam')
         page.set_viewport_size({'width':390,'height':844})
-        for key in ('friends','rooms'):
-            page.locator('#mp-social-'+key).click()
-            self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
-        self.shot('03-mobile')
+        self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        self.shot('02-mobile')
 
     def test_direct_guest_choices_follow_the_active_build_and_navigation_mode(self):
         page = self.page
         self.status.update(candidate=True)
         self.status['session'].update(direct_lan_guest_supported=True, steam_auto_join=True)
         page.evaluate('refresh()')
-        for panel, selector, room, count in [
-                ('rooms','#steam-invites','123',2), ('rooms','#steam-rooms','456',1),
-                ('friends','#steam-friends','123',2)]:
-            page.locator('#mp-social-'+panel).click()
+        for selector, room, count in [('#steam-invites','123',2), ('#steam-rooms','456',1), ('#steam-rooms','123',2)]:
             row = page.locator(selector+' li').filter(has_text='Duda' if room == '456' else 'Ana')
             row.get_by_role('button', name=f'Entrar ({count}P)', exact=True).click()
             page.wait_for_function('() => !busy')
             self.assertEqual(self.actions[-1], ('steam/join',{'lobby':room,'players':count}))
-        page.set_viewport_size({'width':390,'height':844})
-        page.locator('#mp-social-rooms').click()
-        self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        page.locator('#steam-options summary').click()  # (the update hint sits in the Steam options)
+        expect(page.locator('#steam-direct-upgrade')).to_be_hidden()
         for capable, automatic in [(True,False),(False,True)]:
             self.status['session'].update(direct_lan_guest_supported=capable,steam_auto_join=automatic)
             page.evaluate('refresh()')
             expect(page.locator('#steam-invites').get_by_role('button',name='Aceitar')).to_be_visible()
             expect(page.locator('#steam-rooms').get_by_role('button',name='Entrar (2P)')).to_have_count(0)
-            if not capable:
-                expect(page.locator('#steam-direct-upgrade')).to_be_visible()
+            expect(page.locator('#steam-direct-upgrade')).to_be_visible() if not capable else expect(page.locator('#steam-direct-upgrade')).to_be_hidden()
 
     def test_hosting_offline_invites_and_steam_retry(self):
         page = self.page
@@ -153,31 +136,31 @@ class MultiplayerDesignTests(unittest.TestCase):
         self.friends['room'] = '999'
         page.evaluate('refresh()')
         page.evaluate('loadSteam()')
-        expect(page.locator('#mp-host-mode')).to_be_hidden()
         expect(page.locator('#steam-room')).to_be_visible()
+        expect(page.locator('#steam-host')).to_be_hidden()
         page.locator('#friend-filter').fill('Caio')
         page.locator('#steam-friends').get_by_role('button',name='Convidar',exact=True).click()
         page.wait_for_function('() => !busy')
         self.assertEqual(self.actions[-1], ('steam/invite',{'friend':'33'}))
-        page.locator('#friend-filter').fill('Ana')
-        page.locator('#steam-friends').get_by_role('button',name='Entrar',exact=True).click()
+        page.locator('#friend-filter').fill('')
+        page.locator('#steam-overlay').click()
         page.wait_for_function('() => !busy')
-        self.assertEqual(self.actions[-1], ('steam/join',{'lobby':'123','players':1}))
+        self.assertEqual(self.actions[-1], ('session/steam-overlay-invite',{}))
         self.status['game_pid'] = 123
         page.evaluate('refresh()')
         expect(page.locator('#leave')).to_be_disabled()
-        self.shot('04-hosting')
+        self.shot('03-hosting')
+        # Steam closed: the reason is shown and the friends list says to open Steam; it recovers by itself.
         self.offline = True
-        page.locator('#mp-refresh').click()
-        expect(page.locator('#steam-state')).to_contain_text('Steam indisponível')
-        expect(page.locator('#mp-friends-count')).to_have_text('0')
+        page.evaluate('loadSteam()')
+        expect(page.locator('#steam-state')).to_have_text('Steam desconectada.')
+        expect(page.locator('#steam-detail')).to_contain_text('Steam indisponível neste teste.')
         expect(page.locator('#steam-friends')).to_contain_text('Abra a Steam')
-        expect(page.locator('#mp-refresh')).to_be_enabled()
         self.offline = False
-        page.locator('#mp-refresh').click()
-        expect(page.locator('#mp-friends-count')).to_have_text('4')
-        expect(page.locator('#steam-state')).to_contain_text('Piloto de teste')
-
+        page.evaluate('loadSteam()')
+        expect(page.locator('#steam-state')).to_have_text('Steam em execução.')
+        expect(page.locator('#steam-detail')).to_be_hidden()
+        expect(page.locator('#steam-friends li')).to_have_count(4)
 
 if __name__ == '__main__':
     unittest.main()

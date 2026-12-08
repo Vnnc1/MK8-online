@@ -175,7 +175,7 @@ pub fn acquire_game(root: &Path, local: &Path) -> Result<Vec<ResourceGuard>> {
         .open(local.join(".build.lock"))
         .map_err(|e| e.to_string())?;
     file.try_lock()
-        .map_err(|e| format!("Preparação em andamento nesta pasta: {e}"))?;
+        .map_err(|e| lock_message(e, "Preparação em andamento nesta pasta"))?;
     guards.push(ResourceGuard(file));
     Ok(guards)
 }
@@ -206,10 +206,30 @@ fn acquire_resources(root: &Path, local: &Path, game: bool) -> Result<Vec<Resour
         } else {
             file.try_lock()
         };
-        result.map_err(|e| format!("Outra instância está usando dados ou ferramentas. Feche o jogo ou aguarde a operação: {e}"))?;
+        result.map_err(busy_message)?;
         guards.push(ResourceGuard(file));
     }
     Ok(guards)
+}
+
+/// (#321) A held lock is the common case: the game is still open, often started by another launcher window or
+/// left running after this one closed. The system's "would block" text only confused that; other errors keep it.
+pub const BUSY: &str = "Os dados do jogo estão em uso. Feche o jogo, inclusive se ele foi aberto por outra janela do launcher, ou aguarde a operação em andamento e tente de novo.";
+
+fn busy_message(error: fs::TryLockError) -> String {
+    lock_message(
+        error,
+        "Outra instância está usando dados ou ferramentas. Feche o jogo ou aguarde a operação",
+    )
+}
+
+/// A file lock that could not be taken, for the player: a held lock is BUSY (no "would block" text, #321);
+/// another error keeps its cause after `context`.
+pub fn lock_message(error: fs::TryLockError, context: &str) -> String {
+    match error {
+        fs::TryLockError::WouldBlock => BUSY.into(),
+        fs::TryLockError::Error(e) => format!("{context}: {e}"),
+    }
 }
 
 /// Start Linux operations in their own process group so cancellation includes tool children.
@@ -488,7 +508,11 @@ mod tests {
         std::fs::write(local.join("config.json"), b"preserve").unwrap();
         let guard = super::acquire_operation(&root, &local).unwrap();
         assert!(super::acquire_operation(&root, &base.join("other-data")).is_err());
-        assert!(super::acquire_operation(&base.join("other-app"), &local).is_err());
+        // (#321) a held lock says what to close, not the system's "would block" text
+        let busy = super::acquire_operation(&base.join("other-app"), &local)
+            .err()
+            .unwrap();
+        assert_eq!(busy, super::BUSY);
         assert_eq!(
             std::fs::read(local.join("config.json")).unwrap(),
             b"preserve"

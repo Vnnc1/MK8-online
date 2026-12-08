@@ -449,6 +449,64 @@ pub fn nextendo_message(reason: &str, language: &str) -> String {
     }.to_owned()
 }
 
+/// (#326, #126) The renderer needs Vulkan 1.3 (dynamic rendering, maintenance4) and has no path for older
+/// GPUs. The runtime only says "no Vulkan 1.3 device"; this names the GPUs it saw (`[vk] gpu N: name (api
+/// x.y.z)`) and what the player can do, so the exit code alone does not send them hunting for "fixes".
+fn vulkan_requirement(log: &str, fatal: &str, language: &str) -> Option<String> {
+    let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
+    let no_driver = fatal.starts_with("vkCreateInstance:") || fatal == "no Vulkan device";
+    if !no_driver && fatal != "no Vulkan 1.3 device" {
+        return None;
+    }
+    let gpus: Vec<String> = log
+        .lines()
+        .filter_map(|line| {
+            let (_, rest) = line.strip_prefix("[vk] gpu ")?.split_once(": ")?;
+            let (name, api) = rest.rsplit_once(" (api ")?;
+            let version: Vec<&str> = api.trim_end_matches(')').split('.').take(2).collect();
+            Some(format!("{} (Vulkan {})", name.trim(), version.join(".")))
+        })
+        .take(4)
+        .collect();
+    let found = if gpus.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " {} {}.",
+            pick("Encontradas:", "Found:", "Encontradas:"),
+            gpus.join(", ")
+        )
+    };
+    if no_driver {
+        return Some(format!(
+            "{}{found} {}",
+            pick(
+                "Nenhum driver Vulkan foi encontrado.",
+                "No Vulkan driver was found.",
+                "No se encontró ningún controlador Vulkan.",
+            ),
+            pick(
+                "Instale o driver da sua placa de vídeo pelo site da AMD, NVIDIA ou Intel (o driver genérico do Windows não traz Vulkan).",
+                "Install your graphics driver from AMD, NVIDIA or Intel (Windows' generic driver has no Vulkan).",
+                "Instala el controlador de tu tarjeta gráfica desde AMD, NVIDIA o Intel (el controlador genérico de Windows no incluye Vulkan).",
+            )
+        ));
+    }
+    Some(format!(
+        "{}{found} {}",
+        pick(
+            "O jogo precisa de uma placa de vídeo com Vulkan 1.3.",
+            "The game needs a graphics card with Vulkan 1.3.",
+            "El juego necesita una tarjeta gráfica con Vulkan 1.3.",
+        ),
+        pick(
+            "Atualize o driver da placa de vídeo pelo site do fabricante. Placas mais antigas, como GeForce GTX 600/700 e Radeon HD 7000/R7/R9 200 no Windows, não oferecem Vulkan 1.3 e não rodam o jogo; nas Radeon, o Linux (driver RADV do Mesa) pode oferecer.",
+            "Update the graphics driver from the manufacturer's site. Older cards, such as GeForce GTX 600/700 and Radeon HD 7000/R7/R9 200 on Windows, do not offer Vulkan 1.3 and cannot run the game; for Radeon cards, Linux (Mesa's RADV driver) may offer it.",
+            "Actualiza el controlador de la tarjeta gráfica desde el sitio del fabricante. Las tarjetas más antiguas, como GeForce GTX 600/700 y Radeon HD 7000/R7/R9 200 en Windows, no ofrecen Vulkan 1.3 y no pueden ejecutar el juego; en las Radeon, Linux (controlador RADV de Mesa) puede ofrecerlo.",
+        )
+    ))
+}
+
 pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<String> {
     let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
     if let Some(fatal) = log.lines().rev().find_map(|line| {
@@ -456,6 +514,9 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
             .map(str::trim)
             .filter(|s| !s.is_empty())
     }) {
+        if let Some(reason) = vulkan_requirement(log, fatal, language) {
+            return Some(reason);
+        }
         return Some(fatal.chars().take(400).collect());
     }
     if let Some(library) = log.lines().rev().find_map(|line| {
@@ -620,6 +681,34 @@ mod tests {
             None
         );
         assert_eq!(exit_reason("[vk] loader initialized", Some(1), "en"), None);
+    }
+
+    #[test]
+    fn explains_the_vulkan_requirement_with_the_gpus_found() {
+        // #326: 0xc0000409 after the runtime's FATAL on an old card.
+        let log = "[vk] gpu 0: AMD Radeon HD 7700 Series (api 1.2.178)\n\
+                   [vk] gpu 1: Microsoft Basic Render Driver (api 1.0.2)\nFATAL: no Vulkan 1.3 device\n";
+        let crash = Some(0xc0000409u32 as i32);
+        let es = exit_reason(log, crash, "es").unwrap();
+        assert!(
+            es.contains("Vulkan 1.3") && es.contains("AMD Radeon HD 7700 Series (Vulkan 1.2)"),
+            "{es}"
+        );
+        assert!(es.contains("Actualiza el controlador"));
+        let pt = exit_reason(log, crash, "pt-BR").unwrap();
+        assert!(
+            pt.contains("Atualize o driver") && pt.contains("Encontradas:"),
+            "{pt}"
+        );
+        let none = "FATAL: vkCreateInstance: -9 (is a Vulkan 1.3 driver installed?)\n";
+        assert!(exit_reason(none, crash, "en")
+            .unwrap()
+            .starts_with("No Vulkan driver was found."));
+        // Other fatal lines are still shown as they are.
+        assert_eq!(
+            exit_reason("FATAL: no graphics+present queue\n", crash, "en").unwrap(),
+            "no graphics+present queue"
+        );
     }
 
     #[test]

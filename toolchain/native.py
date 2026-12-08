@@ -156,6 +156,17 @@ def seed_cache(builds, cache):
     return added
 
 
+def linux_available_memory(meminfo='/proc/meminfo'):
+    """MemAvailable in bytes, or None."""
+    try:
+        for line in Path(meminfo).read_text(encoding='ascii').splitlines():
+            if line.startswith('MemAvailable:'):
+                return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
 def default_workers():
     env = os.environ.get('MK8_NATIVE_JOBS')
     if env:
@@ -165,7 +176,12 @@ def default_workers():
         return jobs
     logical = os.cpu_count() or 2
     if os.name != 'nt':
-        return max(1, min(8, logical // 2))
+        # As on Windows: every thread but two, as far as the available memory allows (Linux used half the threads,
+        # 4 compilers on a Steam Deck's 8). Without /proc/meminfo, the former half.
+        available = linux_available_memory()
+        if available is None:
+            return max(1, min(8, logical // 2))
+        return max(1, min(16, logical - 2, (available - 1024**3) // (320 * 1024**2)))
     import ctypes
 
     class MemoryStatus(ctypes.Structure):

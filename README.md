@@ -10,7 +10,7 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-![Release](https://img.shields.io/badge/Release-0.7.0-ef795d)
+![Release](https://img.shields.io/badge/Release-0.7.1-ef795d)
 ![Status](https://img.shields.io/badge/Status-Public_test-e6a23c)
 ![Platforms](https://img.shields.io/badge/Windows_x64-Linux_amd64_%28experimental%29-0078D6)
 ![Graphics](https://img.shields.io/badge/Graphics-Vulkan-AC162C)
@@ -30,9 +30,9 @@ MK8-online is an experimental static recompilation of **Mario Kart 8 Deluxe 4.0.
 
 - **Native build:** the game runs as a native Windows or Linux executable, with no emulator.
 - **Guided launcher:** installation, game build, updates, uninstall and diagnostic reports, in English, Brazilian Portuguese and Spanish.
-- **Mii creator:** your Mii appears in game portraits, suits, the driver and the minimap.
+- **Mii creator:** your Mii appears in game portraits, suits, the driver and the minimap. In the preview, the body plays the game's own animations and shows the chosen height and build.
 - **Online play:** native matchmaking through [Nextendo](https://nextendo.network/) shows your account's country flag in the race roster. With the updated runtime, Nextendo sign-in survives a launcher restart on Windows and [Linux with a desktop keyring](docs/en/LINUX.md#nextendo-sign-in). Steam rooms support friend invites.
-- **Graphics:** internal resolution scaling with FSR 1/3/4 and DLSS, plus experimental ultrawide and frame generation. Camera distance and ultrawide framing also work in local Team VS, all five local battle modes and Nextendo Worldwide VS with one local driver. The scaled bloom correction also covers the tree lights in Vancouver Velocity. MKTV also keeps its theater lighting after returning from VS races.
+- **Graphics:** internal resolution scaling with FSR 1/3/4 and DLSS, anisotropic filtering up to 16x, plus experimental ultrawide and frame generation. Camera distance and ultrawide framing also work in local Team VS, all five local battle modes and Nextendo Worldwide VS with one local driver. The scaled bloom correction also covers the tree lights in Vancouver Velocity. MKTV also keeps its theater lighting after returning from VS races.
 - **Camera selector:** Each local player starts in Third Person. Open kart stats or pause and tilt the right stick left or right to select Third Person, First Person (Vehicle), or First Person (Character). On a sideways Joy-Con, press the stick to advance to the next view. Clicking a player's Camera panel also advances that player's view.
 - **Frame skipping:** Turn this on in Video settings to reuse rendered views when race rendering falls behind. It works in solo and split-screen and defaults to Off.
 - **Fullscreen:** the idle mouse pointer hides by default. Change this in Video settings.
@@ -46,12 +46,12 @@ The native **Online → Friends** menu can read the signed-in Nextendo friend li
 
 | Platform | Package |
 | --- | --- |
-| Windows x64 | [Installer](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.0/MK8-online-0.7.0-setup.exe) · [Portable ZIP](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.0/MK8-online-0.7.0-windows-x64-portable.zip) |
-| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.0/MK8-online-0.7.0-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.0/MK8-online-0.7.0-linux-x86_64.tar.gz) · [Linux guide](docs/en/LINUX.md) |
+| Windows x64 | [Installer](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.1/MK8-online-0.7.1-setup.exe) · [Portable ZIP](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.1/MK8-online-0.7.1-windows-x64-portable.zip) |
+| Linux amd64 (experimental) | [AppImage](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.1/MK8-online-0.7.1-linux-x86_64.AppImage) · [tar.gz](https://github.com/Vnnc1/MK8-online/releases/download/v0.7.1/MK8-online-0.7.1-linux-x86_64.tar.gz) · [Linux guide](docs/en/LINUX.md) |
 
-[Public release 0.7.0](https://github.com/Vnnc1/MK8-online/releases/tag/v0.7.0) · [0.7.0 release notes](docs/releases/0.7.0.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
+[Public release 0.7.1](https://github.com/Vnnc1/MK8-online/releases/tag/v0.7.1) · [0.7.1 release notes](docs/releases/0.7.1.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
 
-To start Solo from a Steam Deck shortcut, see the [Distrobox launch command](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox).
+**Steam Deck (new, in testing):** in Desktop Mode, open the AppImage and accept creating the Ubuntu environment; it prepares everything itself and adds a **MK8-online — Play** entry to add to Steam for Game Mode. [Step by step](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox)
 
 ## Requirements
 

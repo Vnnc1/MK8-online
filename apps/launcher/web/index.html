@@ -215,6 +215,7 @@
               <div id="build-idle">
                 <p class="muted">A primeira build leva de 15 a 40 minutos, conforme o computador; as seguintes reaproveitam o que já foi feito. Dá para usar o PC normalmente enquanto isso.</p>
                 <p id="build-stale" class="stale" hidden></p>
+                <p id="gpu-requirement" class="stale" role="status" hidden></p>
               </div>
               <div id="build-live" class="live" hidden>
                 <div class="live-top">
@@ -272,7 +273,7 @@
           <div class="mii-creator">
             <div class="mii-stage card">
               <canvas id="mii-stage" width="560" height="640" aria-label="Mii com corpo"></canvas>
-              <div class="mii-view row"><button type="button" data-view="body" aria-pressed="true">Corpo inteiro</button><button type="button" data-view="face" aria-pressed="false">Rosto</button></div>
+              <div class="mii-view row"><button type="button" data-view="body" aria-pressed="true">Corpo inteiro</button><button type="button" data-view="face" aria-pressed="false">Rosto</button><label class="mii-motion">Animação<select id="mii-motion" disabled><option value="auto">Automática</option><option value="Wait00_l">Parado</option><option value="Talk00_l">Conversando</option><option value="MessageHappy00_l">Feliz</option><option value="MessagePuzzled00_l">Pensativo</option><option value="LookAround00_o">Olhando ao longe</option><option value="Surprise01_o">Surpreso</option><option value="InFamilyClap00_o">Aplaudindo</option><option value="Dance03_l">Dançando</option><option value="Walk00_l">Andando</option><option value="Run00_l">Correndo</option><option value="Exercises00_o">Exercitando</option><option value="none">Pose de referência</option></select></label></div>
               <label class="mii-name">Nome do Mii<input id="mii-name" maxlength="10" required /></label>
               <button id="mii-save" type="button" class="primary">Salvar Mii</button>
               <p id="mii-status" class="fine" role="status"></p>
@@ -439,6 +440,7 @@
         <!-- Jogar -->
         <section id="play" class="panel" hidden>
           <h1>Jogar</h1>
+          <p id="play-gpu-requirement" class="stale" role="status" hidden></p>
           <div id="play-top" class="play-top" data-art="loading">
             <div class="play-art-loading" aria-hidden="true">•••</div>
             <div id="play-banner" class="play-banner" aria-busy="true" aria-hidden="true">

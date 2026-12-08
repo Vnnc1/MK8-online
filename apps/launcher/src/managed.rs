@@ -183,8 +183,9 @@ fn lock_existing(dir: &Path, name: &str) -> Result<Option<fs::File>, Error> {
         return Ok(None);
     }
     let file = fs::OpenOptions::new().read(true).write(true).open(path)?;
-    file.try_lock()
-        .map_err(|e| format!("Feche o jogo ou a preparação em andamento: {e}"))?;
+    file.try_lock().map_err(|e| {
+        mk8_build_manager::lock_message(e, "Feche o jogo ou a preparação em andamento")
+    })?;
     Ok(Some(file))
 }
 
@@ -255,7 +256,14 @@ pub fn clean_old_tools(root: &Path) -> Result<(), Error> {
             continue;
         }
         let _guard = if older {
-            lock_existing(&local, ".launcher-operation.lock")?
+            // A game or launcher of that version still in use keeps its tools: this cleanup is optional, so it
+            // waits for a later setup instead of failing this one (after an update, the old version's game could
+            // still be running; the setup then always ended in "lock acquisition failed").
+            match lock_existing(&local, ".launcher-operation.lock") {
+                Ok(guard) => guard,
+                Err(error) if error.to_string() == mk8_build_manager::BUSY => continue,
+                Err(error) => return Err(error),
+            }
         } else {
             None
         };
@@ -462,6 +470,8 @@ mod tests {
             ] {
                 seed(root, f);
             }
+            // (folders made in the same ~15.6 ms system clock tick share a creation time)
+            std::thread::sleep(std::time::Duration::from_millis(50));
         }
         let backup = "local/python-backup-abcdef0123456789/pyvenv.cfg";
         seed(&current, backup);
@@ -512,6 +522,45 @@ mod tests {
             .join("3333333333333333/local/python/pyvenv.cfg")
             .exists());
         assert!(base.join("native-tools/deps/asset").exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn tools_cleanup_skips_a_previous_version_still_in_use() {
+        // After an update, the previous version's game can still hold its local lock: the setup must finish and
+        // leave that version's tools for a later cleanup instead of failing with "lock acquisition failed".
+        let base = scratch();
+        let old = base.join("1111111111111111");
+        let current = base.join("2222222222222222");
+        for root in [&old, &current] {
+            for f in [
+                "upstream/manifests/smm2recomp.json",
+                "scripts/setup-native.py",
+                "local/python/pyvenv.cfg",
+            ] {
+                seed(root, f);
+            }
+            // The cleanup treats only folders created before the current one as older versions; on some CI
+            // file systems two folders made back to back share a creation time.
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        seed(&current, "local/python-backup-abcdef0123456789/pyvenv.cfg");
+        seed(&old, "local/.launcher-operation.lock");
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(old.join("local/.launcher-operation.lock"))
+            .unwrap();
+        held.try_lock_shared().unwrap(); // (the running game's shared lock)
+        clean_old_tools(&current).unwrap();
+        assert!(old.join("local/python/pyvenv.cfg").is_file());
+        assert!(!current
+            .join("local/python-backup-abcdef0123456789")
+            .exists());
+        drop(held);
+        clean_old_tools(&current).unwrap(); // (the next setup, once that game closed)
+        assert!(!old.join("local/python/pyvenv.cfg").exists());
         fs::remove_dir_all(base).unwrap();
     }
 

@@ -6,10 +6,13 @@ MK8-online is **experimental**: it reaches the menu, completes races and has run
 
 Legend: **[blocker]** prevents normal use · **[visible]** gets in the way but can be tested · **[validation]** works in testing, still needs proof in real use.
 
-## 0.7.1 release candidate
+## 0.7.1 release
+
+- **[validation] Steam Deck and immutable Linux.** The package prepares the Ubuntu 24.04 Distrobox by itself and adds the **MK8-online — Play** entry; tested on Linux with stand-ins for Distrobox. Still needed: real Distrobox and Podman, a physical Steam Deck (setup, a race, Game Mode) and the build time with 6 compilers on the Deck.
+- **[validation] Vulkan 1.3 warning** (#326). Confirm with a reporter that the warning shows before the preparation and goes away after a driver update.
 
 - **[validation] 0.7.1 fixes.** Still to check in real use: a Nextendo Worldwide search on Windows (#252, #271, #303), a race on a Maxwell GPU (#157, #234, #246), a reporter's DLC package (#257) and a fresh Debian 13 setup (#258, #298).
-- **[visible] Controllers with Steam open.** Two Xbox controllers merge into one and the Pro Controller stops responding in game (#278, #291, #296). The runtime deliberately reconciles Steam Input's virtual pads. Waiting for the #278 A/B test before changing it.
+- **[validation] Controllers with Steam open.** 0.7.1 drops Steam's virtual copy of a controller that Windows also lists (#278). Still awaiting confirmation from the #291 and #296 reporters (Pro Controller).
 - **[visible] Rumble rattles on the purple drift** (#241). Proposal: hold the peak and limit the send rate on controllers with regular motors. Needs a virtual-pad measurement and a physical Xbox controller.
 - **[visible] Missing 3D Mii in lobbies** (#301). Waiting for the reporter's report.
 

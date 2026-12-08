@@ -128,6 +128,7 @@ class TextureRetireTests(unittest.TestCase):
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout)
 
+    @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
     def test_memory_pressure_is_a_device_local_heap_past_sixty_percent(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)

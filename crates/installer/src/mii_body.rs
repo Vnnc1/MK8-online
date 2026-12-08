@@ -66,17 +66,46 @@ struct Part {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     uv: Vec<[f32; 2]>,
+    /// Skin: up to four skeleton bones per vertex and their weights (summing to 1).
+    joints: Vec<[u16; 4]>,
+    weights: Vec<[f32; 4]>,
     indices: Vec<u16>,
+}
+
+#[derive(Debug, PartialEq)]
+struct Bone {
+    name: String,
+    parent: Option<usize>,
+    translation: [f32; 3],
+    world: [f32; 3],
 }
 
 #[derive(Debug)]
 struct Model {
     name: String,
     head: [f32; 3],
+    bones: Vec<Bone>,
     parts: Vec<Part>,
 }
 
-/// The GLB of both bodies (nodes `MaleBody` and `FemaleBody`, each with its `head` bone position in `extras`).
+/// Local bone transforms of one animation, sampled at every game frame (60 per second).
+#[derive(Debug, Default)]
+struct Track {
+    bone: usize,
+    scale: Option<Vec<[f32; 3]>>,
+    rotation: Option<Vec<[f32; 4]>>,
+    translation: Option<Vec<[f32; 3]>>,
+}
+
+#[derive(Debug)]
+struct Animation {
+    name: String,
+    frames: usize,
+    tracks: Vec<Track>,
+}
+
+/// The GLB of both bodies: nodes `MaleBody` and `FemaleBody` (each with its `head` bone position in `extras`)
+/// skinned to one shared skeleton, and the body's own skeletal animations (`Wait00_l`, `Run00_l`, ...).
 pub fn glb(extracted: &Path) -> Result<Vec<u8>> {
     let data = fs::read(extracted.join(RELATIVE))
         .map_err(|e| format!("Corpo Mii do jogo não encontrado ({e}). Prepare o jogo primeiro."))?;
@@ -88,7 +117,8 @@ pub fn glb(extracted: &Path) -> Result<Vec<u8>> {
         return Err("MiiBodyMiddle.bfres não corresponde ao MK8 4.0.1 verificado.".into());
     }
     let (models, albedo) = parse(&data)?;
-    Ok(write_glb(&models, &albedo))
+    let animations = animations(&Reader(&data), &models[0].bones)?;
+    Ok(write_glb(&models, &animations, &albedo))
 }
 
 fn parse(data: &[u8]) -> Result<(Vec<Model>, Vec<u8>)> {
@@ -115,6 +145,10 @@ fn parse(data: &[u8]) -> Result<(Vec<Model>, Vec<u8>)> {
     if models.len() != MODELS.len() {
         return Err("Corpo Mii: MaleBody/FemaleBody ausentes".into());
     }
+    // Both bodies share one skeleton in the GLB, so the animations drive either of them.
+    if models[0].bones != models[1].bones {
+        return Err("Corpo Mii: esqueletos diferentes entre os corpos".into());
+    }
     Ok((models, albedo(&r)?))
 }
 
@@ -131,6 +165,7 @@ fn model(r: &Reader, m: u64, name: String, pool: u64, pool_end: u64) -> Result<M
         return Err("Corpo Mii: esqueleto inesperado".into());
     }
     let mut world: Vec<[f32; 3]> = Vec::new();
+    let mut skeleton_bones = Vec::new();
     let mut head = None;
     for b in 0..bone_count {
         let bone = bones + b * 0x50;
@@ -149,11 +184,12 @@ fn model(r: &Reader, m: u64, name: String, pool: u64, pool_end: u64) -> Result<M
         if scale != [1.0; 3] || rotation != [0.0, 0.0, 0.0, 1.0] {
             return Err("Corpo Mii: osso com rotação/escala não suportada".into());
         }
-        let mut position = [
+        let translation = [
             r.f32(bone + 0x44)?,
             r.f32(bone + 0x48)?,
             r.f32(bone + 0x4c)?,
         ];
+        let mut position = translation;
         if parent >= 0 {
             let p = world
                 .get(parent as usize)
@@ -162,9 +198,19 @@ fn model(r: &Reader, m: u64, name: String, pool: u64, pool_end: u64) -> Result<M
         } else if b != 0 {
             return Err("Corpo Mii: mais de uma raiz no esqueleto".into());
         }
-        if r.string(r.u64(bone)?)? == "head" {
+        let bone_name = r.string(r.u64(bone)?)?;
+        if bone_name == "head" {
             head = Some(position);
         }
+        if skeleton_bones.iter().any(|b: &Bone| b.name == bone_name) {
+            return Err("Corpo Mii: osso repetido".into());
+        }
+        skeleton_bones.push(Bone {
+            name: bone_name,
+            parent: (parent >= 0).then_some(parent as usize),
+            translation,
+            world: position,
+        });
         world.push(position);
     }
     let head = head.ok_or("Corpo Mii: osso head ausente")?;
@@ -216,7 +262,24 @@ fn model(r: &Reader, m: u64, name: String, pool: u64, pool_end: u64) -> Result<M
             material: material.into(),
             ..Default::default()
         };
-        let mut rigid = vec![0usize; count as usize];
+        // Matrix indices name skeleton bones through the matrix-to-bone table (smooth matrices, then rigid).
+        let to_bone = |matrix: u64| -> Result<u16> {
+            if matrix >= matrices {
+                return Err("Corpo Mii: índice de osso fora do esqueleto".into());
+            }
+            let bone = r.u16(matrix_to_bone + matrix * 2)?;
+            if bone as u64 >= bone_count {
+                return Err("Corpo Mii: osso fora do esqueleto".into());
+            }
+            Ok(bone)
+        };
+        let influences = skin as usize;
+        if influences > 4 {
+            return Err("Corpo Mii: mais de quatro ossos por vértice".into());
+        }
+        let mut joints = vec![[0u16; 4]; count as usize];
+        let mut weights = vec![[0f32; 4]; count as usize];
+        let (mut has_joints, mut has_weights) = (false, false);
         for a in 0..r.u8(vb + 0x54)? as u64 {
             let attribute = attributes + a * 16;
             let name = r.string(r.u64(attribute)?)?;
@@ -244,16 +307,30 @@ fn model(r: &Reader, m: u64, name: String, pool: u64, pool_end: u64) -> Result<M
                         part.uv.push([x as f32 / 65535.0, y as f32 / 65535.0]);
                     }
                 }
-                ("_i0", 0x0203) if skin == 1 => {
-                    for (v, bone) in rigid.iter_mut().enumerate() {
-                        let matrix = r.u8(at(v as u64))? as u64;
-                        if matrix >= matrices {
-                            return Err("Corpo Mii: índice de osso fora do esqueleto".into());
-                        }
-                        *bone = r.u16(matrix_to_bone + matrix * 2)? as usize;
+                // 8, 8_8 and 8_8_8_8 UInt bone indices; 8_8 and 8_8_8_8 UNorm weights.
+                ("_i0", 0x0203 | 0x0903 | 0x0b03) if influences >= 1 => {
+                    if influences > components(format) {
+                        return Err("Corpo Mii: índices de osso insuficientes".into());
                     }
+                    for (v, joint) in joints.iter_mut().enumerate() {
+                        for (k, slot) in joint.iter_mut().take(influences).enumerate() {
+                            *slot = to_bone(r.u8(at(v as u64) + k as u64)? as u64)?;
+                        }
+                    }
+                    has_joints = true;
                 }
-                ("_p0" | "_n0" | "_u0", _) => {
+                ("_w0", 0x0901 | 0x0b01) if influences >= 2 => {
+                    if influences > components(format) {
+                        return Err("Corpo Mii: pesos de osso insuficientes".into());
+                    }
+                    for (v, weight) in weights.iter_mut().enumerate() {
+                        for (k, slot) in weight.iter_mut().take(influences).enumerate() {
+                            *slot = r.u8(at(v as u64) + k as u64)? as f32 / 255.0;
+                        }
+                    }
+                    has_weights = true;
+                }
+                ("_p0" | "_n0" | "_u0" | "_i0" | "_w0", _) => {
                     return Err(format!("Corpo Mii: formato {format:#x} de {name}"))
                 }
                 _ => {}
@@ -265,15 +342,35 @@ fn model(r: &Reader, m: u64, name: String, pool: u64, pool_end: u64) -> Result<M
         {
             return Err("Corpo Mii: atributos de vértice ausentes".into());
         }
+        if influences >= 1 && !has_joints || influences >= 2 && !has_weights {
+            return Err("Corpo Mii: atributos de pele ausentes".into());
+        }
+        if influences == 0 {
+            let fixed = r.u16(shape + 0x60)?;
+            if fixed as u64 >= bone_count {
+                return Err("Corpo Mii: osso fora do esqueleto".into());
+            }
+            joints.fill([fixed, 0, 0, 0]);
+        }
+        if influences <= 1 {
+            weights.fill([1.0, 0.0, 0.0, 0.0]);
+        }
+        for weight in &mut weights {
+            let sum: f32 = weight.iter().sum();
+            if sum < 0.5 {
+                return Err("Corpo Mii: vértice sem peso".into());
+            }
+            weight.iter_mut().for_each(|w| *w /= sum);
+        }
         // Smoothly skinned vertices are stored in model space (bind pose); rigid ones relative to their bone.
-        if skin <= 1 {
-            let fixed = r.u16(shape + 0x60)? as usize;
-            for (v, p) in part.positions.iter_mut().enumerate() {
-                let bone = if skin == 1 { rigid[v] } else { fixed };
-                let w = world.get(bone).ok_or("Corpo Mii: osso fora do esqueleto")?;
+        if influences <= 1 {
+            for (p, joint) in part.positions.iter_mut().zip(&joints) {
+                let w = world[joint[0] as usize];
                 *p = [p[0] + w[0], p[1] + w[1], p[2] + w[2]];
             }
         }
+        part.joints = joints;
+        part.weights = weights;
         let mesh = r.u64(shape + 0x20)?;
         if r.u32(mesh + 0x24)? != 3 || r.u32(mesh + 0x28)? != 1 || r.u32(mesh + 0x30)? != 0 {
             return Err("Corpo Mii: malha não é lista de triângulos u16".into());
@@ -295,7 +392,221 @@ fn model(r: &Reader, m: u64, name: String, pool: u64, pool_end: u64) -> Result<M
         }
         parts.push(part);
     }
-    Ok(Model { name, head, parts })
+    Ok(Model {
+        name,
+        head,
+        bones: skeleton_bones,
+        parts,
+    })
+}
+
+/// Components of an 8-bit nn::gfx attribute format (8, 8_8 or 8_8_8_8).
+fn components(format: u32) -> usize {
+    match format >> 8 {
+        0x02 => 1,
+        0x09 => 2,
+        _ => 4,
+    }
+}
+
+/// One FSKA curve: frames and per-segment coefficients (cubic or linear, as the game stores them).
+struct Curve {
+    target: u32,
+    frames: Vec<f32>,
+    keys: Vec<[f32; 4]>,
+}
+
+impl Curve {
+    fn read(r: &Reader, at: u64, frame_count: usize) -> Result<Curve> {
+        let (frames_at, keys_at) = (r.u64(at)?, r.u64(at + 8)?);
+        let flags = r.u16(at + 0x10)?;
+        let count = r.u16(at + 0x12)? as u64;
+        let target = r.u32(at + 0x14)?;
+        let (scale, offset) = (r.f32(at + 0x20)?, r.f32(at + 0x24)?);
+        // Frame type (f32, 10.5 fixed, u8), key type (f32, i16, i8), curve type (cubic, linear).
+        let (frame_type, key_type, curve_type) = (flags & 3, (flags >> 2) & 3, (flags >> 4) & 7);
+        if count == 0 || count > 1024 || frame_type > 2 || key_type > 2 || curve_type > 1 {
+            return Err("Corpo Mii: curva de animação não suportada".into());
+        }
+        let mut frames = Vec::new();
+        for k in 0..count {
+            frames.push(match frame_type {
+                0 => r.f32(frames_at + k * 4)?,
+                1 => r.i16(frames_at + k * 2)? as f32 / 32.0,
+                _ => r.u8(frames_at + k)? as f32,
+            });
+        }
+        if frames.windows(2).any(|w| w[1] <= w[0]) || frames[0] < 0.0 {
+            return Err("Corpo Mii: quadros de animação fora de ordem".into());
+        }
+        if frames[count as usize - 1] > frame_count as f32 {
+            return Err("Corpo Mii: curva além do fim da animação".into());
+        }
+        let per_key = if curve_type == 0 { 4 } else { 2 };
+        let mut keys = Vec::new();
+        for k in 0..count {
+            let mut key = [0f32; 4];
+            for (e, slot) in key.iter_mut().take(per_key).enumerate() {
+                let i = k * per_key as u64 + e as u64;
+                let raw = match key_type {
+                    0 => f32::from_bits(r.u32(keys_at + i * 4)?),
+                    1 => r.i16(keys_at + i * 2)? as f32,
+                    _ => r.u8(keys_at + i)? as i8 as f32,
+                };
+                *slot = raw * scale + if e == 0 { offset } else { 0.0 };
+                if !slot.is_finite() || slot.abs() > 1000.0 {
+                    return Err("Corpo Mii: valor de animação fora do esperado".into());
+                }
+            }
+            keys.push(key);
+        }
+        Ok(Curve {
+            target,
+            frames,
+            keys,
+        })
+    }
+
+    /// Coefficients are per segment, over the segment's normalized time.
+    fn at(&self, frame: f32) -> f32 {
+        let i = self.frames.partition_point(|&f| f <= frame).max(1) - 1;
+        let t = match self.frames.get(i + 1) {
+            Some(&next) if frame > self.frames[i] => {
+                (frame - self.frames[i]) / (next - self.frames[i])
+            }
+            _ => 0.0,
+        };
+        let c = self.keys[i];
+        c[0] + t * (c[1] + t * (c[2] + t * c[3]))
+    }
+}
+
+/// Quaternion of the game's Euler XYZ rotation (X applied first).
+fn euler_xyz(x: f32, y: f32, z: f32) -> [f32; 4] {
+    let (sx, cx) = (x * 0.5).sin_cos();
+    let (sy, cy) = (y * 0.5).sin_cos();
+    let (sz, cz) = (z * 0.5).sin_cos();
+    [
+        sx * cy * cz - cx * sy * sz,
+        cx * sy * cz + sx * cy * sz,
+        cx * cy * sz - sx * sy * cz,
+        cx * cy * cz + sx * sy * sz,
+    ]
+}
+
+/// The body's skeletal animations (FSKA, Euler rotations), sampled per frame for the shared skeleton.
+fn animations(r: &Reader, bones: &[Bone]) -> Result<Vec<Animation>> {
+    let (array, dict) = (r.u64(0x38)?, r.u64(0x40)?);
+    if dict == 0 {
+        return Err("Corpo Mii: animações ausentes".into());
+    }
+    let count = r.u32(dict + 4)? as u64;
+    if count == 0 || count > 128 {
+        return Err("Corpo Mii: número de animações inesperado".into());
+    }
+    let mut out = Vec::new();
+    for i in 0..count {
+        let a = array + i * 0x60;
+        r.magic(a, b"FSKA")?;
+        let name = r.string(r.u64(a + 0x10)?)?;
+        let flags = r.u32(a + 0x48)?;
+        let frames = r.u32(a + 0x4c)? as usize;
+        let bone_anims = r.u16(a + 0x58)? as u64;
+        // Euler XYZ rotations, curves (not baked) and one entry per skeleton bone.
+        if flags & 0x7001 != 0x1000
+            || !(1..=2000).contains(&frames)
+            || bone_anims as usize != bones.len()
+        {
+            return Err(format!("Corpo Mii: animação {name} não suportada"));
+        }
+        let list = r.u64(a + 0x30)?;
+        let mut tracks = Vec::new();
+        for b in 0..bone_anims {
+            let at = list + b * 0x28;
+            let bone_name = r.string(r.u64(at)?)?;
+            let bone = bones
+                .iter()
+                .position(|x| x.name == bone_name)
+                .ok_or("Corpo Mii: animação de osso desconhecido")?;
+            let (curves_at, mut base) = (r.u64(at + 8)?, r.u64(at + 0x10)?);
+            let bone_flags = r.u32(at + 0x18)?;
+            let mut vec = |n: u64| -> Result<[f32; 4]> {
+                let mut v = [0f32; 4];
+                for k in 0..n {
+                    v[k as usize] = r.f32(base + k * 4)?;
+                }
+                base += n * 4;
+                Ok(v)
+            };
+            // Base values in the order scale, rotation (4 floats), translation; absent ones stay at rest.
+            let scale = if bone_flags & 8 != 0 {
+                vec(3)?
+            } else {
+                [1.0, 1.0, 1.0, 0.0]
+            };
+            let rotation = if bone_flags & 16 != 0 {
+                vec(4)?
+            } else {
+                [0.0; 4]
+            };
+            let translation = if bone_flags & 32 != 0 {
+                vec(3)?
+            } else {
+                let t = bones[bone].translation;
+                [t[0], t[1], t[2], 0.0]
+            };
+            let mut curves = Vec::new();
+            for c in 0..r.u8(at + 0x1e)? as u64 {
+                curves.push(Curve::read(r, curves_at + c * 0x30, frames)?);
+            }
+            // Curve targets: byte offsets of scale (4..), translation (16..) and rotation (32..) in the bone data.
+            let mut values: Vec<[f32; 9]> = Vec::with_capacity(frames + 1);
+            for f in 0..=frames {
+                let mut v = [
+                    scale[0],
+                    scale[1],
+                    scale[2],
+                    translation[0],
+                    translation[1],
+                    translation[2],
+                    rotation[0],
+                    rotation[1],
+                    rotation[2],
+                ];
+                for curve in &curves {
+                    let slot = match curve.target {
+                        4 | 8 | 12 => (curve.target / 4 - 1) as usize,
+                        16 | 20 | 24 => (curve.target / 4 - 1) as usize,
+                        32 | 36 | 40 => (curve.target / 4 - 2) as usize,
+                        _ => return Err("Corpo Mii: canal de animação desconhecido".into()),
+                    };
+                    v[slot] = curve.at(f as f32);
+                }
+                values.push(v);
+            }
+            let animated = |range: std::ops::Range<usize>, rest: [f32; 3]| {
+                values
+                    .iter()
+                    .any(|v| (0..3).any(|k| (v[range.start + k] - rest[k]).abs() > 1e-5))
+            };
+            let rest = bones[bone].translation;
+            tracks.push(Track {
+                bone,
+                scale: animated(0..3, [1.0; 3])
+                    .then(|| values.iter().map(|v| [v[0], v[1], v[2]]).collect()),
+                translation: animated(3..6, rest)
+                    .then(|| values.iter().map(|v| [v[3], v[4], v[5]]).collect()),
+                rotation: animated(6..9, [0.0; 3])
+                    .then(|| values.iter().map(|v| euler_xyz(v[6], v[7], v[8])).collect()),
+            });
+        }
+        out.push(Animation {
+            name,
+            frames,
+            tracks,
+        });
+    }
+    Ok(out)
 }
 
 /// nn::gfx 10_10_10_2 SNorm.
@@ -514,16 +825,16 @@ impl Glb {
         kind: &str,
         component: u32,
         count: usize,
-        target: u32,
+        target: impl Into<Option<u32>>,
     ) -> usize {
-        let view = self.view(bytes, Some(target));
+        let view = self.view(bytes, target.into());
         self.accessors
             .push(serde_json::json!({"bufferView":view,"componentType":component,"count":count,"type":kind}));
         self.accessors.len() - 1
     }
 }
 
-fn write_glb(models: &[Model], albedo: &[u8]) -> Vec<u8> {
+fn write_glb(models: &[Model], animations: &[Animation], albedo: &[u8]) -> Vec<u8> {
     use serde_json::json;
     let floats = |values: Vec<f32>| {
         values
@@ -539,7 +850,32 @@ fn write_glb(models: &[Model], albedo: &[u8]) -> Vec<u8> {
     let image = glb.view(&png(albedo, 384, 384), None);
     let mut materials: Vec<String> = Vec::new();
     let mut meshes = Vec::new();
-    let mut nodes = Vec::new();
+    // Nodes 0..bones are the shared skeleton (node i = bone i); the body meshes follow, skinned to it.
+    let bones = &models[0].bones;
+    let mut nodes: Vec<_> = bones
+        .iter()
+        .enumerate()
+        .map(|(i, bone)| {
+            let children: Vec<usize> = (0..bones.len())
+                .filter(|&c| bones[c].parent == Some(i))
+                .collect();
+            let mut node = json!({"name":bone.name,"translation":bone.translation});
+            if !children.is_empty() {
+                node["children"] = json!(children);
+            }
+            node
+        })
+        .collect();
+    let inverse_bind: Vec<f32> = bones
+        .iter()
+        .flat_map(|b| {
+            let w = b.world;
+            [
+                1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., -w[0], -w[1], -w[2], 1.,
+            ]
+        })
+        .collect();
+    let inverse_bind = glb.accessor(&floats(inverse_bind), "MAT4", 5126, bones.len(), None);
     for model in models {
         let mut primitives = Vec::new();
         for part in &model.parts {
@@ -558,6 +894,9 @@ fn write_glb(models: &[Model], albedo: &[u8]) -> Vec<u8> {
             glb.accessors[position]["max"] = json!(max);
             let normal = glb.accessor(&floats(part.normals.concat()), "VEC3", 5126, count, 34962);
             let uv = glb.accessor(&floats(part.uv.concat()), "VEC2", 5126, count, 34962);
+            let joints: Vec<u8> = part.joints.iter().flatten().map(|&j| j as u8).collect();
+            let joints = glb.accessor(&joints, "VEC4", 5121, count, 34962);
+            let weights = glb.accessor(&floats(part.weights.concat()), "VEC4", 5126, count, 34962);
             let indices: Vec<u8> = part.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
             let index = glb.accessor(&indices, "SCALAR", 5123, part.indices.len(), 34963);
             let material = materials
@@ -568,12 +907,46 @@ fn write_glb(models: &[Model], albedo: &[u8]) -> Vec<u8> {
                     materials.len() - 1
                 });
             primitives.push(
-                json!({"attributes":{"POSITION":position,"NORMAL":normal,"TEXCOORD_0":uv},
+                json!({"attributes":{"POSITION":position,"NORMAL":normal,"TEXCOORD_0":uv,"JOINTS_0":joints,"WEIGHTS_0":weights},
                 "indices":index,"material":material}),
             );
         }
         meshes.push(json!({"name":model.name,"primitives":primitives}));
-        nodes.push(json!({"name":model.name,"mesh":meshes.len()-1,"extras":{"head":model.head}}));
+        nodes.push(
+            json!({"name":model.name,"mesh":meshes.len()-1,"skin":0,"extras":{"head":model.head}}),
+        );
+    }
+    let mut clips = Vec::new();
+    for animation in animations {
+        let times: Vec<f32> = (0..=animation.frames).map(|f| f as f32 / 60.0).collect();
+        let input = glb.accessor(&floats(times), "SCALAR", 5126, animation.frames + 1, None);
+        glb.accessors[input]["min"] = json!([0.0]);
+        glb.accessors[input]["max"] = json!([animation.frames as f32 / 60.0]);
+        let (mut samplers, mut channels) = (Vec::new(), Vec::new());
+        for track in &animation.tracks {
+            let outputs = [
+                ("scale", track.scale.as_ref().map(|v| (v.concat(), "VEC3"))),
+                (
+                    "rotation",
+                    track.rotation.as_ref().map(|v| (v.concat(), "VEC4")),
+                ),
+                (
+                    "translation",
+                    track.translation.as_ref().map(|v| (v.concat(), "VEC3")),
+                ),
+            ];
+            for (path, values) in outputs {
+                let Some((values, kind)) = values else {
+                    continue;
+                };
+                let output = glb.accessor(&floats(values), kind, 5126, animation.frames + 1, None);
+                samplers.push(json!({"input":input,"output":output,"interpolation":"LINEAR"}));
+                channels.push(
+                    json!({"sampler":samplers.len()-1,"target":{"node":track.bone,"path":path}}),
+                );
+            }
+        }
+        clips.push(json!({"name":animation.name,"samplers":samplers,"channels":channels}));
     }
     let Glb {
         mut bin,
@@ -589,7 +962,9 @@ fn write_glb(models: &[Model], albedo: &[u8]) -> Vec<u8> {
         .collect();
     let document = json!({
         "asset":{"version":"2.0","generator":"MK8-online mii_body (preview only; game asset, not redistributable)"},
-        "scene":0,"scenes":[{"nodes":(0..nodes.len()).collect::<Vec<_>>()}],"nodes":nodes,"meshes":meshes,
+        "scene":0,"scenes":[{"nodes":std::iter::once(0).chain(bones.len()..nodes.len()).collect::<Vec<_>>()}],
+        "nodes":nodes,"meshes":meshes,"animations":clips,
+        "skins":[{"joints":(0..bones.len()).collect::<Vec<_>>(),"inverseBindMatrices":inverse_bind,"skeleton":0}],
         "materials":materials,"textures":[{"source":0}],"images":[{"bufferView":image,"mimeType":"image/png"}],
         "accessors":accessors,"bufferViews":views,"buffers":[{"byteLength":bin.len()}]
     });
@@ -686,6 +1061,31 @@ mod tests {
                 .iter()
                 .all(|p| p[1] > 6.0 && p[1] < model.head[1] + 1.0));
         }
+        // One shared 16-bone skeleton; every vertex is weighted to bones that exist, weights summing to 1.
+        assert_eq!(models[0].bones.len(), 16);
+        assert_eq!(models[0].bones[8].name, "head");
+        for part in models.iter().flat_map(|m| &m.parts) {
+            assert_eq!(part.joints.len(), part.positions.len());
+            assert!(part
+                .weights
+                .iter()
+                .all(|w| (w.iter().sum::<f32>() - 1.0).abs() < 1e-4));
+            assert!(part.joints.iter().flatten().all(|&j| j < 16));
+        }
+        let animations = animations(&Reader(&data), &models[0].bones).unwrap();
+        assert_eq!(animations.len(), 64);
+        let wait = animations.iter().find(|a| a.name == "Wait00_l").unwrap();
+        assert_eq!(wait.frames, 135);
+        // Waiting: the arms hang down (upper arm rotated about Z by about 70 degrees), the root stays near rest.
+        let arm = wait.tracks.iter().find(|t| t.bone == 2).unwrap();
+        let q = arm.rotation.as_ref().unwrap()[0];
+        let angle = 2.0 * q[3].acos();
+        assert!((1.15..1.35).contains(&angle), "{angle}");
+        let root = wait.tracks[0].translation.as_ref().unwrap();
+        assert!(root.iter().all(|t| (t[1] - 6.4).abs() < 0.1));
+        // Looping clips end where they start.
+        let first = &arm.rotation.as_ref().unwrap();
+        assert!((0..4).all(|k| (first[0][k] - first[wait.frames][k]).abs() < 0.01));
         assert_eq!(albedo.len(), 384 * 384 * 4);
         assert!(
             albedo

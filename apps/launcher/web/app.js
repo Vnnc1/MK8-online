@@ -1872,6 +1872,16 @@ async function refresh() {
     : status.game_exit && status.game_exit !== "exit code: 0" && status.game_exit !== "exit status: 0"
       ? refusal || "Processo encerrado: " + status.game_exit : "";
   $("game-state").hidden = !gameText;
+  // (#326) A GPU without Vulkan 1.3 cannot run the game: say so before the long preparation, not after it.
+  const gpu = status.gpu_check;
+  const gpuText = !gpu || gpu.ok ? ""
+    : gpu.gpu ? i18n.t("Sua placa de vídeo ({0}) oferece Vulkan {1}, e o jogo precisa de Vulkan 1.3. Atualize o driver pelo site do fabricante antes de preparar o jogo. Placas mais antigas, como GeForce GTX 600/700 e Radeon HD 7000/R7/R9 200 no Windows, não rodam o jogo.")
+        .replace("{0}", gpu.gpu).replace("{1}", gpu.vulkan)
+    : i18n.t("Nenhum driver Vulkan foi encontrado. Instale o driver da placa de vídeo pelo site da AMD, NVIDIA ou Intel antes de preparar o jogo.");
+  for (const id of ["gpu-requirement", "play-gpu-requirement"]) {
+    $(id).hidden = !gpuText;
+    if ($(id).textContent !== gpuText) $(id).textContent = gpuText;
+  }
   i18n.text($("game-state"), gameText);
   $("play-prepare").hidden = playReady || running || status.setup.state === "running";
   updatePlayBanner(playReady, status.tools_ready);

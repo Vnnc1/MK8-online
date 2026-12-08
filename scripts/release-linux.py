@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 
 from downloads import fetch
+import linux_packages
 from package_guard import ForbiddenArtifact, audit_archive, audit_tree
 from recomplauncher import write as write_recomplauncher
 from release import DIST, ROOT, TARGET, TAURI, VERSION, sha256, workspace_version
@@ -31,21 +32,95 @@ entry=$(readlink -f -- "$0")
 MK8_PACKAGE_ROOT=$(dirname -- "$entry")
 export MK8_PACKAGE_ROOT
 launcher="$MK8_PACKAGE_ROOT/usr/bin/Launcher"
-if command -v ldd >/dev/null 2>&1; then
-    libraries=$(LC_ALL=C ldd "$launcher" 2>/dev/null || true)
-    case "$libraries" in
-        *"libwebkit2gtk-4.1.so.0 => not found"*)
-            printf '%s\n' \
-                'MK8-online needs WebKitGTK 4.1 in the environment where it runs.' \
-                'Fedora: sudo dnf install webkit2gtk4.1 bsdtar' \
-                'Ubuntu/Debian: sudo apt install libwebkit2gtk-4.1-0 libarchive-tools' \
-                'SteamOS: install those Ubuntu packages inside your Distrobox, then launch from that same box.' >&2
-            exit 127
-            ;;
-    esac
+# Opened from a file manager there is no terminal to read: the reason also goes to a dialog when one is available
+# (kdialog on KDE and the Steam Deck desktop, zenity on GNOME, else a notification).
+explain() {
+    printf '%s\n' "$@" >&2
+    [ -t 2 ] || [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && return 0
+    text=$(printf '%s\n' "$@")
+    if command -v kdialog >/dev/null 2>&1; then kdialog --title MK8-online --error "$text" || true
+    elif command -v zenity >/dev/null 2>&1; then zenity --error --title=MK8-online --text="$text" || true
+    elif command -v notify-send >/dev/null 2>&1; then notify-send MK8-online "$text" || true
+    fi
+}
+# Immutable systems (SteamOS, Bazzite, Fedora Atomic) lack the launcher's libraries and the compilers that
+# prepare the game. With Distrobox (built into SteamOS 3.5+), the launcher runs in an Ubuntu 24.04 box in the
+# user's home, created once on request; the system partition is never changed.
+box=${MK8_DISTROBOX:-mk8-ubuntu}
+packages='@PACKAGES@'
+prepare_box() {
+    printf '%s\n' "MK8-online: creating the Ubuntu 24.04 environment \"$box\" (Distrobox)..."
+    distrobox create --yes --name "$box" --image docker.io/library/ubuntu:24.04 --additional-packages "$packages"
+    printf '%s\n' 'Installing the libraries and compilers (5 to 15 minutes, about 2 GB)...'
+    distrobox enter --name "$box" -- true
+}
+if [ "${1:-}" = --mk8-prepare-box ]; then
+    if prepare_box; then printf '%s\n' 'Ready.'; sleep 2; exit 0; fi
+    printf '%s\n' 'The preparation failed. Press Enter to close.'
+    read -r _ || true
+    exit 1
 fi
+in_container() { [ -e /run/.containerenv ] || [ -e /.dockerenv ] || [ -n "${CONTAINER_ID:-}" ]; }
+box_exists() { distrobox list 2>/dev/null | grep -q "| *$box *|"; }
+confirm() {
+    if command -v kdialog >/dev/null 2>&1; then kdialog --title MK8-online --yesno "$1"
+    elif command -v zenity >/dev/null 2>&1; then zenity --question --title=MK8-online --width=420 --text="$1"
+    else return 2
+    fi
+}
+# The box is prepared where its progress can be read: this terminal, or a terminal window of its own.
+build_box() {
+    if [ -t 0 ] && [ -t 2 ]; then prepare_box; return; fi
+    if command -v konsole >/dev/null 2>&1; then konsole --separate -e "$entry" --mk8-prepare-box || true
+    elif command -v gnome-terminal >/dev/null 2>&1; then gnome-terminal --wait -- "$entry" --mk8-prepare-box || true
+    elif command -v xterm >/dev/null 2>&1; then xterm -e "$entry" --mk8-prepare-box || true
+    else prepare_box
+    fi
+    box_exists
+}
+libraries=""
+if command -v ldd >/dev/null 2>&1; then libraries=$(LC_ALL=C ldd "$launcher" 2>&1 || true); fi
+missing=false
+case "$libraries" in *GLIBC_*"not found"*|*"=> not found"*) missing=true ;; esac
+if ! in_container && [ "${MK8_NO_DISTROBOX:-}" != 1 ] && command -v distrobox >/dev/null 2>&1 \
+        && { $missing || box_exists; }; then
+    if ! box_exists; then
+        question="This system does not include the libraries MK8-online needs. It can create an Ubuntu 24.04 environment (Distrobox) in your home folder, without changing the system: about 2 GB and 5 to 15 minutes, once. Create it now?"
+        if [ -t 0 ] && [ -t 2 ]; then
+            printf '%s [y/N] ' "$question" >&2
+            read -r answer || answer=
+            case "$answer" in [yYsS]*) ;; *) exit 1 ;; esac
+        else
+            set +e; confirm "$question"; asked=$?; set -e
+            [ "$asked" = 2 ] && { explain "$question" "Run this program from a terminal to answer."; exit 1; }
+            [ "$asked" = 0 ] || exit 1
+        fi
+        build_box || { explain 'The Ubuntu environment could not be prepared. Open MK8-online again to retry, or see docs/en/LINUX.md.'; exit 1; }
+    fi
+    # (#232) The AppImage runs inside the box without FUSE; the shortcut keeps its arguments (--play for Steam).
+    if [ -n "${APPIMAGE:-}" ]; then
+        exec distrobox enter --name "$box" -- "$APPIMAGE" --appimage-extract-and-run "$@"
+    fi
+    exec distrobox enter --name "$box" -- "$entry" "$@"
+fi
+case "$libraries" in
+    *GLIBC_*"not found"*)
+        explain \
+            'MK8-online needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40, current Arch or CachyOS).' \
+            'This system is older. Install Distrobox and open MK8-online again: it prepares an Ubuntu 24.04 environment by itself (docs/en/LINUX.md).'
+        exit 127
+        ;;
+    *"libwebkit2gtk-4.1.so.0 => not found"*)
+        explain \
+            'MK8-online needs WebKitGTK 4.1 in the environment where it runs.' \
+            'Fedora: sudo dnf install webkit2gtk4.1 bsdtar' \
+            'Ubuntu/Debian: sudo apt install libwebkit2gtk-4.1-0 libarchive-tools' \
+            'SteamOS and other immutable systems: with Distrobox installed, MK8-online prepares its environment by itself.'
+        exit 127
+        ;;
+esac
 exec "$launcher" "$@"
-"""
+""".replace("@PACKAGES@", " ".join(linux_packages.UBUNTU + linux_packages.BOX_EXTRA))
 
 DESKTOP = """[Desktop Entry]
 Type=Application

@@ -93,6 +93,11 @@ pub struct Capabilities {
     amd: bool,
     nvidia: bool,
     versions: Vec<String>,
+    /// Vulkan version of the chosen GPU ("1.2"), and whether it can run the game (1.3, #326).
+    #[serde(default)]
+    vulkan: String,
+    #[serde(default)]
+    vulkan_ok: bool,
 }
 
 impl Capabilities {
@@ -109,6 +114,12 @@ impl Capabilities {
 pub fn probe(local: &Path) -> Capabilities {
     let mut caps = Capabilities::default();
     if let Ok(gpu) = crate::vulkan::probe_gpu() {
+        caps.vulkan = format!(
+            "{}.{}",
+            gpu.api_version >> 22,
+            (gpu.api_version >> 12) & 0x3ff
+        );
+        caps.vulkan_ok = gpu.api_version >= crate::vulkan::VULKAN_1_3;
         caps.rdna4 = gpu.is_amd_rdna4();
         caps.rtx = gpu.vendor_id == 0x10de && gpu.device_name.to_uppercase().contains("RTX");
         caps.gpu = gpu.device_name;
@@ -165,6 +176,13 @@ fn inspect(local: &Path) -> Result<Capabilities> {
         return Err("Falha na detecção gráfica.".into());
     }
     serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+}
+
+/// The GPU check shown before preparing and playing: `{gpu, vulkan, ok}`, with an empty `gpu` when no Vulkan
+/// driver answered. `None` when the probe itself failed (no claim is made then).
+pub fn requirement(local: &Path) -> Option<Value> {
+    let caps = inspect(local).ok()?;
+    Some(json!({"gpu": caps.gpu, "vulkan": caps.vulkan, "ok": caps.vulkan_ok}))
 }
 
 pub fn advanced(mode: &str) -> bool {

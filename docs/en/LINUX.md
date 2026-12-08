@@ -9,15 +9,16 @@ The AppImage contains the native Linux launcher, the importer and the sources us
 | CPU / OS | 64-bit Intel or AMD, Linux amd64 |
 | GPU | Vulkan 1.3 driver |
 | Reference distro | Ubuntu 24.04 LTS amd64 (build environment) |
+| Minimum | glibc 2.39 and WebKitGTK 4.1: Ubuntu 24.04, Debian 13, Fedora 40, current Arch/CachyOS. Ubuntu 22.04, Debian 12 and Mint 21 need a Distrobox with Ubuntu 24.04; the AppImage explains this in a window instead of closing silently. |
 | Tested hardware | Intel Iris Xe (gameplay evidence from the port) |
-| Steam Deck | Desktop Mode, experimental, awaiting a race on physical hardware |
+| Steam Deck | Automatic setup by the AppImage (new in 0.7.1, in testing), Desktop Mode and a Game Mode shortcut; awaiting a race on physical hardware |
 
 [Port and hardware results](https://github.com/Vnnc1/MK8-online/pull/83)
 
 ## Install
 
 1. **Ubuntu 24.04** — install the [packages](#ubuntu-2404-packages) below. They supply the desktop libraries, Python 3.12 and the compiler that builds your own game. Keep the Vulkan driver for your GPU installed.
-2. **Steam Deck** — switch to Desktop Mode. If Distrobox and rootless Podman are available, [create an Ubuntu 24.04 container](#steam-deck-ubuntu-via-distrobox) and install the dependencies there. Run the AppImage, now and on later launches, inside that same container. This keeps development packages off the SteamOS system partition. Use a writable folder in your home directory with ample space. [Distrobox setup](https://distrobox.it/compatibility/) · [Creating a container](https://distrobox.it/usage/distrobox-create/)
+2. **Steam Deck** — in Desktop Mode, download the AppImage and open it (double-click; if it does not open, *Properties → Permissions → Is executable*). SteamOS lacks the launcher's libraries, so the AppImage offers to create an Ubuntu 24.04 environment ([Distrobox](#steam-deck-ubuntu-via-distrobox), built into SteamOS 3.5+) in your home folder: accept, and a terminal window shows its preparation (about 2 GB, 5 to 15 minutes, once). The launcher then opens inside it, now and on every later launch, without changing the system partition.
 3. Download **both** the AppImage and its checksum to the same folder, then [launch it](#launch). The tar.gz in Releases also opens via `MK8-online/AppRun`.
 4. In **Install → Game files**, select your own base game, 4.0.1 update and console keys. DLC is optional. Choose **Prepare game** to install missing tools and build the game, then **Play now**.
 
@@ -61,18 +62,24 @@ The 0.7.0 runtime remembers your Nextendo sign-in through your desktop's Secret 
 
 ### Steam Deck: Ubuntu via Distrobox
 
-```sh
-distrobox create --name mk8-ubuntu --image docker.io/library/ubuntu:24.04
-distrobox enter mk8-ubuntu
-```
+> [!NOTE]
+> New in 0.7.1 and **still in testing**: the flow was checked on Linux with stand-ins for Distrobox, not on a physical Steam Deck. The game remains experimental. If something fails, report it with the terminal window's text and the **Support** report.
 
-After setting up the game, a Steam shortcut can run a script that sets `APP` to the absolute path of the executable AppImage and starts Solo directly:
+1. In Desktop Mode, download the AppImage and open it (if it does not open: *Properties → Permissions → Is executable*).
+2. Accept creating the Ubuntu 24.04 environment. The terminal window shows the progress (about 2 GB, 5 to 15 minutes, once).
+3. In the launcher, choose the game files, **Prepare game** and **Start game**.
+4. For Game Mode, in Steam: *Add a Game → Add a Non-Steam Game → MK8-online — Play*.
 
-```sh
-exec distrobox enter --name mk8-ubuntu -- "$APP" --appimage-extract-and-run --play
-```
+Opening the package on an immutable system (SteamOS, Bazzite, Fedora Atomic) with Distrobox, AppRun:
 
-On v0.6.3 the reporter could play this way in Desktop Mode. In Game Mode Steam showed its loading screen while the game ran in the background. [Issue #232](https://github.com/Vnnc1/MK8-online/issues/232)
+- creates the `mk8-ubuntu` box from `docker.io/library/ubuntu:24.04` on the first open, after asking, with the launcher's libraries, the compilers and the Mesa Vulkan drivers (the same packages as the Ubuntu list above);
+- installs any package added in a later version during **Tools** (sudo needs no password in the box; on other Ubuntu systems Tools names the exact `sudo apt install` with only the missing packages);
+- runs the launcher inside it on every open, including from the menu and Steam (`MK8_DISTROBOX` picks another box name, `MK8_NO_DISTROBOX=1` turns this off);
+- adds two menu entries when the launcher is installed: **MK8-online** and **MK8-online — Play**, which starts Solo directly.
+
+For Game Mode, in Desktop Mode open Steam → *Add a Game → Add a Non-Steam Game* and pick **MK8-online — Play**. No `launch.sh` is needed: it starts the game in the box with `--play`, keeping the shortcut's identity in Game Mode ([#232](https://github.com/Vnnc1/MK8-online/issues/232), [#267](https://github.com/Vnnc1/MK8-online/pull/267)).
+
+A box created by hand with the old instructions (`distrobox create --name mk8-ubuntu --image docker.io/library/ubuntu:24.04`) is used as it is.
 
 ### Launch
 

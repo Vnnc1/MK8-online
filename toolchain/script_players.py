@@ -1,8 +1,9 @@
-"""Scripted players 3 and 4 for split-screen tests (LARECOMP_INPUT3, LARECOMP_INPUT4).
+"""Scripted players 3 and up for split-screen tests (LARECOMP_INPUT3 .. LARECOMP_INPUT8).
 
 Upstream scripts player 1 (LARECOMP_INPUT) and player 2 (LARECOMP_INPUT2) only, so a three- or four-player race could
 not be driven without real controllers. Each further variable takes the same "frame:BUTTON:frames,..." form as
-LARECOMP_INPUT2 and is that player's controller: the player counts as connected while it is set, and its buttons and
+LARECOMP_INPUT2 and is that player's controller (up to LARECOMP_INPUT8 where the runtime has seven extra
+seats, EXTRA_PADS 7: the eight-player build): the player counts as connected while it is set, and its buttons and
 stick join the ones of a controller in that seat. The parser is one function shared by players 2-4; player 2 keeps its
 names (script2_*) for the code that reads them.
 """
@@ -19,7 +20,8 @@ SCRIPTED = '''// MK8 (toolchain/script_players.py): LARECOMP_INPUT2..4 are scrip
 static _Atomic uint64_t script_extra_buttons[EXTRA_PADS];
 static _Atomic int32_t script_extra_lx[EXTRA_PADS], script_extra_ly[EXTRA_PADS];
 static const char *script_extra_env(int i) {
-    static const char *const keys[] = {"LARECOMP_INPUT2", "LARECOMP_INPUT3", "LARECOMP_INPUT4"};
+    static const char *const keys[] = {"LARECOMP_INPUT2", "LARECOMP_INPUT3", "LARECOMP_INPUT4", "LARECOMP_INPUT5",
+                                       "LARECOMP_INPUT6", "LARECOMP_INPUT7", "LARECOMP_INPUT8"};
     return i >= 0 && i < EXTRA_PADS && i < (int)(sizeof keys / sizeof *keys) ? getenv(keys[i]) : NULL;
 }
 static bool script_extra_on(int i) {

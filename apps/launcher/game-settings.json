@@ -245,6 +245,36 @@
           "label": "Tela dividida local para 5–8 jogadores",
           "default": "0",
           "kind": "bool"
+        },
+        {
+          "key": "parallel_record",
+          "label": "Gravação de comandos em várias threads",
+          "default": "0",
+          "kind": "bool"
+        },
+        {
+          "key": "prefetch_thread",
+          "label": "Pré-carregamento de shaders em thread própria",
+          "default": "0",
+          "kind": "bool"
+        },
+        {
+          "key": "chunk_submit",
+          "label": "Envio do quadro à GPU em partes",
+          "default": "0",
+          "kind": "bool"
+        },
+        {
+          "key": "occlusion_visible",
+          "label": "Oclusão pendente desenha sem esperar",
+          "default": "0",
+          "kind": "bool"
+        },
+        {
+          "key": "occlusion_known",
+          "label": "Oclusão já conhecida decidida sem esperar",
+          "default": "0",
+          "kind": "bool"
         }
       ]
     },

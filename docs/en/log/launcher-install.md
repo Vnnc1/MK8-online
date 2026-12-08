@@ -2,6 +2,20 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Experimental: eight-player performance options for any player count — 2026-12-08
+
+The Experimental tab gains five switches that force on, for 1–4 players too, work that is otherwise on only with 5–8 player split screen (details in the graphics log). Off leaves the runtime's default. They apply the next time the game opens, as environment variables set by the launcher:
+
+| Setting | Variable |
+|---|---|
+| Multithreaded command recording (also builds descriptor sets on the helper threads; off with DLSS / FSR) | `MK8_PARALLEL_RECORD=1` |
+| Shader prefetch on its own thread | `MK8_PREFETCH_THREAD=1` |
+| Send the frame to the GPU in chunks | `MK8_SUBMIT_DRAWS=300` |
+| Draw pending occlusion without waiting | `MK8_OCCL_VISIBLE=1` |
+| Decide known occlusion without waiting | `MK8_OCCL_KNOWN=1` |
+
+They were measured only in eight-player races; with fewer players, check images and frame pacing before relying on them.
+
 ## Quit on the main F1 menu (#313) — 2026-12-06
 
 Quit is below Settings in the native F1 menu and in the fallback sidebar. The three actions still require confirmation and save settings before exiting. In the Windows 4.0.1 runtime, scripted input opened the new row, cancelled the desktop confirmation and returned focus to Quit. With the private menu layout omitted from an isolated copy, the fallback also exposed the three actions. Ten compiled regressions passed, including confirmation, failed saves, and keyboard, controller and pointer navigation.

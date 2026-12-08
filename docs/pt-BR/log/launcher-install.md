@@ -2,6 +2,20 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Experimental: opções de desempenho de oito jogadores para qualquer número de jogadores — 08/12/2026
+
+A aba Experimental ganha cinco chaves que ativam, também para 1 a 4 jogadores, trabalho que de outro modo só fica ativo com tela dividida para 5 a 8 jogadores (detalhes no registro de gráficos). Desligada, vale o padrão do runtime. Valem na próxima abertura do jogo, como variáveis de ambiente definidas pelo launcher:
+
+| Ajuste | Variável |
+|---|---|
+| Gravação de comandos em várias threads (também cria os descriptor sets nas threads auxiliares; desligada com DLSS / FSR) | `MK8_PARALLEL_RECORD=1` |
+| Pré-carregamento de shaders em thread própria | `MK8_PREFETCH_THREAD=1` |
+| Envio do quadro à GPU em partes | `MK8_SUBMIT_DRAWS=300` |
+| Oclusão pendente desenha sem esperar | `MK8_OCCL_VISIBLE=1` |
+| Oclusão já conhecida decidida sem esperar | `MK8_OCCL_KNOWN=1` |
+
+Só foram medidas em corridas com oito jogadores; com menos jogadores, confira a imagem e o ritmo dos quadros antes de contar com elas.
+
 ## Sair no menu principal do F1 (#313) — 06/12/2026
 
 Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.

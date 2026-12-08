@@ -148,7 +148,14 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
             } else if let Some(slot) = values.get_mut(key) {
                 let value = if matches!(
                     key,
-                    "split_screen_60fps" | "eight_players" | "frame_skipping"
+                    "split_screen_60fps"
+                        | "eight_players"
+                        | "frame_skipping"
+                        | "parallel_record"
+                        | "prefetch_thread"
+                        | "chunk_submit"
+                        | "occlusion_visible"
+                        | "occlusion_known"
                 ) && value != "1"
                 {
                     "0"
@@ -201,8 +208,26 @@ pub fn configure_eight_players(local: &Path, build: MenuBuild) -> Result<()> {
     } else {
         std::env::remove_var("MK8_EIGHT_PLAYERS");
     }
+    // Eight-player performance work, forced on for any player count. Off leaves the runtime's own default
+    // (on with 5-8 players).
+    for (key, variable, on) in EXPERIMENTAL_ENV {
+        if settings["values"][key].as_str() == Some("1") {
+            std::env::set_var(variable, on);
+        } else {
+            std::env::remove_var(variable);
+        }
+    }
     Ok(())
 }
+
+/// Experimental settings and the game environment variable each one forces on.
+pub const EXPERIMENTAL_ENV: [(&str, &str, &str); 5] = [
+    ("parallel_record", "MK8_PARALLEL_RECORD", "1"),
+    ("prefetch_thread", "MK8_PREFETCH_THREAD", "1"),
+    ("chunk_submit", "MK8_SUBMIT_DRAWS", "300"),
+    ("occlusion_visible", "MK8_OCCL_VISIBLE", "1"),
+    ("occlusion_known", "MK8_OCCL_KNOWN", "1"),
+];
 
 pub fn write(local: &Path, patch: &Value, build: MenuBuild) -> Result<()> {
     let patch = patch.as_object().ok_or("Configurações inválidas.")?;
@@ -515,6 +540,30 @@ mod tests {
         match original_env {
             Some(value) => std::env::set_var("MK8_EIGHT_PLAYERS", value),
             None => std::env::remove_var("MK8_EIGHT_PLAYERS"),
+        }
+        fs::remove_dir_all(local).unwrap();
+    }
+
+    #[test]
+    fn experimental_performance_settings_force_their_environment() {
+        let local = std::env::temp_dir().join(format!("mk8-experimental-{}", std::process::id()));
+        let originals: Vec<_> = EXPERIMENTAL_ENV.iter().map(|(_, var, _)| std::env::var_os(var)).collect();
+        for (key, variable, on) in EXPERIMENTAL_ENV {
+            assert_eq!(read(&local).unwrap()["values"][key], "0");
+            write(&local, &json!({key: "1"})).unwrap();
+            assert_eq!(read(&local).unwrap()["values"][key], "1");
+            configure_eight_players(&local, MenuBuild::NativePalettes).unwrap();
+            assert_eq!(std::env::var(variable).as_deref(), Ok(on));
+            write(&local, &json!({key: "0"})).unwrap();
+            configure_eight_players(&local, MenuBuild::NativePalettes).unwrap();
+            assert_eq!(std::env::var_os(variable), None);
+            assert!(write(&local, &json!({key: "2"})).is_err());
+        }
+        for ((_, variable, _), value) in EXPERIMENTAL_ENV.iter().zip(originals) {
+            match value {
+                Some(value) => std::env::set_var(variable, value),
+                None => std::env::remove_var(variable),
+            }
         }
         fs::remove_dir_all(local).unwrap();
     }

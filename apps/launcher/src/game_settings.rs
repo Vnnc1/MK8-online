@@ -547,7 +547,10 @@ mod tests {
     #[test]
     fn experimental_performance_settings_force_their_environment() {
         let local = std::env::temp_dir().join(format!("mk8-experimental-{}", std::process::id()));
-        let originals: Vec<_> = EXPERIMENTAL_ENV.iter().map(|(_, var, _)| std::env::var_os(var)).collect();
+        let originals: Vec<_> = EXPERIMENTAL_ENV
+            .iter()
+            .map(|(_, var, _)| std::env::var_os(var))
+            .collect();
         for (key, variable, on) in EXPERIMENTAL_ENV {
             assert_eq!(read(&local).unwrap()["values"][key], "0");
             write(&local, &json!({key: "1"})).unwrap();

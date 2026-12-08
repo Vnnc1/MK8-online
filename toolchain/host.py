@@ -772,6 +772,8 @@ def build_host(source, output, workers=None, game_library=None):
               '-DGAME_ID="mk8d"',
               # MK8_MALLOC_SITES=1: diagnostic build counting heap bytes by allocation site (malloc_sites.c, #206)
               *(['-DMK8_MALLOC_SITES=1'] if malloc_sites else []),
+              # MK8_HOST_LINE_TABLES=1: line tables only (same code), so perf annotate and call graphs name source lines
+              *(['-gline-tables-only'] if os.environ.get('MK8_HOST_LINE_TABLES') == '1' else []),
               '-DGAME_TITLE="Mario Kart 8 Deluxe - MK8-online"', '-DGAME_TITLE_ID=0x0100152000022000ull',
               '-DGAME_DISPLAY_VERSION="4.0.1"', '-DGAME_BUNDLE_ID="org.mk8online.mk8d"',
               '-DMBEDTLS_USER_CONFIG_FILE="mbedtls_user_config.h"',

@@ -2,6 +2,16 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Eight-player races: the submission's fence scan skips lists that cannot hold a fence — 2026-12-08
+
+Same Windows RTX 2060 test PC and eight-player 50cc race as the entries below. Before queuing a submission, the game's thread walks every list in it, following calls, to find the fences recorded there (`toolchain/async_submit.py`). An eight-player frame is one list that calls ~10,200 small lists (two per draw, ~75,000 records in all), so that walk took 0.74 ms per frame. It ran right after the game's `nvnSyncWait` returned, while the translation thread had nothing to do: a direct cost on the frame time.
+
+`toolchain/leaf_lists.py` (not gated; `MK8_FENCE_SCAN_FULL=1` walks everything for comparisons) marks lists while they are recorded. A list with no fence, jump or call is a *leaf*. A list with no fence or jump that only calls leaves is a *tree*, and it stores the lists it calls after its END record. The mark goes in `x[6]` of the barrier every list starts with. A call of leaves only is marked too. The scan still touches every list the full walk would touch (`mk8_list_touch` keeps retired lists alive), within the same depth limit, but it reads no record of marked lists. It finds exactly the same fences. `tests/test_leaf_lists.py` compares both walks on recorded lists, and a fence written afterwards into marked lists is found only by the full walk. Measured: 0.74 → 0.06 ms per frame. Race FPS (without `LARECOMP_VK_PROF`; races differ, ~±1 FPS between runs): 56.5, 58.2 and 57.0 with the marks, against 56.5 and 56.5 for the full walk: about +0.7 FPS on average, smaller than the 4% of frame time saved, within the noise of single runs. One full-walk run was discarded: it ran at 36–45 FPS the whole time, so the machine was disturbed. Race images were checked.
+
+Facts for a second translation thread, logged by a temporary diagnostic in the scan:
+- A big frame has ~5,200 draws, ~10,200 calls, ~10,800 barriers (no-ops in the translator) and **157 inline uniform updates**. The previous entry's "about one per two draws" was wrong. Splitting a list between two threads would only need a small overlay of these updates.
+- Skipping the uniform snapshot copies altogether (wrong images, measurement only) saved 3% per draw and <1% FPS. Moving those copies to another thread is not worth it.
+
 ## Eight-player races: more exact caches on the translation thread — 2026-12-08
 
 Same Windows RTX 2060 test PC and eight-player 50cc race as the entries below. All of these are in `toolchain/translator_memo.py` (not gated) unless noted; each returns exactly what the work it skips would have produced.

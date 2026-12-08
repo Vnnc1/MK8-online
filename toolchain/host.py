@@ -702,6 +702,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_snapshot_slots(runtime)
     from translator_memo import prepare as prepare_translator_memo  # (exact caches: pipeline key, shader hash)
     prepare_translator_memo(runtime)
+    from leaf_lists import prepare as prepare_leaf_lists  # (submission fence scan skips called leaf lists)
+    prepare_leaf_lists(runtime)
     return runtime
 
 

@@ -2,6 +2,16 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Corridas com oito jogadores: a varredura de fences da submissão pula listas que não podem ter fence — 2026-12-08
+
+Mesmo PC de teste Windows com RTX 2060 e mesma corrida 50cc com oito jogadores das entradas abaixo. Antes de enfileirar uma submissão, a thread do jogo percorre todas as listas dela, seguindo as chamadas, para achar os fences gravados (`toolchain/async_submit.py`). Um quadro com oito jogadores é uma lista que chama ~10.200 listas pequenas (duas por desenho, ~75.000 registros no total), e esse percurso levava 0,74 ms por quadro. Ele acontecia logo depois de o `nvnSyncWait` do jogo retornar, enquanto a thread de tradução não tinha nada a fazer: um custo direto no tempo do quadro.
+
+`toolchain/leaf_lists.py` (sem opção para desligar; `MK8_FENCE_SCAN_FULL=1` percorre tudo, para comparações) marca as listas durante a gravação. Uma lista sem fence, salto ou chamada é uma *folha*. Uma lista sem fence ou salto que só chama folhas é uma *árvore*, e guarda as listas que chama depois do seu registro END. A marca fica em `x[6]` da barreira com que toda lista começa. Uma chamada só de folhas também é marcada. A varredura ainda toca toda lista que o percurso completo tocaria (`mk8_list_touch` mantém vivas as listas aposentadas), com o mesmo limite de profundidade, mas não lê nenhum registro das listas marcadas. Ela acha exatamente os mesmos fences. `tests/test_leaf_lists.py` compara os dois percursos em listas gravadas, e um fence escrito depois em listas marcadas só é achado pelo percurso completo. Medido: 0,74 → 0,06 ms por quadro. FPS de corrida (sem `LARECOMP_VK_PROF`; as corridas variam, ~±1 FPS entre execuções): 56,5, 58,2 e 57,0 com as marcas, contra 56,5 e 56,5 com o percurso completo: cerca de +0,7 FPS em média, menos que os 4% de tempo de quadro economizados, dentro do ruído de execuções isoladas. Uma execução com o percurso completo foi descartada: rodou a 36–45 FPS o tempo todo, então a máquina estava perturbada. As imagens das corridas foram conferidas.
+
+Fatos para uma segunda thread de tradução, registrados por um diagnóstico temporário na varredura:
+- Um quadro grande tem ~5.200 desenhos, ~10.200 chamadas, ~10.800 barreiras (sem efeito no tradutor) e **157 atualizações de uniform embutidas**. O "cerca de uma a cada dois desenhos" da entrada anterior estava errado. Dividir uma lista entre duas threads só precisaria de uma pequena sobreposição dessas atualizações.
+- Pular de vez as cópias de snapshot de uniforms (imagens erradas, só para medir) economizou 3% por desenho e menos de 1% de FPS. Levar essas cópias para outra thread não compensa.
+
 ## Corridas com oito jogadores: mais caches exatos na thread de tradução — 2026-12-08
 
 Mesmo PC de teste Windows com RTX 2060 e mesma corrida 50cc com oito jogadores das entradas abaixo. Tudo fica em `toolchain/translator_memo.py` (sem opção para desligar), salvo indicação; cada cache devolve exatamente o que o trabalho evitado teria produzido.

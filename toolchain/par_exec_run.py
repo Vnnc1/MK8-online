@@ -60,7 +60,7 @@ static bool mk8px_run_wanted(void) {
     return mk8px_run_on;
 }
 static const char *mk8px_serial_why;  // (this frame must run serially: the first reason)
-static uint64_t mk8px_why_n[9], mk8px_cw_cleared;
+static uint64_t mk8px_why_n[9], mk8px_cw_cleared, mk8px_gsubs;
 static const char *mk8px_why_name[9] = {"dispatch / compute results pending", "buffer copy/clear", "fence", "counter report", "aliases", "too many updates",
                                         "update under recorded draws", "heap import grows", "no cut"};
 static void mk8px_serial(int why) {
@@ -107,6 +107,7 @@ static pthread_cond_t mk8px_go = PTHREAD_COND_INITIALIZER, mk8px_done = PTHREAD_
 static uint64_t mk8px_gen;
 static int mk8px_pending, mk8px_nthreads;
 static uint64_t mk8px_gen0[MK8PX_MAXK];
+static int mk8px_base, mk8px_glast;  // (the running group: chunks base..glast, glast on the translation thread)
 static ExecState mk8px_start;  // (chunk 0's state: the list's start)
 static int mk8px_lorder[MK8PX_MAXK][MK8R_MAXSEG], mk8px_nlorder[MK8PX_MAXK];
 static uint64_t mk8px_par, mk8px_ser, mk8px_cns[MK8PX_MAXK], mk8px_phase_ns, mk8px_t0;
@@ -147,7 +148,7 @@ static void mk8px_exec_chunk_(int c, bool worker) {
     mk8r_lorder = mk8px_lorder[c];
     mk8r_nlorder = 0;
     if (mk8r_state > 0) mk8r_open(cur_sub, false);
-    mk8oq_px_enter(c);
+    mk8oq_px_enter(c - mk8px_base);  // (index within the group)
     for (int i = from; i < to; i++) {
         const Mk8pxUnit *u = &mk8px_units[i];
         if (u->call != ~0u) {
@@ -177,9 +178,10 @@ static void *mk8px_worker(void *arg) {
     for (;;) {
         while (mk8px_gen == seen) pthread_cond_wait(&mk8px_go, &mk8px_lock);
         seen = mk8px_gen;
-        bool mine = c < mk8px_ncut;  // (chunks 0..ncut-1 on workers; chunk ncut on the translation thread)
+        int ch = mk8px_base + c;
+        bool mine = ch < mk8px_glast;  // (a group's chunks on workers, its last one on the translation thread)
         pthread_mutex_unlock(&mk8px_lock);
-        if (mine) mk8px_exec_chunk(c, true);
+        if (mine) mk8px_exec_chunk(ch, true);
         pthread_mutex_lock(&mk8px_lock);
         if (mine && --mk8px_pending == 0) pthread_cond_broadcast(&mk8px_done);
     }
@@ -195,8 +197,8 @@ static void mk8px_tick(void) {
         char why[256]; size_t m = 0; why[0] = 0;
         for (int i = 0; i < 9 && m < sizeof why - 40; i++)
             if (mk8px_why_n[i]) m += (size_t)snprintf(why + m, sizeof why - m, " %s %llu", mk8px_why_name[i], (unsigned long long)mk8px_why_n[i]);
-        LOG("[mk8:px] last frame: dispatches in units %d..%d of %d, cuts at units %d %d %d; compute marks cleared %llu\n", mk8px_disp_first, mk8px_disp_last,
-            mk8px_nunits, mk8px_ncut > 0 ? mk8px_cut_unit[0] : -1, mk8px_ncut > 1 ? mk8px_cut_unit[1] : -1, mk8px_ncut > 2 ? mk8px_cut_unit[2] : -1, (unsigned long long)mk8px_cw_cleared);
+        LOG("[mk8:px] last frame: dispatches in units %d..%d of %d, cuts at units %d %d %d; compute marks cleared %llu, group submits %llu\n", mk8px_disp_first, mk8px_disp_last,
+            mk8px_nunits, mk8px_ncut > 0 ? mk8px_cut_unit[0] : -1, mk8px_ncut > 1 ? mk8px_cut_unit[1] : -1, mk8px_ncut > 2 ? mk8px_cut_unit[2] : -1, (unsigned long long)mk8px_cw_cleared, (unsigned long long)mk8px_gsubs);
         LOG("[mk8:px] %llu frames parallel, %llu serial (%s ); phase %.2f ms/frame, chunks (ms/frame):%s\n",
             (unsigned long long)mk8px_par, (unsigned long long)mk8px_ser, m ? why : " -",
             mk8px_par ? mk8px_phase_ns / 1e6 / mk8px_par : 0.0, line);
@@ -215,43 +217,52 @@ static bool mk8px_run(uint64_t handle) {
     if (!mk8px_serial_why && !mk8px_tls_safe()) mk8px_serial(naliases ? 4 : mk8_cw_any ? 0 : 7);
     if (mk8px_serial_why) { mk8px_ser++; mk8px_tick(); return false; }
     uint64_t t0 = SDL_GetTicksNS();
-    while (mk8px_nthreads < mk8px_ncut) {
+    int nch = mk8px_ncut + 1, kk = mk8px_k < 2 ? 2 : mk8px_k;
+    int nw = kk - 1 < mk8px_ncut ? kk - 1 : mk8px_ncut;
+    while (mk8px_nthreads < nw) {
         pthread_t t;
         mk8px_gen0[mk8px_nthreads] = mk8px_gen;  // (this thread's lock: the phase starts after)
         if (pthread_create(&t, NULL, mk8px_worker, (void *)(intptr_t)mk8px_nthreads)) FATAL("[mk8] parallel translation: no thread\n");
         pthread_detach(t);
         mk8px_nthreads++;
     }
-    vk_cmd();  // (the submission's main buffer begun on this thread)
-    vk_end_pass();
-    mk8oq_px_begin(mk8px_ncut + 1);  // (px_occlusion.py: chunk pools reset in the main stream)
-    if (mk8r_state > 0 && mk8r_cur) { mk8r_close(mk8r_cur); mk8r_cur = NULL; }
-    mk8px_start = st;
-    mk8px_tls_capture();
-    mk8_tex_set_threaded(true);
-    mk8_transient_set_threaded(true);
-    atomic_store(&mk8px_phase_live, 1);
-    pthread_mutex_lock(&mk8px_lock);
-    mk8px_pending = mk8px_ncut;
-    mk8px_gen++;
-    pthread_cond_broadcast(&mk8px_go);
-    pthread_mutex_unlock(&mk8px_lock);
-    mk8px_exec_chunk(mk8px_ncut, false);
-    pthread_mutex_lock(&mk8px_lock);
-    while (mk8px_pending) pthread_cond_wait(&mk8px_done, &mk8px_lock);
-    pthread_mutex_unlock(&mk8px_lock);
-    atomic_store(&mk8px_phase_live, 0);
-    mk8_transient_set_threaded(false);
-    mk8_tex_set_threaded(false);
-    // the segments in list order, then the updates in list order
-    int slot = cur_sub;
-    for (int c = 0; c <= mk8px_ncut; c++)
-        for (int i = 0; i < mk8px_nlorder[c]; i++) mk8r_order[slot][mk8r_norder[slot]++] = mk8px_lorder[c][i];
-    if (mk8r_state > 0) mk8r_open(cur_sub, mk8r_direct_mode);
-    mk8oq_px_end();  // (queries and reports merged in chunk order, the slot's query reopened)
-    for (uint32_t i = 0; i < mk8px_nupd; i++) {
-        memcpy((void *)(uintptr_t)mk8px_upd[i].addr, mk8px_upd[i].data, mk8px_upd[i].size);
-        mk8_uw_note(mk8px_upd[i].addr, mk8px_upd[i].size);
+    uint32_t written = 0;
+    for (int base = 0; base < nch; base += kk) {
+        int last = base + kk - 1 < nch - 1 ? base + kk - 1 : nch - 1;
+        if (base > 0) { MK8FL_NOTE(); renderer_submit(); mk8px_gsubs++; }  // (the GPU starts on the groups before)
+        vk_cmd();  // (the submission's main buffer begun on this thread)
+        vk_end_pass();
+        mk8oq_px_begin(last - base + 1);  // (px_occlusion.py: chunk pools reset in the main stream)
+        if (mk8r_state > 0 && mk8r_cur) { mk8r_close(mk8r_cur); mk8r_cur = NULL; }
+        if (base == 0) { mk8px_start = st; mk8px_tls_capture(); }
+        mk8_tex_set_threaded(true);
+        mk8_transient_set_threaded(true);
+        atomic_store(&mk8px_phase_live, 1);
+        pthread_mutex_lock(&mk8px_lock);
+        mk8px_base = base;
+        mk8px_glast = last;
+        mk8px_pending = last - base;
+        mk8px_gen++;
+        pthread_cond_broadcast(&mk8px_go);
+        pthread_mutex_unlock(&mk8px_lock);
+        mk8px_exec_chunk(last, false);
+        pthread_mutex_lock(&mk8px_lock);
+        while (mk8px_pending) pthread_cond_wait(&mk8px_done, &mk8px_lock);
+        pthread_mutex_unlock(&mk8px_lock);
+        atomic_store(&mk8px_phase_live, 0);
+        mk8_transient_set_threaded(false);
+        mk8_tex_set_threaded(false);
+        // the segments in list order, then the group's updates in list order
+        int slot = cur_sub;
+        for (int c = base; c <= last; c++)
+            for (int i = 0; i < mk8px_nlorder[c]; i++) mk8r_order[slot][mk8r_norder[slot]++] = mk8px_lorder[c][i];
+        if (mk8r_state > 0) mk8r_open(cur_sub, mk8r_direct_mode);
+        mk8oq_px_end();  // (queries and reports merged in chunk order, the slot's query reopened)
+        uint32_t end = last < nch - 1 ? mk8px_cuts[last].upd : mk8px_nupd;
+        for (; written < end && written < mk8px_nupd; written++) {
+            memcpy((void *)(uintptr_t)mk8px_upd[written].addr, mk8px_upd[written].data, mk8px_upd[written].size);
+            mk8_uw_note(mk8px_upd[written].addr, mk8px_upd[written].size);
+        }
     }
     mk8px_par++;
     { static int logged; if (logged++ < 3) LOG("[mk8:px] phase done on thread %lu: slot %d, cur %p, main begun %d\n",

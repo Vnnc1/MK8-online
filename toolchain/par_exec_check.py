@@ -56,7 +56,7 @@ static void mk8px_prepare(uint64_t handle) {
     static uint32_t prev_draws[MK8PX_MAXU], prev_total;
     static int prev_nu;
     ExecState s = st;
-    int nu = 0, c = 0, k = 1;
+    int nu = 0, c = 0, k = 1, kc = mk8px_kc();
     uint32_t acc = 0;
     uint64_t p = handle;
     for (int guard = 0; guard < 10000000 && nu < MK8PX_MAXU; guard++) {
@@ -67,11 +67,11 @@ static void mk8px_prepare(uint64_t handle) {
             const uint64_t *h = (const uint64_t *)r->extra;
             for (uint64_t i = 0; i < r->x[0] && nu < MK8PX_MAXU; i++) {
                 uint32_t guess = nu < prev_nu ? prev_draws[nu] : 0;
-                if (k < mk8px_k && prev_total && acc > 0 && acc + guess / 2 >= (uint64_t)prev_total * k / mk8px_k) {
+                if (k < kc && prev_total && acc > 0 && acc + guess / 2 >= (uint64_t)prev_total * k / kc) {
                     mk8px_cuts[c] = (Mk8pxCut){r, (uint32_t)i, mk8px_collected(), s};
                     mk8px_cut_unit[c] = nu;
                     c++;
-                    while (k < mk8px_k && acc + guess / 2 >= (uint64_t)prev_total * k / mk8px_k) k++;
+                    while (k < kc && acc + guess / 2 >= (uint64_t)prev_total * k / kc) k++;
                 }
                 mk8px_draws = 0;
                 mk8px_walk_unit = nu;

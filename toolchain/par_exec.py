@@ -7,11 +7,17 @@ the chunks are and what the walk costs. No behaviour changes yet.
 
 PLAN = r'''
 // MK8 (toolchain/par_exec.py): parallel translation plan
-#define MK8PX_MAXK 8
+#define MK8PX_MAXK 32
 #define MK8PX_MAXU 32768
 typedef struct { const CmdRec *rec; uint32_t call; uint32_t draws; } Mk8pxUnit;  // (call: index in a CALL, ~0u: the record)
 static Mk8pxUnit mk8px_units[MK8PX_MAXU];
 static int mk8px_k = -1;
+static int mk8px_groups = -1;  // MK8_PX_GROUPS=S: S parallel phases per list, submitted in between (the GPU starts early)
+static int mk8px_kc(void) {   // chunks per list
+    if (mk8px_groups < 0) { const char *e = getenv("MK8_PX_GROUPS"); mk8px_groups = e && atoi(e) > 1 ? atoi(e) : 1; }
+    int kc = mk8px_k * mk8px_groups;
+    return kc > MK8PX_MAXK ? MK8PX_MAXK : kc;
+}
 static uint32_t mk8px_count(uint64_t handle, int depth) {
     uint32_t draws = 0;
     uint64_t p = handle;

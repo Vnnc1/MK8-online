@@ -7,7 +7,7 @@ it themselves do not depend on the state left behind by the previous list, so th
 
 SCAN = r'''
 // MK8 (toolchain/cb_scan.py): command list structure diagnostics
-typedef struct { uint32_t draws, fences, calls, cmds, before; bool drawn; } Mk8CbInfo;
+typedef struct { uint32_t draws, fences, calls, cmds, before, ubo_updates, reports, render_enables, copies, dispatches, clears, nrt, nested_rt, rt_draws[512]; bool drawn; } Mk8CbInfo;
 enum { MK8_CB_PROG = 1, MK8_CB_RT = 2, MK8_CB_TPOOL = 4, MK8_CB_SPOOL = 8, MK8_CB_VP = 16, MK8_CB_UBUF = 32,
        MK8_CB_VBUF = 64, MK8_CB_TEX = 128, MK8_CB_BLEND = 256, MK8_CB_DS = 512 };
 static void mk8_cb_walk(uint64_t handle, int depth, Mk8CbInfo *in) {
@@ -38,8 +38,18 @@ static void mk8_cb_walk(uint64_t handle, int depth, Mk8CbInfo *in) {
         case CMD_DRAW_ARRAYS: case CMD_DRAW_ELEMENTS: case CMD_DRAW_ARRAYS_INDIRECT: case CMD_DRAW_ELEMENTS_INDIRECT:
             in->draws++; in->drawn = true; break;
         case CMD_FENCE_SYNC: in->fences++; break;
+        case CMD_UPDATE_UNIFORM_BUFFER: in->ubo_updates++; break;
+        case CMD_REPORT_COUNTER: case CMD_REPORT_VALUE: in->reports++; break;
+        case CMD_SET_RENDER_ENABLE: in->render_enables++; break;
+        case CMD_COPY_TEXTURE_TO_TEXTURE: case CMD_DOWNSAMPLE: case CMD_COPY_BUFFER_TO_TEXTURE:
+        case CMD_COPY_TEXTURE_TO_BUFFER: case CMD_COPY_BUFFER_TO_BUFFER: in->copies++; break;
+        case CMD_DISPATCH: case CMD_DISPATCH_INDIRECT: in->dispatches++; break;
+        case CMD_CLEAR_COLOR: case CMD_CLEAR_DEPTH_STENCIL: case CMD_CLEAR_TEXTURE: case CMD_CLEAR_BUFFER: in->clears++; break;
         default: break;
         }
+        if (depth == 0 && r->op == CMD_SET_RENDER_TARGETS) {
+            if (in->nrt < 512) in->rt_draws[in->nrt++] = in->draws;
+        } else if (depth > 0 && r->op == CMD_SET_RENDER_TARGETS) in->nested_rt++;
         if (!in->drawn) in->before |= bit;
         p += r->size ? r->size : sizeof *r;
     }
@@ -55,8 +65,14 @@ static void mk8_cb_scan(uint64_t handle) {
     if (frame != last_frame) { last_frame = frame; idx = 0; LOG("[mk8:cb] frame %llu\n", (unsigned long long)frame); }
     Mk8CbInfo in = {0};
     mk8_cb_walk(handle, 0, &in);
-    LOG("[mk8:cb] list %llu handle %llx: %u cmds, %u draws, %u calls, %u fences, set before first draw %#x\n",
-        (unsigned long long)idx++, (unsigned long long)handle, in.cmds, in.draws, in.calls, in.fences, in.before);
+    LOG("[mk8:cb] list %llu handle %llx: %u cmds, %u draws, %u calls, %u fences, set before first draw %#x; %u ubo updates, "
+        "%u reports, %u render enables, %u copies, %u dispatches, %u clears; %u top-level / %u nested render target sets\n",
+        (unsigned long long)idx++, (unsigned long long)handle, in.cmds, in.draws, in.calls, in.fences, in.before,
+        in.ubo_updates, in.reports, in.render_enables, in.copies, in.dispatches, in.clears, in.nrt, in.nested_rt);
+    char line[4096]; size_t n = 0;
+    for (uint32_t i = 0; i < in.nrt && n < sizeof line - 16; i++)
+        n += (size_t)snprintf(line + n, sizeof line - n, " %u", (i + 1 < in.nrt ? in.rt_draws[i + 1] : in.draws) - in.rt_draws[i]);
+    LOG("[mk8:cb]   draws per top-level render target section:%s\n", line);
 }
 
 void backend_execute(uint64_t handle) {

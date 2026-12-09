@@ -720,6 +720,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_game_wait_profile(runtime)
     from cb_scan import prepare as prepare_cb_scan  # (MK8_CB_SCAN=1)
     prepare_cb_scan(runtime)
+    from par_exec import prepare as prepare_par_exec  # (MK8_PAR_EXEC=K)
+    prepare_par_exec(runtime)
     return runtime
 
 

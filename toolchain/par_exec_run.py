@@ -189,6 +189,7 @@ static bool mk8px_run(uint64_t handle) {
     mk8px_tls_capture();
     mk8_tex_set_threaded(true);
     mk8_transient_set_threaded(true);
+    atomic_store(&mk8px_phase_live, 1);
     pthread_mutex_lock(&mk8px_lock);
     mk8px_pending = mk8px_ncut;
     mk8px_gen++;
@@ -198,6 +199,7 @@ static bool mk8px_run(uint64_t handle) {
     pthread_mutex_lock(&mk8px_lock);
     while (mk8px_pending) pthread_cond_wait(&mk8px_done, &mk8px_lock);
     pthread_mutex_unlock(&mk8px_lock);
+    atomic_store(&mk8px_phase_live, 0);
     mk8_transient_set_threaded(false);
     mk8_tex_set_threaded(false);
     // the segments in list order, then the updates in list order
@@ -291,6 +293,15 @@ ALLOC_NEW = (
     'static VkDescriptorSet vk_alloc_set_locked(VkDescriptorSetLayout layout) {\n')
 
 
+SUBMIT_FN = 'void vk_submit_extra(VkSemaphore wait, VkSemaphore signal, VkCommandBuffer extra) {\n'
+SUBMIT_FN_NEW = ('static _Atomic int mk8px_phase_live;  // MK8 (toolchain/par_exec_run.py): chunks are translating right now\n'
+                 + SUBMIT_FN)
+SUBMIT_IN = '    mk8fl_func = NULL;\n'
+SUBMIT_IN_NEW = SUBMIT_IN + ('    if (atomic_load(&mk8px_phase_live))  // MK8 (toolchain/par_exec_run.py)\n'
+                             '        FATAL("[mk8] parallel phase: a submission inside it (%s:%d, %s; MK8_FLUSH_CAUSES=1 names the site)\\n",\n'
+                             '              mk8fl_f ? mk8fl_f : "?", mk8fl_l, wait_why ? wait_why : "-");\n')
+
+
 def replace(text, old, new, count=1):
     if text.count(old) != count:
         raise ValueError('par_exec_run boundary changed (%d): %s' % (text.count(old), old.strip()[:70]))
@@ -314,4 +325,6 @@ def prepare(runtime):
     text = replace(text, EXEC, EXEC_NEW)
     text = replace(text, CHUNK, CHUNK_NEW)
     text = replace(text, ALLOC, ALLOC_NEW)
+    text = replace(text, SUBMIT_FN, SUBMIT_FN_NEW)
+    text = replace(text, SUBMIT_IN, SUBMIT_IN_NEW)
     path.write_text(text, encoding='utf-8')

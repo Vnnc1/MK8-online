@@ -3,8 +3,7 @@
 Everything the draw translation reaches in textures.c (backend creation, change-detected uploads, views, samplers,
 dummy images, the deferred-destruction list) keeps shared tables and records into the submission's one upload
 command buffer. Parallel translation runs several draws' texture lookups at the same time, so each entry point now
-takes one recursive lock first, as do exec.c's texture lookup (the per-frame view memo, the cube fallback) and the
-transient buffer ring the uploads draw from.
+takes one recursive lock first, as does exec.c's texture lookup (the per-frame view memo, the cube fallback).
 
 The lock is taken only while `mk8_tex_threaded` is set: one translation thread behaves and costs as before (a load
 and a branch per call). Whoever starts parallel translation sets it before the first worker runs and clears it once
@@ -58,8 +57,9 @@ TEXTURE_FUNCTIONS = [
     'mk8_shadow_array_prepare', 'vk_shadow_view', 'vk_is_color_dummy_view', 'vk_dummy_view', 'vk_shadow_dummy_view',
     'vk_shadow_default_sampler', 'vk_sampler', 'vk_default_sampler', 'mk8_unlisted_images', 'mk8_textures_retire_tick',
 ]
-# exec.c: the texture lookup (view memo, cube fallback) and the transient ring uploads take their staging from
-EXEC_FUNCTIONS = ['mk8_tex_entry', 'resolved_texture_info', 'vk_transient', 'vk_transient_copy']
+# exec.c: the texture lookup (view memo, cube fallback). (The transient ring the uploads take their staging from is
+# thread-safe on its own: toolchain/transient_threads.py.)
+EXEC_FUNCTIONS = ['mk8_tex_entry', 'resolved_texture_info']
 
 GUARD = ' MK8_TEX_GUARD();'
 

@@ -77,6 +77,7 @@ typedef struct {
 static _Thread_local Mk8PxCtx *mk8oq_ctx;
 static uint64_t mk8px_forced;
 #define MK8PX_OSEGS(o) ((o) >= mk8_oq && (o) < mk8_oq + SUBS ? &mk8px_oseg[(o) - mk8_oq] : NULL)
+#define MK8PX_RMAX (mk8oq_ctx ? MK8PX_REPMAX : MK8_OQ_MAX)  // reports: a phase's chunk / serial
 #define MK8PX_QMAX(o) (MK8PX_OSEGS(o) ? MK8_OQ_MAX : MK8PX_CHQ)  // (a slot's pool / a chunk's pool)
 '''
 CTX_ANCHOR = '// MK8 (toolchain/conditional_gpu.py): reports resolved so far (cq_lock held), keyed by guest address, with the\n'
@@ -168,7 +169,7 @@ static void mk8oq_px_end(void) {
                 for (uint32_t j = 0; j < mk8px_ctx[e].oq.nrep; j++)
                     if (mk8px_ctx[e].oq.rep_out[j] && (mk8px_ctx[e].oq.rep_out[j] == x->final_q[k] ||
                                                        mk8px_ctx[e].oq.rep_out[j] == x->final_q[k] + 2)) mk8px_cross++;
-        if (o->nrep + x->oq.nrep > MK8_OQ_MAX) FATAL("[mk8] parallel phase: %u occlusion reports in one submission\n", o->nrep + x->oq.nrep);
+        if (o->nrep + x->oq.nrep > MK8PX_REPMAX) FATAL("[mk8] parallel phase: %u occlusion reports in one submission\n", o->nrep + x->oq.nrep);
         for (uint32_t k = 0; k < x->oq.nrep; k++) {
             o->rep_out[o->nrep] = x->oq.rep_out[k];
             o->rep_after[o->nrep++] = os->covered + x->oq.rep_after[k];
@@ -256,10 +257,17 @@ EXEC = [
     ('                    Mk8Oq *o = &mk8_oq[cur_sub];\n                    // Preserve',
      '                    Mk8Oq *o = mk8oq_ctx ? &mk8oq_ctx->oq : &mk8_oq[cur_sub];  // MK8 (toolchain/px_occlusion.py)\n                    // Preserve'),
     ('                    if (o->n >= MK8_OQ_MAX || o->nrep >= MK8_OQ_MAX) {\n',
-     '                    if (mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8PX_QMAX(o) || o->nrep >= MK8_OQ_MAX) {\n'
-     '                        if (mk8oq_ctx) FATAL("[mk8] parallel phase: a chunk\'s %d occlusion queries or reports are full\\n", MK8PX_CHQ);\n'),
+     '                    if (mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8PX_QMAX(o) || o->nrep >= MK8PX_RMAX) {\n'
+     '                        if (mk8oq_ctx) FATAL("[mk8] parallel phase: a chunk\'s occlusion queries (%d) or reports (%d) are full\\n", MK8PX_CHQ, MK8PX_REPMAX);\n'),
     ('                    if (!o->pool || o->n >= MK8_OQ_MAX || o->nrep >= MK8_OQ_MAX)\n',
-     '                    if (!o->pool || mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8PX_QMAX(o) || o->nrep >= MK8_OQ_MAX)\n'),
+     '                    if (!o->pool || mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8PX_QMAX(o) || o->nrep >= MK8PX_RMAX)\n'),
+    ('                    if (o->pool && o->nrep < MK8_OQ_MAX) {\n',
+     '                    if (o->pool && o->nrep < MK8PX_RMAX) {\n'),
+    # reports: a slot takes its chunks' reports together (serial runs keep MK8_OQ_MAX)
+    ('    uint64_t *rep_out[MK8_OQ_MAX];\n    uint32_t rep_after[MK8_OQ_MAX];',
+     '    uint64_t *rep_out[MK8PX_REPMAX];  // MK8 (toolchain/px_occlusion.py)\n    uint32_t rep_after[MK8PX_REPMAX];'),
+    ('#define MK8_OQ_MAX 256\n',
+     '#define MK8_OQ_MAX 256\n#define MK8PX_REPMAX 4096  // MK8 (toolchain/px_occlusion.py): reports per submission slot / chunk in a phase\n'),
     ('                        if (o->active) { vkCmdEndQuery(qcb, o->pool, o->n - 1); o->active = false; }\n',
      '                        if (o->active) { vkCmdEndQuery(qcb, o->pool, mk8px_mi(MK8PX_OSEGS(o), o->n - 1)); o->active = false; }\n'),
     ('                        if (o->n < MK8_OQ_MAX) {\n                            vkCmdBeginQuery(qcb, o->pool, o->n++, mk8_occlusion_flags);\n'

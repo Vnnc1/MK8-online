@@ -18,6 +18,8 @@ class PxHazardsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             runtime = prepare_host_sources(UPSTREAM, Path(folder))
             text = (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8')
+            # (toolchain/px_thread_state.py renames draw_'s wide_frame to the per-thread one)
+            text = text.replace('mk8px_wide_frame', 'wide_frame')
             for _, new in px_hazards.HOOKS:
                 self.assertEqual(text.count(new), 1, new[:80])
             # the first-write test still runs once per target, before the clear decision, as before
@@ -27,7 +29,7 @@ class PxHazardsTests(unittest.TestCase):
             self.assertLess(body.index('mk8px_prepare(handle);'), body.index('mk8hz_frame_begin();'))
             before = text
             px_hazards.prepare(runtime)
-            self.assertEqual(before, (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8'))
+            self.assertEqual(before, (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8').replace('mk8px_wide_frame', 'wide_frame'))
 
 
 if __name__ == '__main__':

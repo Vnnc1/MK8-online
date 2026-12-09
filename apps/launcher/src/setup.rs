@@ -777,10 +777,11 @@ pub fn tool_checks(root: &Path) -> Vec<Value> {
     ]
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     fn cmd(name: &str, code: u8) -> Step {
         Step::new(
             name,
@@ -875,21 +876,25 @@ mod tests {
         assert!(!fs::read_to_string(&log).unwrap().contains("tres"));
     }
 
-    #[cfg(windows)]
     #[test]
     fn failed_step_shows_the_python_error_message() {
         let log = temp("python-error");
         let mut setup = Setup::default();
         let step = Step::new(
             "dlc",
-            "cmd.exe",
+            if cfg!(windows) { "python" } else { "python3" },
             &[
-                &"/C",
-                &"echo Traceback (most recent call last):& echo ValueError: DLC: ticket ausente ou incompatível.& exit 1",
+                &"-c",
+                &"raise ValueError('DLC: ticket ausente ou incompatível.')",
             ],
         );
         setup.start(vec![step], &log).unwrap();
         wait(&mut setup);
+        let output = fs::read_to_string(&log).unwrap();
+        assert!(
+            output.contains("ValueError: DLC: ticket ausente ou incompatível."),
+            "{output}"
+        );
         let detail = setup.status()["detail"].as_str().unwrap().to_owned();
         assert!(
             detail.contains("DLC: missing or incompatible ticket."),
@@ -903,6 +908,7 @@ mod tests {
         assert_eq!(python_error("== Etapa 1/1: dlc ==\nexit: 1\n"), None);
     }
 
+    #[cfg(windows)]
     #[test]
     fn missing_program_is_a_failure_not_success() {
         let log = temp("missing");
@@ -917,6 +923,7 @@ mod tests {
         assert!(!setup.poll());
     }
 
+    #[cfg(windows)]
     #[test]
     fn python_requires_a_working_local_interpreter_not_just_a_file() {
         let root = temp("python-check").with_file_name("python-root");
@@ -928,6 +935,7 @@ mod tests {
         assert_eq!(python_check(&root)["ok"], false);
     }
 
+    #[cfg(windows)]
     #[test]
     fn parses_pins_and_script_version() {
         let fetch = format!(
@@ -947,6 +955,7 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
     #[test]
     fn libraries_are_ready_only_after_the_dlls_were_prefetched() {
         if std::env::var_os("MK8_NATIVE_TOOLS").is_some() {

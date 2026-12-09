@@ -103,6 +103,8 @@ Os diagnósticos do projeto usam os catálogos compartilhados de inglês/espanho
 
 As verificações Linux exercitam o launcher compilado pelo servidor local no Chromium, persistência do idioma, importações de mods sintéticos bem-sucedidas e recusadas, supervisor de tarefas, opção de CLI, fallback para inglês e troca do idioma de logs abertos. Capturas de desktop e celular foram inspecionadas. Passam os testes do workspace Rust, formatação, Clippy e regressões Python de catálogos/importação/Mii/ferramentas/providers/pacote. A execução no Windows, preparação real do jogo e instalação do FSR dependente de GPU não foram exercitadas; não há qualificação de gameplay.
 
+A CI Windows de `3880d61` expôs uma diferença de codificação em `failed_step_shows_the_python_error_message`: a simulação com `cmd.exe echo` gravava um diagnóstico acentuado em codificação OEM num log UTF-8, impedindo a correspondência exata no catálogo. O teste agora lança uma exceção Python real pelo ambiente UTF-8 de produção, confere os bytes originais do log e mantém a asserção em inglês. Essa regressão também roda no Linux; a execução Windows corrigida continua pendente.
+
 ## Temas nativos da candidata Windows 0.6.4
 
 O Nativo é o tema padrão do menu do jogo. Neon combina violeta e turquesa, Glacial usa azul e Brasa combina cobre e vinho. As três variações usam os painéis e cursores do jogo. Os avisos também acompanham as cores escolhidas.

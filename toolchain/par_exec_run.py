@@ -60,9 +60,9 @@ static bool mk8px_run_wanted(void) {
     return mk8px_run_on;
 }
 static const char *mk8px_serial_why;  // (this frame must run serially: the first reason)
-static uint64_t mk8px_why_n[8];
-static const char *mk8px_why_name[8] = {"dispatch", "buffer copy/clear", "fence", "counter report", "aliases", "too many updates",
-                                        "update under recorded draws", "thread state (aliases/compute/heap)"};
+static uint64_t mk8px_why_n[9];
+static const char *mk8px_why_name[9] = {"dispatch", "buffer copy/clear", "fence", "counter report", "aliases", "too many updates",
+                                        "update under recorded draws", "thread state (aliases/compute/heap)", "no cut"};
 static void mk8px_serial(int why) {
     if (!mk8px_serial_why) { mk8px_serial_why = mk8px_why_name[why]; mk8px_why_n[why]++; }
 }
@@ -179,11 +179,31 @@ static void *mk8px_worker(void *arg) {
     }
     return NULL;
 }
+static void mk8px_tick(void) {
+    uint64_t t1 = SDL_GetTicksNS();
+    if (!mk8px_t0) mk8px_t0 = t1;
+    if (t1 - mk8px_t0 >= 5000000000ull) {
+        char line[256]; size_t n = 0;
+        for (int c = 0; c <= mk8px_ncut && n < sizeof line - 16; c++)
+            n += (size_t)snprintf(line + n, sizeof line - n, " %.2f", mk8px_par ? mk8px_cns[c] / 1e6 / mk8px_par : 0.0);
+        char why[256]; size_t m = 0; why[0] = 0;
+        for (int i = 0; i < 9 && m < sizeof why - 40; i++)
+            if (mk8px_why_n[i]) m += (size_t)snprintf(why + m, sizeof why - m, " %s %llu", mk8px_why_name[i], (unsigned long long)mk8px_why_n[i]);
+        LOG("[mk8:px] %llu frames parallel, %llu serial (%s ); phase %.2f ms/frame, chunks (ms/frame):%s\n",
+            (unsigned long long)mk8px_par, (unsigned long long)mk8px_ser, m ? why : " -",
+            mk8px_par ? mk8px_phase_ns / 1e6 / mk8px_par : 0.0, line);
+        mk8px_par = mk8px_ser = mk8px_phase_ns = 0;
+        memset(mk8px_cns, 0, sizeof mk8px_cns);
+        memset(mk8px_why_n, 0, sizeof mk8px_why_n);
+        mk8px_t0 = t1;
+    }
+}
 static bool mk8px_run(uint64_t handle) {
     (void)handle;
-    if (!mk8px_run_wanted() || mk8px_ncut < 1) return false;
+    if (!mk8px_run_wanted()) return false;
+    if (mk8px_ncut < 1) { mk8px_why_n[8]++; mk8px_ser++; mk8px_tick(); return false; }
     if (!mk8px_serial_why && !mk8px_tls_safe()) mk8px_serial(7);
-    if (mk8px_serial_why) { mk8px_ser++; return false; }
+    if (mk8px_serial_why) { mk8px_ser++; mk8px_tick(); return false; }
     uint64_t t0 = SDL_GetTicksNS();
     while (mk8px_nthreads < mk8px_ncut) {
         pthread_t t;
@@ -226,24 +246,8 @@ static bool mk8px_run(uint64_t handle) {
     mk8px_par++;
     { static int logged; if (logged++ < 3) LOG("[mk8:px] phase done on thread %lu: slot %d, cur %p, main begun %d\n",
         (unsigned long)pthread_self(), cur_sub, (void *)mk8r_cur, (int)subs[cur_sub].main_begun); }
-    uint64_t t1 = SDL_GetTicksNS();
-    mk8px_phase_ns += t1 - t0;
-    if (!mk8px_t0) mk8px_t0 = t1;
-    if (t1 - mk8px_t0 >= 5000000000ull) {
-        char line[256]; size_t n = 0;
-        for (int c = 0; c <= mk8px_ncut && n < sizeof line - 16; c++)
-            n += (size_t)snprintf(line + n, sizeof line - n, " %.2f", mk8px_par ? mk8px_cns[c] / 1e6 / mk8px_par : 0.0);
-        char why[256]; size_t m = 0; why[0] = 0;
-        for (int i = 0; i < 8 && m < sizeof why - 40; i++)
-            if (mk8px_why_n[i]) m += (size_t)snprintf(why + m, sizeof why - m, " %s %llu", mk8px_why_name[i], (unsigned long long)mk8px_why_n[i]);
-        LOG("[mk8:px] %llu frames parallel, %llu serial (%s ); phase %.2f ms/frame, chunks (ms/frame):%s\n",
-            (unsigned long long)mk8px_par, (unsigned long long)mk8px_ser, m ? why : " -",
-            mk8px_par ? mk8px_phase_ns / 1e6 / mk8px_par : 0.0, line);
-        mk8px_par = mk8px_ser = mk8px_phase_ns = 0;
-        memset(mk8px_cns, 0, sizeof mk8px_cns);
-        memset(mk8px_why_n, 0, sizeof mk8px_why_n);
-        mk8px_t0 = t1;
-    }
+    mk8px_phase_ns += SDL_GetTicksNS() - t0;
+    mk8px_tick();
     return true;
 }
 

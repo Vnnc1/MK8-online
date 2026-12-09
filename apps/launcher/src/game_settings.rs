@@ -390,6 +390,16 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Tests that set or read the game's environment variables run one at a time: the test
+    /// harness runs tests on parallel threads, and they share one process environment.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn env_lock() -> std::sync::MutexGuard<'static, ()> {
+        ENV_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     fn write(local: &Path, patch: &Value) -> Result<()> {
         super::write(local, patch, MenuBuild::NativePalettes)
     }
@@ -518,6 +528,7 @@ mod tests {
 
     #[test]
     fn eight_players_round_trips_and_controls_the_game_environment() {
+        let _env = env_lock();
         let local = std::env::temp_dir().join(format!("mk8-eight-players-{}", std::process::id()));
         let original_env = std::env::var_os("MK8_EIGHT_PLAYERS");
         std::env::remove_var("MK8_EIGHT_PLAYERS");
@@ -546,6 +557,7 @@ mod tests {
 
     #[test]
     fn experimental_performance_settings_force_their_environment() {
+        let _env = env_lock();
         let local = std::env::temp_dir().join(format!("mk8-experimental-{}", std::process::id()));
         let originals: Vec<_> = EXPERIMENTAL_ENV
             .iter()
@@ -573,6 +585,7 @@ mod tests {
 
     #[test]
     fn split_screen_rate_uses_an_explicit_ini_value_before_the_environment_default() {
+        let _env = env_lock();
         let local = std::env::temp_dir().join(format!("mk8-split-rate-{}", std::process::id()));
         let ini = local.join("user-no-mii/mk8d.ini");
         let env_default = if std::env::var("MK8_SPLITSCREEN_60FPS").as_deref() == Ok("1") {

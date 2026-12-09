@@ -39,6 +39,7 @@ static void mk8fl_frame_done(void) {
     if (++mk8fl_frames < 300) return;
     double f = (double)mk8fl_frames;
     char line[1536]; size_t n = 0;
+    line[0] = 0;
     for (int shown = 0; shown < 12; shown++) {
         int best = -1;
         for (int i = 0; i < MK8FL_TAB; i++)
@@ -46,7 +47,7 @@ static void mk8fl_frame_done(void) {
         if (best < 0) break;
         n += (size_t)snprintf(line + n, sizeof line - n, "; %.2f %s:%d op %d (%s)", mk8fl_tab[best].n / f, mk8fl_tab[best].func,
                               mk8fl_tab[best].line, mk8fl_tab[best].op, mk8fl_tab[best].why ? mk8fl_tab[best].why : "-");
-        if (n >= sizeof line) break;
+        if (n >= sizeof line - 1) { n = sizeof line - 1; break; }
         mk8fl_tab[best].n = 0;
     }
     LOG("[mk8:flushes] per frame over %llu frames: %.2f submissions inside the list, %.2f from elsewhere%s\n",

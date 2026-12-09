@@ -744,6 +744,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_px_thread_state(runtime)
     from texture_threads import prepare as prepare_texture_threads  # (last: guards the final entry points)
     prepare_texture_threads(runtime)
+    from px_tex_fast import prepare as prepare_px_tex_fast  # (after texture_threads: lock-free repeat lookups)
+    prepare_px_tex_fast(runtime)
     return runtime
 
 

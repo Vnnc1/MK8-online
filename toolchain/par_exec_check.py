@@ -11,6 +11,7 @@ CODE = r'''
 typedef struct { const CmdRec *rec; uint32_t call; ExecState s; } Mk8pxCut;
 static Mk8pxCut mk8px_cuts[MK8PX_MAXK];
 static int mk8px_ncut, mk8px_next, mk8px_check = -1;
+static uint64_t mk8px_t_start, mk8px_t_last, mk8px_chunk_ns, mk8px_max_ns, mk8px_list_ns;
 static uint64_t mk8px_split, mk8px_frames, mk8px_checked, mk8px_bad, mk8px_field_bad[24], mk8px_plan_ns;
 static void mk8px_shadow_rec(ExecState *s, const CmdRec *r) {
     switch (r->op) {
@@ -76,6 +77,8 @@ static void mk8px_prepare(uint64_t handle) {
         if (h) mk8px_shadow(h, 1, &s);
     }
     mk8px_ncut = c;
+    mk8px_t_start = mk8px_t_last = SDL_GetTicksNS();
+    mk8px_chunk_ns = 0;
     mk8px_plan_ns += SDL_GetTicksNS() - t0;
     mk8px_frames++;
 }
@@ -85,6 +88,7 @@ static void mk8px_at(const CmdRec *r, uint32_t call) {
     const Mk8pxCut *c = &mk8px_cuts[mk8px_next];
     if (c->rec != r || c->call != call) return;
     mk8px_next++;
+    { uint64_t now = SDL_GetTicksNS(), d = now - mk8px_t_last; mk8px_t_last = now; if (d > mk8px_chunk_ns) mk8px_chunk_ns = d; }
     const ExecState *a = &st, *b = &c->s;
     uint32_t bad = 0;
     MK8PX_FIELD(0, rt) MK8PX_FIELD(1, program) MK8PX_FIELD(2, blend) MK8PX_FIELD(3, channel_mask) MK8PX_FIELD(4, color_state)
@@ -108,6 +112,8 @@ static void mk8px_at(const CmdRec *r, uint32_t call) {
     if (bad && mk8px_bad <= 5) LOG("[mk8:pxcheck] cut %d: state differs, fields %#x\n", mk8px_next - 1, bad);
 }
 static void mk8px_report(void) {
+    { uint64_t now = SDL_GetTicksNS(), d = now - mk8px_t_last; if (d > mk8px_chunk_ns) mk8px_chunk_ns = d;
+      mk8px_max_ns += mk8px_chunk_ns; mk8px_list_ns += now - mk8px_t_start; }
     if (!mk8px_check || mk8px_frames == 0 || mk8px_frames % 300) return;
     static const char *names[24] = {"rt", "program", "blend", "channel_mask", "color_state", "ds", "ms", "poly", "attrib",
         "stream", "vbuf", "ubuf", "sbuf", "tex", "img", "tpool", "spool", "viewport", "scissor", "depth_range",
@@ -115,8 +121,9 @@ static void mk8px_report(void) {
     char line[1024]; size_t n = 0;
     for (int i = 0; i < 24; i++)
         if (mk8px_field_bad[i]) n += (size_t)snprintf(line + n, sizeof line - n, " %s %llu", names[i], (unsigned long long)mk8px_field_bad[i]);
-    LOG("[mk8:pxcheck] %llu frames: %llu cuts checked, %llu differ (%s ), %llu split; plan %.2f ms/frame\n", (unsigned long long)mk8px_frames,
-        (unsigned long long)mk8px_checked, (unsigned long long)mk8px_bad, n ? line : " none", (unsigned long long)mk8px_split, mk8px_plan_ns / 1e6 / mk8px_frames);
+    LOG("[mk8:pxcheck] %llu frames: %llu cuts checked, %llu differ (%s ), %llu split; plan %.2f ms/frame; list %.2f ms/frame, largest chunk %.2f ms\n", (unsigned long long)mk8px_frames,
+        (unsigned long long)mk8px_checked, (unsigned long long)mk8px_bad, n ? line : " none", (unsigned long long)mk8px_split, mk8px_plan_ns / 1e6 / mk8px_frames,
+        mk8px_list_ns / 1e6 / mk8px_frames, mk8px_max_ns / 1e6 / mk8px_frames);
 }
 
 '''

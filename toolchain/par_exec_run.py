@@ -100,6 +100,7 @@ static pthread_mutex_t mk8px_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t mk8px_go = PTHREAD_COND_INITIALIZER, mk8px_done = PTHREAD_COND_INITIALIZER;
 static uint64_t mk8px_gen;
 static int mk8px_pending, mk8px_nthreads;
+static uint64_t mk8px_gen0[MK8PX_MAXK];
 static ExecState mk8px_start;  // (chunk 0's state: the list's start)
 static int mk8px_lorder[MK8PX_MAXK][MK8R_MAXSEG], mk8px_nlorder[MK8PX_MAXK];
 static uint64_t mk8px_par, mk8px_ser, mk8px_cns[MK8PX_MAXK], mk8px_phase_ns, mk8px_t0;
@@ -165,8 +166,8 @@ static void *mk8px_worker(void *arg) {
     int c = (int)(intptr_t)arg;
     char name[16]; snprintf(name, sizeof name, "mk8-px%d", c);
     (void)name;  // (pthread_setname_np needs _GNU_SOURCE here)
-    uint64_t seen = 0;
     pthread_mutex_lock(&mk8px_lock);
+    uint64_t seen = mk8px_gen0[c];  // (the phase count when it was made: it waits for the next one)
     for (;;) {
         while (mk8px_gen == seen) pthread_cond_wait(&mk8px_go, &mk8px_lock);
         seen = mk8px_gen;
@@ -186,6 +187,7 @@ static bool mk8px_run(uint64_t handle) {
     uint64_t t0 = SDL_GetTicksNS();
     while (mk8px_nthreads < mk8px_ncut) {
         pthread_t t;
+        mk8px_gen0[mk8px_nthreads] = mk8px_gen;  // (this thread's lock: the phase starts after)
         if (pthread_create(&t, NULL, mk8px_worker, (void *)(intptr_t)mk8px_nthreads)) FATAL("[mk8] parallel translation: no thread\n");
         pthread_detach(t);
         mk8px_nthreads++;

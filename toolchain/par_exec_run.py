@@ -315,6 +315,13 @@ SUBMIT_IN_NEW = SUBMIT_IN + ('    if (atomic_load(&mk8px_phase_live))  // MK8 (t
                              '              mk8fl_f ? mk8fl_f : "?", mk8fl_l, wait_why ? wait_why : "-");\n')
 
 
+WAIT = 'void vk_wait_seq(uint64_t seq) {\n    MK8_DP_SCOPE(MK8_DP_WAIT);\n'
+WAIT_NEW = ('static _Atomic int mk8px_phase_live;\n' + WAIT +
+            '    if (seq > submit_seq && atomic_load(&mk8px_phase_live))  // MK8 (par_exec_run.py): nobody can submit it now\n'
+            '        FATAL("[mk8] parallel phase: a wait on the submission being recorded (%llu, %s)\\n", (unsigned long long)seq,\n'
+            '              wait_why ? wait_why : "-");\n')
+
+
 def replace(text, old, new, count=1):
     if text.count(old) != count:
         raise ValueError('par_exec_run boundary changed (%d): %s' % (text.count(old), old.strip()[:70]))
@@ -340,4 +347,5 @@ def prepare(runtime):
     text = replace(text, ALLOC, ALLOC_NEW)
     text = replace(text, SUBMIT_FN, SUBMIT_FN_NEW)
     text = replace(text, SUBMIT_IN, SUBMIT_IN_NEW)
+    text = replace(text, WAIT, WAIT_NEW)
     path.write_text(text, encoding='utf-8')

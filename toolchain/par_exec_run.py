@@ -243,6 +243,10 @@ EXEC_NEW = '    if (!mk8px_run(handle)) exec_list(handle, 0);  // MK8 (toolchain
 
 # ---------------------------------------------------------------- parallel record: segments per chunk, in order
 INC_REPL = [
+    ('    if (!mk8r_cur) FATAL("[mk8] parallel record: a command after its submission ended\\n");\n',
+     '    if (!mk8r_cur) FATAL("[mk8] parallel record: a command after its submission ended (thread %lu, slot %d, main begun %d, seq %llu/%llu)\\n",\n'
+     '                         (unsigned long)pthread_self(), cur_sub, (int)subs[cur_sub].main_begun,\n'
+     '                         (unsigned long long)subs[cur_sub].seq, (unsigned long long)submit_seq);\n'),
     ('static Mk8rSeg *mk8r_cur;\n',
      'static _Thread_local Mk8rSeg *mk8r_cur;  // MK8 (par_exec_run.py): per translating thread\n'
      'static int mk8r_order[SUBS][MK8R_MAXSEG], mk8r_norder[SUBS];  // (the submission order of the segments)\n'

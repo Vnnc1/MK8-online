@@ -11,7 +11,7 @@ CODE = r'''
 typedef struct { const CmdRec *rec; uint32_t call; ExecState s; } Mk8pxCut;
 static Mk8pxCut mk8px_cuts[MK8PX_MAXK];
 static int mk8px_ncut, mk8px_next, mk8px_check = -1;
-static uint64_t mk8px_frames, mk8px_checked, mk8px_bad, mk8px_field_bad[24], mk8px_plan_ns;
+static uint64_t mk8px_split, mk8px_frames, mk8px_checked, mk8px_bad, mk8px_field_bad[24], mk8px_plan_ns;
 static void mk8px_shadow_rec(ExecState *s, const CmdRec *r) {
     switch (r->op) {
     case CMD_SET_RENDER_ENABLE: s->render_off = r->x[2] ? false : !r->x[0]; break;  // (conditional: all "visible" in practice)
@@ -95,6 +95,16 @@ static void mk8px_at(const CmdRec *r, uint32_t call) {
     MK8PX_FIELD(22, copy_row_stride) MK8PX_FIELD(23, nstream)
     mk8px_checked++;
     if (bad) mk8px_bad++;
+    // step 1b (MK8_PX_SPLIT=1): start the chunk as a parallel one would: its own segment, no pass, the planned state
+    static int split = -1;
+    if (split < 0) { const char *e = getenv("MK8_PX_SPLIT"); split = e && atoi(e) != 0; }
+    if (split && !bad) {
+        vk_end_pass();
+        if (mk8r_state > 0 && mk8r_cur && !mk8r_cur->direct) mk8r_cut(false);
+        st.rt_dirty = true;
+        st.pipe_revision++;
+        mk8px_split++;
+    }
     if (bad && mk8px_bad <= 5) LOG("[mk8:pxcheck] cut %d: state differs, fields %#x\n", mk8px_next - 1, bad);
 }
 static void mk8px_report(void) {
@@ -105,8 +115,8 @@ static void mk8px_report(void) {
     char line[1024]; size_t n = 0;
     for (int i = 0; i < 24; i++)
         if (mk8px_field_bad[i]) n += (size_t)snprintf(line + n, sizeof line - n, " %s %llu", names[i], (unsigned long long)mk8px_field_bad[i]);
-    LOG("[mk8:pxcheck] %llu frames: %llu cuts checked, %llu differ (%s ); plan %.2f ms/frame\n", (unsigned long long)mk8px_frames,
-        (unsigned long long)mk8px_checked, (unsigned long long)mk8px_bad, n ? line : " none", mk8px_plan_ns / 1e6 / mk8px_frames);
+    LOG("[mk8:pxcheck] %llu frames: %llu cuts checked, %llu differ (%s ), %llu split; plan %.2f ms/frame\n", (unsigned long long)mk8px_frames,
+        (unsigned long long)mk8px_checked, (unsigned long long)mk8px_bad, n ? line : " none", (unsigned long long)mk8px_split, mk8px_plan_ns / 1e6 / mk8px_frames);
 }
 
 '''

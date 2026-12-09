@@ -716,6 +716,10 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_build_priority(runtime)
     from script_players import prepare as prepare_script_players
     prepare_script_players(runtime)
+    from game_wait_profile import prepare as prepare_game_wait_profile  # (MK8_GAME_WAITS=1)
+    prepare_game_wait_profile(runtime)
+    from cb_scan import prepare as prepare_cb_scan  # (MK8_CB_SCAN=1)
+    prepare_cb_scan(runtime)
     return runtime
 
 

@@ -104,7 +104,16 @@ static ExecState mk8px_start;  // (chunk 0's state: the list's start)
 static int mk8px_lorder[MK8PX_MAXK][MK8R_MAXSEG], mk8px_nlorder[MK8PX_MAXK];
 static uint64_t mk8px_par, mk8px_ser, mk8px_cns[MK8PX_MAXK], mk8px_phase_ns, mk8px_t0;
 
+static pthread_mutex_t mk8px_ser_lock = PTHREAD_MUTEX_INITIALIZER;
+static int mk8px_serialize = -1;  // (MK8_PX_SERIALIZE=1: chunks on their threads but one at a time: a race test)
+static void mk8px_exec_chunk_(int c, bool worker);
 static void mk8px_exec_chunk(int c, bool worker) {
+    if (mk8px_serialize < 0) { const char *e = getenv("MK8_PX_SERIALIZE"); mk8px_serialize = e && atoi(e) != 0; }
+    if (mk8px_serialize) pthread_mutex_lock(&mk8px_ser_lock);
+    mk8px_exec_chunk_(c, worker);
+    if (mk8px_serialize) pthread_mutex_unlock(&mk8px_ser_lock);
+}
+static void mk8px_exec_chunk_(int c, bool worker) {
     uint64_t t0 = SDL_GetTicksNS();
     int nchunks = mk8px_ncut + 1;
     int from = c == 0 ? 0 : mk8px_cut_unit[c - 1], to = c + 1 < nchunks ? mk8px_cut_unit[c] : mk8px_nunits;

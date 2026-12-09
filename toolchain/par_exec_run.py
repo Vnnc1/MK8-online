@@ -121,7 +121,10 @@ static void mk8px_exec_chunk(int c, bool worker) {
         mk8_rt_release(&old_rt); mk8_descriptor_release(old_t); mk8_descriptor_release(old_s);
     }
     st.rt_dirty = true;
-    st.pipe_revision++;
+    // (pipe_key_cached is per thread, keyed by the state's address and revision: a revision this thread may have seen
+    // for another state must not come back. Every chunk start takes a revision range of its own.)
+    static uint64_t px_rev;
+    st.pipe_revision += __atomic_add_fetch(&px_rev, 1, __ATOMIC_RELAXED) << 40;
     ss_forget();
     mk8px_in_phase = true;
     mk8px_upd_pos = c == 0 ? 0 : mk8px_cuts[c - 1].upd;

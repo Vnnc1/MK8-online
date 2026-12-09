@@ -208,6 +208,8 @@ static bool mk8px_run(uint64_t handle) {
         mk8_uw_note(mk8px_upd[i].addr, mk8px_upd[i].size);
     }
     mk8px_par++;
+    { static int logged; if (logged++ < 3) LOG("[mk8:px] phase done on thread %lu: slot %d, cur %p, main begun %d\n",
+        (unsigned long)pthread_self(), cur_sub, (void *)mk8r_cur, (int)subs[cur_sub].main_begun); }
     uint64_t t1 = SDL_GetTicksNS();
     mk8px_phase_ns += t1 - t0;
     if (!mk8px_t0) mk8px_t0 = t1;
@@ -272,6 +274,20 @@ CHUNK = '    if (!mk8_chunk_size || ++mk8_chunk_count < (unsigned)mk8_chunk_size
 CHUNK_NEW = '    if (mk8px_in_phase) return;  // MK8 (par_exec_run.py): no submission while chunks run in parallel\n' + CHUNK
 
 
+ALLOC = 'VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout layout) {\n'
+ALLOC_NEW = (
+    '// MK8 (toolchain/par_exec_run.py): the submission\'s descriptor pools are shared by the translating threads\n'
+    'static pthread_mutex_t mk8px_alloc_lock = PTHREAD_MUTEX_INITIALIZER;\n'
+    'static VkDescriptorSet vk_alloc_set_locked(VkDescriptorSetLayout layout);\n'
+    'VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout layout) {\n'
+    '    pthread_mutex_lock(&mk8px_alloc_lock);\n'
+    '    VkDescriptorSet ds = vk_alloc_set_locked(layout);\n'
+    '    pthread_mutex_unlock(&mk8px_alloc_lock);\n'
+    '    return ds;\n'
+    '}\n'
+    'static VkDescriptorSet vk_alloc_set_locked(VkDescriptorSetLayout layout) {\n')
+
+
 def replace(text, old, new, count=1):
     if text.count(old) != count:
         raise ValueError('par_exec_run boundary changed (%d): %s' % (text.count(old), old.strip()[:70]))
@@ -294,4 +310,5 @@ def prepare(runtime):
     text = replace(text, BACKEND, RUN.lstrip('\n') + BACKEND)
     text = replace(text, EXEC, EXEC_NEW)
     text = replace(text, CHUNK, CHUNK_NEW)
+    text = replace(text, ALLOC, ALLOC_NEW)
     path.write_text(text, encoding='utf-8')

@@ -9,7 +9,7 @@
 # BUILD_* name folders under data/builds/ (…/host-optimized). Start it with systemd-run --user, only when the
 # machine is free. Needs compare_shots.py next to this script.
 set -u
-K=/run/media/deck/2d7b0d78-5b08-4e5e-92c6-5848a97fffbb/mk8-online
+K=${MK8_KIT:?set MK8_KIT to the test kit folder (data/builds, tests)}
 T=$K/tests; D=$K/data/builds
 name=$1; a=$2; b=${3:-}; envb=${4:-}
 export MK8_GAMEID=11308311954512150528 NO_VK_PROF=1

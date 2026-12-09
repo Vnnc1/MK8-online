@@ -61,8 +61,8 @@ static bool mk8px_run_wanted(void) {
 }
 static const char *mk8px_serial_why;  // (this frame must run serially: the first reason)
 static uint64_t mk8px_why_n[9];
-static const char *mk8px_why_name[9] = {"dispatch", "buffer copy/clear", "fence", "counter report", "aliases", "too many updates",
-                                        "update under recorded draws", "thread state (aliases/compute/heap)", "no cut"};
+static const char *mk8px_why_name[9] = {"dispatch / compute results pending", "buffer copy/clear", "fence", "counter report", "aliases", "too many updates",
+                                        "update under recorded draws", "heap import grows", "no cut"};
 static void mk8px_serial(int why) {
     if (!mk8px_serial_why) { mk8px_serial_why = mk8px_why_name[why]; mk8px_why_n[why]++; }
 }
@@ -202,7 +202,7 @@ static bool mk8px_run(uint64_t handle) {
     (void)handle;
     if (!mk8px_run_wanted()) return false;
     if (mk8px_ncut < 1) { mk8px_why_n[8]++; mk8px_ser++; mk8px_tick(); return false; }
-    if (!mk8px_serial_why && !mk8px_tls_safe()) mk8px_serial(7);
+    if (!mk8px_serial_why && !mk8px_tls_safe()) mk8px_serial(naliases ? 4 : mk8_cw_any ? 0 : 7);
     if (mk8px_serial_why) { mk8px_ser++; mk8px_tick(); return false; }
     uint64_t t0 = SDL_GetTicksNS();
     while (mk8px_nthreads < mk8px_ncut) {

@@ -55,7 +55,7 @@ static bool mk8px_run_wanted(void) {
     if (mk8px_run_on < 0) {
         const char *e = getenv("MK8_PX_RUN");
         mk8px_run_on = e && atoi(e) != 0;
-        if (mk8px_run_on) LOG("[mk8] parallel translation: on (%d chunks)\n", mk8px_k);
+        if (mk8px_run_on) LOG("[mk8] parallel translation: on\n");
     }
     return mk8px_run_on;
 }
@@ -268,6 +268,10 @@ INC_REPL = [
 ]
 
 
+CHUNK = '    if (!mk8_chunk_size || ++mk8_chunk_count < (unsigned)mk8_chunk_size) return;\n'
+CHUNK_NEW = '    if (mk8px_in_phase) return;  // MK8 (par_exec_run.py): no submission while chunks run in parallel\n' + CHUNK
+
+
 def replace(text, old, new, count=1):
     if text.count(old) != count:
         raise ValueError('par_exec_run boundary changed (%d): %s' % (text.count(old), old.strip()[:70]))
@@ -289,4 +293,5 @@ def prepare(runtime):
     text = replace(text, UPDATE, UPDATE_NEW)
     text = replace(text, BACKEND, RUN.lstrip('\n') + BACKEND)
     text = replace(text, EXEC, EXEC_NEW)
+    text = replace(text, CHUNK, CHUNK_NEW)
     path.write_text(text, encoding='utf-8')

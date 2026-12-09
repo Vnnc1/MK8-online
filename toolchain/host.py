@@ -730,6 +730,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_par_exec_check(runtime)
     from px_hazards import prepare as prepare_px_hazards  # (MK8_PX_HAZARDS=1)
     prepare_px_hazards(runtime)
+    from px_premark import prepare as prepare_px_premark  # (MK8_PX_PREMARK=1)
+    prepare_px_premark(runtime)
     from transient_threads import prepare as prepare_transient_threads  # (per-thread transient chunks)
     prepare_transient_threads(runtime)
     from thread_local_statics import prepare as prepare_thread_local_statics  # (draw-path scratch and caches per thread)

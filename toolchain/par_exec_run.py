@@ -66,7 +66,9 @@ static const char *mk8px_why_name[9] = {"dispatch / compute results pending", "b
 static void mk8px_serial(int why) {
     if (!mk8px_serial_why) { mk8px_serial_why = mk8px_why_name[why]; mk8px_why_n[why]++; }
 }
+static int mk8px_disp_first = -1, mk8px_disp_last = -1;
 static void mk8px_collect_reset(void) {
+    mk8px_disp_first = mk8px_disp_last = -1;
     mk8px_nupd = 0;
     memset(mk8px_upd_pages, 0, sizeof mk8px_upd_pages);
     mk8px_serial_why = NULL;
@@ -84,7 +86,11 @@ static void mk8px_collect(const CmdRec *r) {
             mk8px_upd_pages[(pg & 0xFFFF) >> 6] |= 1ull << (pg & 63);
         break;
     }
-    case CMD_DISPATCH: case CMD_DISPATCH_INDIRECT: mk8px_serial(0); break;
+    case CMD_DISPATCH: case CMD_DISPATCH_INDIRECT:
+        mk8px_serial(0);
+        if (mk8px_disp_first < 0) mk8px_disp_first = mk8px_walk_unit;
+        mk8px_disp_last = mk8px_walk_unit;
+        break;
     case CMD_COPY_BUFFER_TO_BUFFER: case CMD_CLEAR_BUFFER: case CMD_COPY_TEXTURE_TO_BUFFER: mk8px_serial(1); break;
     case CMD_FENCE_SYNC: mk8px_serial(2); break;
     default: break;
@@ -189,6 +195,8 @@ static void mk8px_tick(void) {
         char why[256]; size_t m = 0; why[0] = 0;
         for (int i = 0; i < 9 && m < sizeof why - 40; i++)
             if (mk8px_why_n[i]) m += (size_t)snprintf(why + m, sizeof why - m, " %s %llu", mk8px_why_name[i], (unsigned long long)mk8px_why_n[i]);
+        LOG("[mk8:px] last frame: dispatches in units %d..%d of %d, cuts at units %d %d %d\n", mk8px_disp_first, mk8px_disp_last,
+            mk8px_nunits, mk8px_ncut > 0 ? mk8px_cut_unit[0] : -1, mk8px_ncut > 1 ? mk8px_cut_unit[1] : -1, mk8px_ncut > 2 ? mk8px_cut_unit[2] : -1);
         LOG("[mk8:px] %llu frames parallel, %llu serial (%s ); phase %.2f ms/frame, chunks (ms/frame):%s\n",
             (unsigned long long)mk8px_par, (unsigned long long)mk8px_ser, m ? why : " -",
             mk8px_par ? mk8px_phase_ns / 1e6 / mk8px_par : 0.0, line);

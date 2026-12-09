@@ -27,6 +27,7 @@ static void mk8px_shadow_rec(ExecState *s, const CmdRec *r) {
     }
 }
 static uint32_t mk8px_draws;
+static int mk8px_walk_unit;  // (the unit the pre-pass walks now)
 static void mk8px_shadow(uint64_t handle, int depth, ExecState *s) {
     uint64_t p = handle;
     for (int guard = 0; guard < 10000000; guard++) {
@@ -73,11 +74,13 @@ static void mk8px_prepare(uint64_t handle) {
                     while (k < mk8px_k && acc + guess / 2 >= (uint64_t)prev_total * k / mk8px_k) k++;
                 }
                 mk8px_draws = 0;
+                mk8px_walk_unit = nu;
                 if (h[i]) mk8px_shadow(h[i], 1, &s);
                 mk8px_units[nu++] = (Mk8pxUnit){r, (uint32_t)i, mk8px_draws};
                 acc += mk8px_draws;
             }
         } else {
+            mk8px_walk_unit = nu;
             mk8px_shadow_rec(&s, r);
             mk8px_units[nu++] = (Mk8pxUnit){r, ~0u, 0};
         }

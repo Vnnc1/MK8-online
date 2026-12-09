@@ -26,6 +26,7 @@ static void mk8px_shadow_rec(ExecState *s, const CmdRec *r) {
     default: apply_state(s, r); break;
     }
 }
+static uint32_t mk8px_draws;
 static void mk8px_shadow(uint64_t handle, int depth, ExecState *s) {
     uint64_t p = handle;
     for (int guard = 0; guard < 10000000; guard++) {
@@ -35,7 +36,11 @@ static void mk8px_shadow(uint64_t handle, int depth, ExecState *s) {
         if (r->op == CMD_CALL) {
             const uint64_t *h = (const uint64_t *)r->extra;
             for (uint64_t i = 0; i < r->x[0] && depth < 8; i++) if (h[i]) mk8px_shadow(h[i], depth + 1, s);
-        } else mk8px_shadow_rec(s, r);
+        } else {
+            if (r->op == CMD_DRAW_ARRAYS || r->op == CMD_DRAW_ELEMENTS || r->op == CMD_DRAW_ARRAYS_INDIRECT ||
+                r->op == CMD_DRAW_ELEMENTS_INDIRECT) mk8px_draws++;
+            mk8px_shadow_rec(s, r);
+        }
         p += r->size;
     }
 }
@@ -45,7 +50,13 @@ static void mk8px_prepare(uint64_t handle) {
     if (!(mk8px_check || mk8px_run_wanted()) || mk8px_k < 2) return;
     mk8px_collect_reset();
     uint64_t t0 = SDL_GetTicksNS();
-    int nu = 0; uint32_t total = 0;
+    // one walk: units, the shadow state, draw counts; cuts placed from the previous frame's draw counts per unit
+    // (the list's structure repeats from frame to frame: same units in the same order)
+    static uint32_t prev_draws[MK8PX_MAXU], prev_total;
+    static int prev_nu;
+    ExecState s = st;
+    int nu = 0, c = 0, k = 1;
+    uint32_t acc = 0;
     uint64_t p = handle;
     for (int guard = 0; guard < 10000000 && nu < MK8PX_MAXU; guard++) {
         const CmdRec *r = (const CmdRec *)(uintptr_t)p;
@@ -54,39 +65,27 @@ static void mk8px_prepare(uint64_t handle) {
         if (r->op == CMD_CALL) {
             const uint64_t *h = (const uint64_t *)r->extra;
             for (uint64_t i = 0; i < r->x[0] && nu < MK8PX_MAXU; i++) {
-                uint32_t d = h[i] ? mk8px_count(h[i], 1) : 0;
-                mk8px_units[nu++] = (Mk8pxUnit){r, (uint32_t)i, d};
-                total += d;
+                uint32_t guess = nu < prev_nu ? prev_draws[nu] : 0;
+                if (k < mk8px_k && prev_total && acc > 0 && acc + guess / 2 >= (uint64_t)prev_total * k / mk8px_k) {
+                    mk8px_cuts[c] = (Mk8pxCut){r, (uint32_t)i, mk8px_collected(), s};
+                    mk8px_cut_unit[c] = nu;
+                    c++;
+                    while (k < mk8px_k && acc + guess / 2 >= (uint64_t)prev_total * k / mk8px_k) k++;
+                }
+                mk8px_draws = 0;
+                if (h[i]) mk8px_shadow(h[i], 1, &s);
+                mk8px_units[nu++] = (Mk8pxUnit){r, (uint32_t)i, mk8px_draws};
+                acc += mk8px_draws;
             }
-        } else mk8px_units[nu++] = (Mk8pxUnit){r, ~0u, 0};
+        } else {
+            mk8px_shadow_rec(&s, r);
+            mk8px_units[nu++] = (Mk8pxUnit){r, ~0u, 0};
+        }
         p += r->size;
     }
-    // cuts: the CALL element whose start is nearest to each k/K share of the draws
-    int cut_at[MK8PX_MAXK]; int ncut = 0;
-    uint32_t acc = 0; int k = 1;
-    for (int i = 0; i < nu && k < mk8px_k; i++) {
-        uint64_t target = (uint64_t)total * k / mk8px_k;
-        if (mk8px_units[i].call != ~0u && acc + mk8px_units[i].draws / 2 >= target && acc > 0) {
-            if (!ncut || cut_at[ncut - 1] != i) cut_at[ncut++] = i;
-            k++;
-            i--;  // (the same unit may be nearest for the next share too: re-test with the next target)
-            continue;
-        }
-        acc += mk8px_units[i].draws;
-    }
-    ExecState s = st;
-    int c = 0;
-    for (int i = 0; i < nu; i++) {
-        const Mk8pxUnit *u = &mk8px_units[i];
-        if (c < ncut && cut_at[c] == i) {
-            mk8px_cuts[c] = (Mk8pxCut){u->rec, u->call, mk8px_collected(), s};
-            mk8px_cut_unit[c] = i;
-            c++;
-        }
-        if (u->call == ~0u) { mk8px_shadow_rec(&s, u->rec); continue; }
-        uint64_t h = ((const uint64_t *)u->rec->extra)[u->call];
-        if (h) mk8px_shadow(h, 1, &s);
-    }
+    for (int i = 0; i < nu; i++) prev_draws[i] = mk8px_units[i].draws;
+    prev_nu = nu;
+    prev_total = acc;
     mk8px_ncut = c;
     mk8px_nunits = nu;
     mk8px_t_start = mk8px_t_last = SDL_GetTicksNS();

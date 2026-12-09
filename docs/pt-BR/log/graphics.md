@@ -2,6 +2,21 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Tela dividida: corridas com 5–8 jogadores seguem a opção de 60 FPS em tela dividida — 2026-12-09
+
+As corridas com oito jogadores forçavam 60 em todas as vistas, qualquer que fosse a opção. Agora todas as vistas
+atualizam a 60 só com "60 FPS em tela dividida com 3 a 8 jogadores" ativado, como já acontecia com 3–4 jogadores.
+Desativado, o jogo mantém a própria cadência de 30 FPS: as vistas 1–4 e 5–8 renderizam em quadros alternados.
+
+- Motivo: no Steam Machine de um testador (Linux, RADV), uma corrida com oito jogadores no Figure-8 Circuit rodou a
+  44,7 FPS e 75% da velocidade do jogo com as vistas forçadas a 60. Seguindo a opção (desativada), rodou a 59,2 FPS e
+  99% da velocidade, com as oito vistas corretas (PR #314). No Windows (RTX 2060), a mesma mudança dá uma corrida com
+  oito jogadores estável a 60,0 FPS e 99% da velocidade, com cerca de 3.000 desenhos por quadro em vez de ~5.200 e as
+  oito vistas corretas.
+- Verificação com 4 jogadores no Windows (RTX 2060), 60 FPS em tela dividida ativado: 43,6 FPS com as opções de
+  desempenho experimentais desativadas, 60,0 com elas ativadas ou com a opção de oito jogadores (0.7.1: 45,4).
+- `tests/test_split_race_cadence.py` espera a cadência completa para 5–8 jogadores só com a opção ativada.
+
 ## Corridas com oito jogadores: a varredura de fences da submissão pula listas que não podem ter fence — 2026-12-08
 
 Mesmo PC de teste Windows com RTX 2060 e mesma corrida 50cc com oito jogadores das entradas abaixo. Antes de enfileirar uma submissão, a thread do jogo percorre todas as listas dela, seguindo as chamadas, para achar os fences gravados (`toolchain/async_submit.py`). Um quadro com oito jogadores é uma lista que chama ~10.200 listas pequenas (duas por desenho, ~75.000 registros no total), e esse percurso levava 0,74 ms por quadro. Ele acontecia logo depois de o `nvnSyncWait` do jogo retornar, enquanto a thread de tradução não tinha nada a fazer: um custo direto no tempo do quadro.

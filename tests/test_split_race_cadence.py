@@ -141,7 +141,7 @@ int main(int argc, char **argv) {
                 unsigned n = counts[i];
                 LD32(rules + 0x188) = kind == 4 ? 3 : n;
                 LD32(rules + 0x19c) = kind == 4 ? n : 3;
-                bool full = (enabled && (n == 3 || n == 4)) || (eight_players && n >= 5 && n <= 8);
+                bool full = enabled && ((n == 3 || n == 4) || (eight_players && n >= 5 && n <= 8));
                 assert(interval(false) == (full ? 1 : 2));
                 assert(interval(true) == 1);
                 assert(bloom_depth(0, true, false, true) == 2);
@@ -186,7 +186,7 @@ int main(int argc, char **argv) {
     __atomic_store_n(&g_settings.split_screen_60fps,!enabled,__ATOMIC_RELAXED);
     assert(interval(false) == (!enabled ? 1 : 2));
     LD32(rules + 0x19c) = 8;
-    assert(interval(false) == 1);
+    assert(interval(false) == (!enabled ? 1 : 2));
     eight_players = 0;
     assert(interval(false) == 2);
     eight_players = 1;

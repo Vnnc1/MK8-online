@@ -34,7 +34,7 @@
         },
         {
           "key": "split_screen_60fps",
-          "label": "60 FPS em tela dividida com 3 ou 4 jogadores",
+          "label": "60 FPS em tela dividida com 3 a 8 jogadores",
           "default": "0",
           "kind": "bool"
         },

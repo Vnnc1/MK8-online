@@ -2,6 +2,20 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Split screen: 5–8 player races follow the 60 FPS split-screen setting — 2026-12-09
+
+Eight-player races used to force every view to 60, whatever the setting. They now update every view at 60 only when
+"60 FPS in 3–8 player split-screen" is on, as 3–4 players already did. Off, the game keeps its own 30 FPS cadence:
+views 1–4 and 5–8 render on alternating frames.
+
+- Why: a tester's Steam Machine (Linux, RADV) ran an 8-player Figure-8 Circuit race at 44.7 FPS and 75% game speed
+  with views forced to 60. Following the setting (off), it ran at 59.2 FPS and 99% game speed, and all eight views
+  rendered correctly (PR #314). On Windows (RTX 2060), the same change gives a steady 60.0 FPS 8-player race at 99%
+  game speed, with about 3,000 draws per frame instead of ~5,200 and all eight views correct.
+- 4-player check on Windows (RTX 2060), 60 FPS split on: 43.6 FPS with the Experimental performance switches off,
+  60.0 with them on or with the eight-player toggle (0.7.1: 45.4).
+- `tests/test_split_race_cadence.py` expects full rate for 5–8 players only with the setting on.
+
 ## Eight-player races: the submission's fence scan skips lists that cannot hold a fence — 2026-12-08
 
 Same Windows RTX 2060 test PC and eight-player 50cc race as the entries below. Before queuing a submission, the game's thread walks every list in it, following calls, to find the fences recorded there (`toolchain/async_submit.py`). An eight-player frame is one list that calls ~10,200 small lists (two per draw, ~75,000 records in all), so that walk took 0.74 ms per frame. It ran right after the game's `nvnSyncWait` returned, while the translation thread had nothing to do: a direct cost on the frame time.

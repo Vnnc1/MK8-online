@@ -32,6 +32,7 @@ SEGS = r'''
 #define MK8PX_MAXCH 8   // chunks per phase
 #define MK8PX_MAXPH 4   // phases per submission slot
 #define MK8PX_MAXSEG (MK8PX_MAXPH * (MK8PX_MAXCH + 1) + 1)
+#define MK8PX_CHQ 4096  // queries per chunk (segment cuts open one each)
 typedef struct { VkQueryPool pool; uint32_t first, count; } Mk8PxSeg;
 // ordinals [0, covered) lie in seg[]; from covered on, the slot's own pool from index main_from
 typedef struct { Mk8PxSeg seg[MK8PX_MAXSEG]; int nseg; uint32_t covered, main_from; } Mk8PxSegs;
@@ -76,6 +77,7 @@ typedef struct {
 static _Thread_local Mk8PxCtx *mk8oq_ctx;
 static uint64_t mk8px_forced;
 #define MK8PX_OSEGS(o) ((o) >= mk8_oq && (o) < mk8_oq + SUBS ? &mk8px_oseg[(o) - mk8_oq] : NULL)
+#define MK8PX_QMAX(o) (MK8PX_OSEGS(o) ? MK8_OQ_MAX : MK8PX_CHQ)  // (a slot's pool / a chunk's pool)
 '''
 CTX_ANCHOR = '// MK8 (toolchain/conditional_gpu.py): reports resolved so far (cq_lock held), keyed by guest address, with the\n'
 
@@ -109,9 +111,9 @@ static void mk8oq_px_begin(int nchunks) {
     for (int c = 0; c < nchunks; c++) {
         Mk8PxCtx *x = &mk8px_ctx[c];
         memset(x, 0, sizeof *x);
-        x->oq.pool = mk8px_pool(&mk8px_opool[slot][ph][c], VK_QUERY_TYPE_OCCLUSION, MK8_OQ_MAX);
+        x->oq.pool = mk8px_pool(&mk8px_opool[slot][ph][c], VK_QUERY_TYPE_OCCLUSION, MK8PX_CHQ);
         x->oq.seq = o->seq;
-        if (x->oq.pool) vkCmdResetQueryPool(cb, x->oq.pool, 0, MK8_OQ_MAX);
+        if (x->oq.pool) vkCmdResetQueryPool(cb, x->oq.pool, 0, MK8PX_CHQ);
         if (ts) {
             x->ts.pool = mk8px_pool(&mk8px_tpool[slot][ph][c], VK_QUERY_TYPE_TIMESTAMP, CQ_MAX);
             x->ts.seq = cq[slot].seq;
@@ -214,7 +216,7 @@ EXEC = [
     # occlusion: resolution over the ranges, reset with the slot
     ('    uint64_t r[MK8_OQ_MAX] = {0};\n    bool ok = o->n && o->pool &&\n'
      '              vkGetQueryPoolResults(g_vk.dev, o->pool, 0, o->n, sizeof r, r, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS;\n',
-     '    static uint64_t r[MK8_OQ_MAX * (MK8PX_MAXPH * MK8PX_MAXCH + 1)];  // (cq_lock held) MK8 (toolchain/px_occlusion.py)\n'
+     '    static uint64_t r[MK8_OQ_MAX + MK8PX_MAXPH * MK8PX_MAXCH * MK8PX_CHQ];  // (cq_lock held) MK8 (toolchain/px_occlusion.py)\n'
      '    const Mk8PxSegs *segs = &mk8px_oseg[o - mk8_oq];\n'
      '    bool ok = o->n && o->pool && (segs->nseg ? mk8px_gather(segs, o->pool, o->n, r) :\n'
      '              vkGetQueryPoolResults(g_vk.dev, o->pool, 0, o->n, (size_t)o->n * 8, r, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS);\n'),
@@ -254,15 +256,15 @@ EXEC = [
     ('                    Mk8Oq *o = &mk8_oq[cur_sub];\n                    // Preserve',
      '                    Mk8Oq *o = mk8oq_ctx ? &mk8oq_ctx->oq : &mk8_oq[cur_sub];  // MK8 (toolchain/px_occlusion.py)\n                    // Preserve'),
     ('                    if (o->n >= MK8_OQ_MAX || o->nrep >= MK8_OQ_MAX) {\n',
-     '                    if (mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8_OQ_MAX || o->nrep >= MK8_OQ_MAX) {\n'
-     '                        if (mk8oq_ctx) FATAL("[mk8] parallel phase: a chunk\'s %d occlusion queries are full\\n", MK8_OQ_MAX);\n'),
+     '                    if (mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8PX_QMAX(o) || o->nrep >= MK8_OQ_MAX) {\n'
+     '                        if (mk8oq_ctx) FATAL("[mk8] parallel phase: a chunk\'s %d occlusion queries or reports are full\\n", MK8PX_CHQ);\n'),
     ('                    if (!o->pool || o->n >= MK8_OQ_MAX || o->nrep >= MK8_OQ_MAX)\n',
-     '                    if (!o->pool || mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8_OQ_MAX || o->nrep >= MK8_OQ_MAX)\n'),
+     '                    if (!o->pool || mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8PX_QMAX(o) || o->nrep >= MK8_OQ_MAX)\n'),
     ('                        if (o->active) { vkCmdEndQuery(qcb, o->pool, o->n - 1); o->active = false; }\n',
      '                        if (o->active) { vkCmdEndQuery(qcb, o->pool, mk8px_mi(MK8PX_OSEGS(o), o->n - 1)); o->active = false; }\n'),
     ('                        if (o->n < MK8_OQ_MAX) {\n                            vkCmdBeginQuery(qcb, o->pool, o->n++, mk8_occlusion_flags);\n'
      '                            o->dirty = o->n;\n',
-     '                        if (mk8px_mi(MK8PX_OSEGS(o), o->n) < MK8_OQ_MAX) {\n'
+     '                        if (mk8px_mi(MK8PX_OSEGS(o), o->n) < MK8PX_QMAX(o)) {\n'
      '                            vkCmdBeginQuery(qcb, o->pool, mk8px_mi(MK8PX_OSEGS(o), o->n), mk8_occlusion_flags);\n'
      '                            o->n++;\n                            o->dirty = mk8px_mi(MK8PX_OSEGS(o), o->n);\n'),
     ('                    if (eager) { MK8FL_NOTE(); renderer_submit(); }\n',
@@ -287,13 +289,13 @@ RECORD = [  # mk8_parallel_record.inc: segment cuts end and reopen the open quer
     ('    if (o->active) { vkCmdEndQuery(MK8R_FAKE, o->pool, o->n - 1); o->active = false; }\n',
      '    if (o->active) { vkCmdEndQuery(MK8R_FAKE, o->pool, mk8px_mi(MK8PX_OSEGS(o), o->n - 1)); o->active = false; }\n'),
     ('        if (o->n < MK8_OQ_MAX) {\n            vkCmdBeginQuery(MK8R_FAKE, o->pool, o->n++, mk8_occlusion_flags);\n            o->dirty = o->n;\n',
-     '        if (mk8px_mi(MK8PX_OSEGS(o), o->n) < MK8_OQ_MAX) {\n'
+     '        if (mk8px_mi(MK8PX_OSEGS(o), o->n) < MK8PX_QMAX(o)) {\n'
      '            vkCmdBeginQuery(MK8R_FAKE, o->pool, mk8px_mi(MK8PX_OSEGS(o), o->n), mk8_occlusion_flags);\n'
      '            o->n++;\n            o->dirty = mk8px_mi(MK8PX_OSEGS(o), o->n);\n'),
     ('    if (mk8_oq[g->slot].active && mk8_oq[g->slot].n >= MK8_OQ_MAX - 4) return;  // (query capacity: keep the open one)\n',
      '    {   // (query capacity: keep the open one) MK8 (toolchain/px_occlusion.py): the chunk\'s context in a phase\n'
      '        const Mk8Oq *o = mk8oq_ctx ? &mk8oq_ctx->oq : &mk8_oq[g->slot];\n'
-     '        if (o->active && mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8_OQ_MAX - 4) return;\n    }\n'),
+     '        if (o->active && mk8px_mi(MK8PX_OSEGS(o), o->n) >= MK8PX_QMAX(o) - 4) return;\n    }\n'),
 ]
 
 

@@ -60,7 +60,7 @@ static bool mk8px_run_wanted(void) {
     return mk8px_run_on;
 }
 static const char *mk8px_serial_why;  // (this frame must run serially: the first reason)
-static uint64_t mk8px_why_n[9];
+static uint64_t mk8px_why_n[9], mk8px_cw_cleared;
 static const char *mk8px_why_name[9] = {"dispatch / compute results pending", "buffer copy/clear", "fence", "counter report", "aliases", "too many updates",
                                         "update under recorded draws", "heap import grows", "no cut"};
 static void mk8px_serial(int why) {
@@ -195,8 +195,8 @@ static void mk8px_tick(void) {
         char why[256]; size_t m = 0; why[0] = 0;
         for (int i = 0; i < 9 && m < sizeof why - 40; i++)
             if (mk8px_why_n[i]) m += (size_t)snprintf(why + m, sizeof why - m, " %s %llu", mk8px_why_name[i], (unsigned long long)mk8px_why_n[i]);
-        LOG("[mk8:px] last frame: dispatches in units %d..%d of %d, cuts at units %d %d %d\n", mk8px_disp_first, mk8px_disp_last,
-            mk8px_nunits, mk8px_ncut > 0 ? mk8px_cut_unit[0] : -1, mk8px_ncut > 1 ? mk8px_cut_unit[1] : -1, mk8px_ncut > 2 ? mk8px_cut_unit[2] : -1);
+        LOG("[mk8:px] last frame: dispatches in units %d..%d of %d, cuts at units %d %d %d; compute marks cleared %llu\n", mk8px_disp_first, mk8px_disp_last,
+            mk8px_nunits, mk8px_ncut > 0 ? mk8px_cut_unit[0] : -1, mk8px_ncut > 1 ? mk8px_cut_unit[1] : -1, mk8px_ncut > 2 ? mk8px_cut_unit[2] : -1, (unsigned long long)mk8px_cw_cleared);
         LOG("[mk8:px] %llu frames parallel, %llu serial (%s ); phase %.2f ms/frame, chunks (ms/frame):%s\n",
             (unsigned long long)mk8px_par, (unsigned long long)mk8px_ser, m ? why : " -",
             mk8px_par ? mk8px_phase_ns / 1e6 / mk8px_par : 0.0, line);
@@ -210,6 +210,8 @@ static bool mk8px_run(uint64_t handle) {
     (void)handle;
     if (!mk8px_run_wanted()) return false;
     if (mk8px_ncut < 1) { mk8px_why_n[8]++; mk8px_ser++; mk8px_tick(); return false; }
+    // compute results pending since an earlier submission the GPU has finished: they are in guest memory now
+    if (!mk8px_serial_why && mk8_cw_any && mk8px_cw_seq && vk_completed_seq() >= mk8px_cw_seq) { mk8_cw_clear(); mk8px_cw_cleared++; }
     if (!mk8px_serial_why && !mk8px_tls_safe()) mk8px_serial(naliases ? 4 : mk8_cw_any ? 0 : 7);
     if (mk8px_serial_why) { mk8px_ser++; mk8px_tick(); return false; }
     uint64_t t0 = SDL_GetTicksNS();
@@ -336,6 +338,13 @@ WAIT_NEW = ('static _Atomic int mk8px_phase_live;\n' + WAIT +
             '              wait_why ? wait_why : "-");\n')
 
 
+CW_MARK = '    mk8_cw_any = true;\n}\nstatic bool mk8_cw_pending('
+CW_MARK_NEW = ('    mk8_cw_any = true;\n    mk8px_cw_seq = submit_seq + 1;  // MK8 (par_exec_run.py): the submission that writes them\n}\n'
+               'static bool mk8_cw_pending(')
+CW_DECL = 'static void mk8_cw_mark(uint64_t addr, uint64_t size) {\n'
+CW_DECL_NEW = 'static uint64_t mk8px_cw_seq;\n' + CW_DECL
+
+
 def replace(text, old, new, count=1):
     if text.count(old) != count:
         raise ValueError('par_exec_run boundary changed (%d): %s' % (text.count(old), old.strip()[:70]))
@@ -362,4 +371,6 @@ def prepare(runtime):
     text = replace(text, SUBMIT_FN, SUBMIT_FN_NEW)
     text = replace(text, SUBMIT_IN, SUBMIT_IN_NEW)
     text = replace(text, WAIT, WAIT_NEW)
+    text = replace(text, CW_DECL, CW_DECL_NEW)
+    text = replace(text, CW_MARK, CW_MARK_NEW)
     path.write_text(text, encoding='utf-8')

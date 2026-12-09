@@ -29,7 +29,9 @@ static uint64_t race_rules(void) {
 bool mk8_split_race_full_speed(void) {
     bool normal_full_rate = mk8_split_screen_60fps_enabled();
     bool eight_players = mk8_eight_players() != 0;
-    if (!normal_full_rate && !eight_players) return false;
+    // 3-8 players: every view at 60 only with the split-screen 60 FPS setting. Off, the game keeps its 30 FPS
+    // cadence (5-8 players: views 1-4 and 5-8 alternate), which holds full game speed on slower machines.
+    if (!normal_full_rate) return false;
     uint64_t rules = race_rules();
     if (!rules) return false;
     // Same two count fields as MK8's race-rules accessor at main+0x86f154.

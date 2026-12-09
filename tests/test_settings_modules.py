@@ -582,15 +582,15 @@ class SettingsModulesTests(unittest.TestCase):
         self.assertEqual(page.locator('#settings-groups [data-key]').evaluate_all(
             'els => els.slice(0,6).map(e => e.dataset.key)'), ['theme','aspect','camera_distance','split_screen_60fps','bloom','fullscreen'])
         for language, label in (
-            ('en', '60 FPS in 3–4 player split-screen'),
-            ('es', '60 FPS en pantalla dividida con 3 o 4 jugadores'),
-            ('pt-BR', '60 FPS em tela dividida com 3 ou 4 jogadores'),
+            ('en', '60 FPS in 3–8 player split-screen'),
+            ('es', '60 FPS en pantalla dividida con 3 a 8 jugadores'),
+            ('pt-BR', '60 FPS em tela dividida com 3 a 8 jogadores'),
         ):
             page.locator('#language').select_option(language)
             expect(page.get_by_role('checkbox', name=label)).to_be_visible()
             if language == 'en':
                 expect(split).to_have_accessible_description(
-                    'Overrides the 30 fps cap when playing with 3-4 players. Strong GPU recommended.')
+                    'Overrides the 30 fps cap when playing with 3-8 players. Strong GPU recommended.')
         split.check()
         with page.expect_response(lambda r: r.url.endswith('/api/settings') and r.request.method=='POST') as response:
             page.locator('#settings-save').click()

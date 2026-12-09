@@ -39,4 +39,9 @@ def prepare(runtime):
     text = _rep(text, '            renderer_texture_scale(e->tex, &sc[0], &sc[1]);\n',
                 '            if (px_hit) { sc[0] = px_msc[0]; sc[1] = px_msc[1]; }  // MK8 (toolchain/px_tex_fast.py)\n'
                 '            else { renderer_texture_scale(e->tex, &sc[0], &sc[1]); if (px_msc) { px_msc[0] = sc[0]; px_msc[1] = sc[1]; } }\n')
+    # the guest heap's buffer: fixed while a phase runs (a growing import keeps the frame serial, mk8px_tls_safe)
+    text = _rep(text, 'static VkDescriptorBufferInfo gmem_info(void) {\n    MK8PX_SHARED();',
+                'static VkDescriptorBufferInfo gmem_info(void) {\n'
+                '    if (gmem_buf && mk8px_phase_now()) return (VkDescriptorBufferInfo){gmem_buf, 0, gmem_size};  // MK8 (px_tex_fast.py): no lock\n'
+                '    MK8PX_SHARED();')
     exec_c.write_text(text, encoding='utf-8')

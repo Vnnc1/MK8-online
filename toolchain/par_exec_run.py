@@ -300,15 +300,33 @@ INC_REPL = [
     ('        for (int i = 0; i < mk8r_nseg[j.slot]; i++)\n', '        for (int i = 0; i < mk8r_norder[j.slot]; i++)\n'),
     ('.commandBuffer = mk8r_segs[j.slot][i].cb};', '.commandBuffer = mk8r_segs[j.slot][mk8r_order[j.slot][i]].cb};'),
     ('    mk8r_nseg[slot] = 0;\n', '    mk8r_nseg[slot] = 0;\n    mk8r_norder[slot] = 0;\n'),
+    ('    mk8r_blk_free(mk8r_set_first[slot]);\n    mk8r_set_first[slot] = mk8r_set_last[slot] = NULL;\n',
+     '    mk8r_blk_free(mk8r_set_first[slot]);\n    mk8r_set_first[slot] = mk8r_set_last[slot] = NULL;\n    __atomic_add_fetch(&mk8r_set_gen[slot], 1, __ATOMIC_RELEASE);  // (par_exec_run.py: threads\' blocks dropped)\n'),
     ('static Mk8rSet *mk8r_vring[64];\nstatic unsigned mk8r_vnext;\n',
      'static _Thread_local Mk8rSet *mk8r_vring[64];\nstatic _Thread_local unsigned mk8r_vnext;\n'),
     ('static void *mk8r_set_mem(int slot, size_t size) {\n    size = (size + 15) & ~(size_t)15;\n',
      'static pthread_mutex_t mk8r_setmem_lock = PTHREAD_MUTEX_INITIALIZER;\n'
      'static void *mk8r_set_mem_locked(int slot, size_t size);\n'
+     '// (each thread fills a block of its own: blocks are linked into the slot under the lock, filled without it;\n'
+     '// a slot reset bumps its generation, which drops every thread\'s block)\n'
+     'static uint64_t mk8r_set_gen[SUBS];\n'
+     'static _Thread_local Mk8rBlk *mk8r_tl_blk[SUBS];\n'
+     'static _Thread_local uint64_t mk8r_tl_gen[SUBS];\n'
      'static void *mk8r_set_mem(int slot, size_t size) {\n'
-     '    pthread_mutex_lock(&mk8r_setmem_lock);\n'
-     '    void *p = mk8r_set_mem_locked(slot, size);\n'
-     '    pthread_mutex_unlock(&mk8r_setmem_lock);\n'
+     '    size = (size + 15) & ~(size_t)15;\n'
+     '    uint64_t gen = __atomic_load_n(&mk8r_set_gen[slot], __ATOMIC_ACQUIRE);\n'
+     '    Mk8rBlk *b = mk8r_tl_blk[slot];\n'
+     '    if (!b || mk8r_tl_gen[slot] != gen || b->used + size > MK8R_BLK) {\n'
+     '        b = mk8r_blk_new();\n'
+     '        pthread_mutex_lock(&mk8r_setmem_lock);\n'
+     '        if (mk8r_set_last[slot]) mk8r_set_last[slot]->next = b; else mk8r_set_first[slot] = b;\n'
+     '        mk8r_set_last[slot] = b;\n'
+     '        pthread_mutex_unlock(&mk8r_setmem_lock);\n'
+     '        mk8r_tl_blk[slot] = b;\n'
+     '        mk8r_tl_gen[slot] = gen;\n'
+     '    }\n'
+     '    void *p = b->data + b->used;\n'
+     '    b->used += (uint32_t)size;\n'
      '    return p;\n'
      '}\n'
      'static void *mk8r_set_mem_locked(int slot, size_t size) {\n    size = (size + 15) & ~(size_t)15;\n'),

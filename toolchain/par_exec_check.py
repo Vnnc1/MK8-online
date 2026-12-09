@@ -8,12 +8,18 @@ Runs after oq_chunk_stats/flush_causes (hooks their CALL loop).
 
 CODE = r'''
 // MK8 (toolchain/par_exec_check.py): the pre-pass's chunk start states against the real ones
-typedef struct { const CmdRec *rec; uint32_t call; ExecState s; } Mk8pxCut;
+typedef struct { const CmdRec *rec; uint32_t call; uint32_t upd; ExecState s; } Mk8pxCut;  // (upd: inline uniform updates before it)
+static int mk8px_cut_unit[MK8PX_MAXK], mk8px_nunits;
+static void mk8px_collect(const CmdRec *r);  // (par_exec_run.py)
+static void mk8px_collect_reset(void);
+static uint32_t mk8px_collected(void);
+static bool mk8px_run_wanted(void);
 static Mk8pxCut mk8px_cuts[MK8PX_MAXK];
 static int mk8px_ncut, mk8px_next, mk8px_check = -1;
 static uint64_t mk8px_t_start, mk8px_t_last, mk8px_chunk_ns, mk8px_max_ns, mk8px_list_ns;
 static uint64_t mk8px_split, mk8px_frames, mk8px_checked, mk8px_bad, mk8px_field_bad[24], mk8px_plan_ns;
 static void mk8px_shadow_rec(ExecState *s, const CmdRec *r) {
+    mk8px_collect(r);  // (par_exec_run.py: updates, serial-only commands)
     switch (r->op) {
     case CMD_SET_RENDER_ENABLE: s->render_off = r->x[2] ? false : !r->x[0]; break;  // (conditional: all "visible" in practice)
     case CMD_CLEAR_TEXTURE: break;  // (puts the targets back)
@@ -36,7 +42,8 @@ static void mk8px_shadow(uint64_t handle, int depth, ExecState *s) {
 static void mk8px_prepare(uint64_t handle) {
     mk8px_ncut = mk8px_next = 0;
     if (mk8px_check < 0) { const char *e = getenv("MK8_PX_CHECK"); mk8px_check = e && atoi(e) != 0; }
-    if (!mk8px_check || mk8px_k < 2) return;
+    if (!(mk8px_check || mk8px_run_wanted()) || mk8px_k < 2) return;
+    mk8px_collect_reset();
     uint64_t t0 = SDL_GetTicksNS();
     int nu = 0; uint32_t total = 0;
     uint64_t p = handle;
@@ -71,12 +78,17 @@ static void mk8px_prepare(uint64_t handle) {
     int c = 0;
     for (int i = 0; i < nu; i++) {
         const Mk8pxUnit *u = &mk8px_units[i];
-        if (c < ncut && cut_at[c] == i) { mk8px_cuts[c] = (Mk8pxCut){u->rec, u->call, s}; c++; }
+        if (c < ncut && cut_at[c] == i) {
+            mk8px_cuts[c] = (Mk8pxCut){u->rec, u->call, mk8px_collected(), s};
+            mk8px_cut_unit[c] = i;
+            c++;
+        }
         if (u->call == ~0u) { mk8px_shadow_rec(&s, u->rec); continue; }
         uint64_t h = ((const uint64_t *)u->rec->extra)[u->call];
         if (h) mk8px_shadow(h, 1, &s);
     }
     mk8px_ncut = c;
+    mk8px_nunits = nu;
     mk8px_t_start = mk8px_t_last = SDL_GetTicksNS();
     mk8px_chunk_ns = 0;
     mk8px_plan_ns += SDL_GetTicksNS() - t0;

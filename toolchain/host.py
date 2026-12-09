@@ -736,6 +736,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_transient_threads(runtime)
     from thread_local_statics import prepare as prepare_thread_local_statics  # (draw-path scratch and caches per thread)
     prepare_thread_local_statics(runtime)
+    from par_exec_run import prepare as prepare_par_exec_run  # (MK8_PX_RUN=1)
+    prepare_par_exec_run(runtime)
     from texture_threads import prepare as prepare_texture_threads  # (last: guards the final entry points)
     prepare_texture_threads(runtime)
     return runtime

@@ -724,6 +724,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_par_exec(runtime)
     from oq_chunk_stats import prepare as prepare_oq_chunk_stats  # (MK8_OQ_CHUNK_STATS=1)
     prepare_oq_chunk_stats(runtime)
+    from flush_causes import prepare as prepare_flush_causes  # (MK8_FLUSH_CAUSES=1)
+    prepare_flush_causes(runtime)
     from texture_threads import prepare as prepare_texture_threads  # (last: guards the final entry points)
     prepare_texture_threads(runtime)
     return runtime

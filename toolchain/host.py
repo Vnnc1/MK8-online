@@ -464,6 +464,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_dlc(runtime)
     from shared_vram import prepare as prepare_shared_vram
     prepare_shared_vram(runtime)
+    from device_bda import prepare as prepare_device_bda  # (RADV global buffer list)
+    prepare_device_bda(runtime)
     from present_mode import prepare as prepare_present_mode
     prepare_present_mode(runtime)
     from translation_cache import prepare as prepare_translation_cache

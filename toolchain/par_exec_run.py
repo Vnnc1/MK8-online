@@ -87,7 +87,6 @@ static void mk8px_collect(const CmdRec *r) {
     case CMD_DISPATCH: case CMD_DISPATCH_INDIRECT: mk8px_serial(0); break;
     case CMD_COPY_BUFFER_TO_BUFFER: case CMD_CLEAR_BUFFER: case CMD_COPY_TEXTURE_TO_BUFFER: mk8px_serial(1); break;
     case CMD_FENCE_SYNC: mk8px_serial(2); break;
-    case CMD_REPORT_COUNTER: if ((uint32_t)r->x[0] != 1 && r->x[0] != 0x100000001ull) mk8px_serial(3); break;
     default: break;
     }
 }
@@ -127,6 +126,7 @@ static void mk8px_exec_chunk(int c, bool worker) {
     mk8r_lorder = mk8px_lorder[c];
     mk8r_nlorder = 0;
     if (mk8r_state > 0) mk8r_open(cur_sub, false);
+    mk8oq_px_enter(c);
     for (int i = from; i < to; i++) {
         const Mk8pxUnit *u = &mk8px_units[i];
         if (u->call != ~0u) {
@@ -139,6 +139,7 @@ static void mk8px_exec_chunk(int c, bool worker) {
         }
     }
     vk_end_pass();
+    mk8oq_px_leave();
     if (mk8r_state > 0 && mk8r_cur) { mk8r_close(mk8r_cur); mk8r_cur = NULL; }
     mk8px_nlorder[c] = mk8r_nlorder;
     mk8r_lorder = NULL;
@@ -176,6 +177,7 @@ static bool mk8px_run(uint64_t handle) {
     }
     vk_cmd();  // (the submission's main buffer begun on this thread)
     vk_end_pass();
+    mk8oq_px_begin(mk8px_ncut + 1);  // (px_occlusion.py: chunk pools reset in the main stream)
     if (mk8r_state > 0 && mk8r_cur) { mk8r_close(mk8r_cur); mk8r_cur = NULL; }
     mk8px_start = st;
     if (mk8px_tls_capture) mk8px_tls_capture();
@@ -196,11 +198,12 @@ static bool mk8px_run(uint64_t handle) {
     int slot = cur_sub;
     for (int c = 0; c <= mk8px_ncut; c++)
         for (int i = 0; i < mk8px_nlorder[c]; i++) mk8r_order[slot][mk8r_norder[slot]++] = mk8px_lorder[c][i];
+    if (mk8r_state > 0) mk8r_open(cur_sub, mk8r_direct_mode);
+    mk8oq_px_end();  // (queries and reports merged in chunk order, the slot's query reopened)
     for (uint32_t i = 0; i < mk8px_nupd; i++) {
         memcpy((void *)(uintptr_t)mk8px_upd[i].addr, mk8px_upd[i].data, mk8px_upd[i].size);
         mk8_uw_note(mk8px_upd[i].addr, mk8px_upd[i].size);
     }
-    if (mk8r_state > 0) mk8r_open(cur_sub, mk8r_direct_mode);
     mk8px_par++;
     uint64_t t1 = SDL_GetTicksNS();
     mk8px_phase_ns += t1 - t0;

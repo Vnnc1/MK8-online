@@ -62,7 +62,7 @@ static bool mk8px_run_wanted(void) {
 static const char *mk8px_serial_why;  // (this frame must run serially: the first reason)
 static uint64_t mk8px_why_n[8];
 static const char *mk8px_why_name[8] = {"dispatch", "buffer copy/clear", "fence", "counter report", "aliases", "too many updates",
-                                        "update under recorded draws", "other"};
+                                        "update under recorded draws", "thread state (aliases/compute/heap)"};
 static void mk8px_serial(int why) {
     if (!mk8px_serial_why) { mk8px_serial_why = mk8px_why_name[why]; mk8px_why_n[why]++; }
 }
@@ -93,8 +93,9 @@ static void mk8px_collect(const CmdRec *r) {
 
 extern void mk8_tex_set_threaded(bool on);
 extern void mk8_transient_set_threaded(bool on);
-void mk8px_tls_capture(void) __attribute__((weak));  // (thread-local execution state carried over frames)
-void mk8px_tls_seed(void) __attribute__((weak));
+void mk8px_tls_capture(void);  // (px_thread_state.py: thread-local execution state carried over frames)
+void mk8px_tls_seed(void);
+bool mk8px_tls_safe(void);
 static pthread_mutex_t mk8px_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t mk8px_go = PTHREAD_COND_INITIALIZER, mk8px_done = PTHREAD_COND_INITIALIZER;
 static uint64_t mk8px_gen;
@@ -109,10 +110,11 @@ static void mk8px_exec_chunk(int c, bool worker) {
     int from = c == 0 ? 0 : mk8px_cut_unit[c - 1], to = c + 1 < nchunks ? mk8px_cut_unit[c] : mk8px_nunits;
     const ExecState *s0 = c == 0 ? &mk8px_start : &mk8px_cuts[c - 1].s;
     if (worker) {
-        if (mk8px_tls_seed) mk8px_tls_seed();
+        mk8px_tls_seed();
         st = *s0;
         mk8_rt_retain(&st.rt); mk8_descriptor_retain(st.tpool); mk8_descriptor_retain(st.spool);
-    } else {  // (the translation thread: its own references move to the planned state)
+    } else {
+        mk8px_tls_seed();  // (the translation thread: its own references move to the planned state)
         RtState old_rt = st.rt; NvnDescPool *old_t = st.tpool, *old_s = st.spool;
         st = *s0;
         mk8_rt_retain(&st.rt); mk8_descriptor_retain(st.tpool); mk8_descriptor_retain(st.spool);
@@ -167,6 +169,7 @@ static void *mk8px_worker(void *arg) {
 static bool mk8px_run(uint64_t handle) {
     (void)handle;
     if (!mk8px_run_wanted() || mk8px_ncut < 1) return false;
+    if (!mk8px_serial_why && !mk8px_tls_safe()) mk8px_serial(7);
     if (mk8px_serial_why) { mk8px_ser++; return false; }
     uint64_t t0 = SDL_GetTicksNS();
     while (mk8px_nthreads < mk8px_ncut) {
@@ -180,7 +183,7 @@ static bool mk8px_run(uint64_t handle) {
     mk8oq_px_begin(mk8px_ncut + 1);  // (px_occlusion.py: chunk pools reset in the main stream)
     if (mk8r_state > 0 && mk8r_cur) { mk8r_close(mk8r_cur); mk8r_cur = NULL; }
     mk8px_start = st;
-    if (mk8px_tls_capture) mk8px_tls_capture();
+    mk8px_tls_capture();
     mk8_tex_set_threaded(true);
     mk8_transient_set_threaded(true);
     pthread_mutex_lock(&mk8px_lock);

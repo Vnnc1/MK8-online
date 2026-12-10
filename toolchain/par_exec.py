@@ -12,9 +12,9 @@ PLAN = r'''
 typedef struct { const CmdRec *rec; uint32_t call; uint32_t draws; } Mk8pxUnit;  // (call: index in a CALL, ~0u: the record)
 static Mk8pxUnit mk8px_units[MK8PX_MAXU];
 static int mk8px_k = -1;
-static int mk8px_groups = -1;  // MK8_PX_GROUPS=S: S parallel phases per list, submitted in between (the GPU starts early)
+static int mk8px_groups = -1;  // MK8_PX_GROUPS=S (default 4): S parallel phases per list, submitted in between (the GPU starts early)
 static int mk8px_kc(void) {   // chunks per list
-    if (mk8px_groups < 0) { const char *e = getenv("MK8_PX_GROUPS"); mk8px_groups = e && atoi(e) > 1 ? atoi(e) : 1; }
+    if (mk8px_groups < 0) { const char *e = getenv("MK8_PX_GROUPS"); mk8px_groups = e ? (atoi(e) > 1 ? atoi(e) : 1) : 4; }
     int kc = mk8px_k * mk8px_groups;
     return kc > MK8PX_MAXK ? MK8PX_MAXK : kc;
 }

@@ -412,3 +412,7 @@ Próxima validação: instrumentar criação/finalização e referências por po
 ### Compiladores em paralelo no Linux (Steam Deck)
 
 `native.default_workers` usava no Linux metade das threads (até 8): 4 compiladores num Steam Deck (4 núcleos, 8 threads), enquanto o Windows usa todas as threads menos duas, limitadas pela memória livre (320 MiB por compilador, 1 GiB reservado). O Linux agora segue a mesma regra, com o `MemAvailable` de `/proc/meminfo`: 6 compiladores no Deck com ~11 GB livres; sem `/proc/meminfo`, a metade de antes. `MK8_NATIVE_JOBS` continua forçando. O ganho de tempo ainda não foi medido num Deck.
+
+## Reduções de CPU em submit/present — 2026-12
+
+Hits do cache de tradução não serializam mais no `translate_lock` (lookup duplo-checado fora do lock; misses traduzem uma vez), o scan de prefetch de shaders nunca bloqueia a thread do frame, dispatches de compute agrupam submits (`MK8_CW_SUBMIT_EVERY`, default 1 = comportamento anterior; `MK8_COMPUTE_SUBMIT=0` desliga de vez), barreiras de present estreitadas com caminho rápido sem lock, constantes zero e constantes imutáveis do compilador ligam no lugar. Medido na máquina de testes i7-2600/RX 580 nas ondas deste log (GP de 163 janelas com p10 54,7 após a primeira onda); nenhum FATAL em nenhuma corrida.

@@ -412,3 +412,7 @@ Próxima validação: instrumentar criação/finalização e referências por po
 ### Compiladores em paralelo no Linux (Steam Deck)
 
 `native.default_workers` usava no Linux metade das threads (até 8): 4 compiladores num Steam Deck (4 núcleos, 8 threads), enquanto o Windows usa todas as threads menos duas, limitadas pela memória livre (320 MiB por compilador, 1 GiB reservado). O Linux agora segue a mesma regra, com o `MemAvailable` de `/proc/meminfo`: 6 compiladores no Deck com ~11 GB livres; sem `/proc/meminfo`, a metade de antes. `MK8_NATIVE_JOBS` continua forçando. O ganho de tempo ainda não foi medido num Deck.
+
+## Backoff de checagem de texturas — 2026-12
+
+`toolchain/tex_dynamic.py`: o hash completo periódico de segurança amostra primeiro (completo só em divergência da amostra ou backstop absoluto de 600 frames), texturas estáveis são rechecadas em cadência espaçada e a flag dynamic esfria após hashes completos estáveis repetidos. Medido sob PROF: checks completos −80% (span `tex` 145→74 ms por janela de ~110 frames), sem mudança de FPS além do ruído, 0 FATAL. As causas de upload são separadas no print do PROF (novo/periódico/restyle/skip + bytes por caminho: plain/ASTC/BC-soft).

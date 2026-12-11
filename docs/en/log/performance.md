@@ -338,3 +338,7 @@ Next validation: instrument creation/finalization and references per pool (descr
 ### Parallel compilers on Linux (Steam Deck)
 
 `native.default_workers` used half the threads on Linux (up to 8): 4 compilers on a Steam Deck (4 cores, 8 threads), while Windows uses every thread but two, bounded by free memory (320 MiB per compiler, 1 GiB reserved). Linux now follows the same rule with `/proc/meminfo`'s `MemAvailable`: 6 compilers on the Deck with ~11 GB free; without `/proc/meminfo`, the former half. `MK8_NATIVE_JOBS` still overrides. The time saved has not been measured on a Deck yet.
+
+## Miscellaneous CPU reductions — 2026-12
+
+Above-cap vertex staging imports a second range instead of copying on the CPU (`vcache_above`); the pipeline warm catalog grows to 8192 recipes with skip-reason counters; programs without shadow samplers skip the 64-slot shadow scan (`misc` −10% under PROF, parity ok); compile-ahead routes through the shared translation pack; the pending RGBA (video) slot is reused when it fits; pending-write scans get a bounding-box fast reject (`pending_box`); `predraw_profile` splits the draw prologue into cw/prog/fsh diagnostic counters. No FATAL in the measured runs.

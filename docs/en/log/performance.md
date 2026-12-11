@@ -338,3 +338,9 @@ Next validation: instrument creation/finalization and references per pool (descr
 ### Parallel compilers on Linux (Steam Deck)
 
 `native.default_workers` used half the threads on Linux (up to 8): 4 compilers on a Steam Deck (4 cores, 8 threads), while Windows uses every thread but two, bounded by free memory (320 MiB per compiler, 1 GiB reserved). Linux now follows the same rule with `/proc/meminfo`'s `MemAvailable`: 6 compilers on the Deck with ~11 GB free; without `/proc/meminfo`, the former half. `MK8_NATIVE_JOBS` still overrides. The time saved has not been measured on a Deck yet.
+
+## Pipeline lookup memoization — 2026-12
+
+`toolchain/pipe_memo.py` memoizes the last (program, PipeKey) → pipeline lookup (64-entry direct-mapped, cleared with the pipeline table on reset) and `toolchain/prog_memo.py` memoizes program lookup; both run after `pipeline_key_cache` (key computation cache) and `descriptor_scan.py` (precomputed per-program binding partition, skips the empty rscale pass). Misses fall through to the exact old paths.
+
+Measured (short GP under PROF, same build family): pipeline `key` span −29%; short-GP p10 48.2 → 55.7 with 0 FATAL and image parity by capture. `descriptor_sets.py`'s late-binding collection is skipped when the scan partition is present (equivalent); its zero-uniform sharing is kept.

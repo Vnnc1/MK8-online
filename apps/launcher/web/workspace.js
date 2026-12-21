@@ -189,17 +189,6 @@
         input.setAttribute('aria-labelledby', caption.id);
         const copy = document.createElement('span');
         copy.className = 'config-option-copy'; copy.append(caption);
-        if (input.dataset.key === 'audio_channels') {
-          const badge = document.createElement('span');
-          badge.className = 'service-badge config-experimental';
-          i18n.text(badge, 'Experimental');
-          badge.id = input.id + '-experimental';
-          input.setAttribute('aria-labelledby', caption.id + ' ' + badge.id);
-          const heading = document.createElement('span');
-          heading.className = 'config-option-heading';
-          heading.append(caption, badge);
-          copy.append(heading);
-        }
         for (const hint of [...label.children].filter(child => child.tagName === 'SMALL')) copy.append(hint);
         if (hints[input.dataset.key]) {
           const hint = document.createElement('small');

@@ -2,10 +2,12 @@
 
 [Home](../../README.md) · **English** · [Português (Brasil)](../pt-BR/GUIDE.md) · [Español](../es/GUIDE.md)
 
-**[0.9.0](../releases/0.9.0.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
+**Development build · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
+
+> **Using the [0.9.0 download](../releases/0.9.0.md)?** For local play, open the arrow next to **Start game** and choose **Start offline**. For online play, select Infinity or Rustendo on **Play**, then **Start game**. Connecting from inside the game requires the development launcher and an updated game build.
 
 - **First race** — [Requirements](#requirements) · [Install and play](#install-and-play) · [Mii](#mii) · [Controls](#controllers)
-- **Play together** — [One screen](#split-screen) · [Online services](#which-server-to-use) · [Steam and LAN](#steam-rooms-with-friends)
+- **Play together** — [One screen](#split-screen) · [Connect in the game](#connecting-during-play) · [Online services](#which-server-to-use) · [Steam and LAN](#steam-rooms-with-friends)
 - **Customize** — [DLC](#booster-course-pass-dlc) · [CTGP](#ctgp-deluxe-course-pack) · [Mods](#romfs-mods) · [Variants](#native-cosmetic-variants) · [Fonts](#console-fonts)
 - **Settings** — [Graphics](#graphics) · [F1 and audio](#in-game-menu-and-settings) · [Discord activity](#discord-rich-presence)
 - **Manage files** — [Update, back up or uninstall](#updating-portable-mode-and-uninstalling) · [Import or restore a save](#importing-save-data)
@@ -28,7 +30,7 @@
    - **Already extracted folder** — Choose the folder containing `exefs`, `romfs` and `control.nacp` (or `control/control.nacp`). Check that the launcher detects **4.0.1**. The update must already be applied.
 3. Choose **Prepare game**. The launcher downloads tools and builds the game locally. If it stops, **Try again** reuses completed work.
 4. [Create or import a Mii](#mii) and wait for preparation to finish. To keep play activity private, [turn off Discord Rich Presence](#discord-rich-presence) before starting.
-5. For a first race without an account, open **Play**, click the arrow beside **Start game** and choose **Start offline**. At the title screen, press a button on your controller or **K** on the keyboard.
+5. Choose **Play → Start game**. At the title screen, press a controller button or **K** on the keyboard. Local races need no account. If you already joined a room, the game uses that room.
 
 **Imported the Booster Course Pass?** In 0.9.0, open **Play → Additional content → Booster Course Pass** and turn it on. If the switch is unavailable, choose **Show log**. [DLC help](#booster-course-pass-dlc)
 
@@ -53,12 +55,14 @@ Use the 4.0.1 update. XCI/XCZ import and other game versions are unverified. An 
 
 Select the active Mii at the top of the page. To move it to another PC, save your edits and choose **Export .charinfo**.
 
+**Missing faces in the game?** Close the game and reopen **Mii profile** so the launcher can prepare missing models. Wait for preparation to finish before playing again. The editor can show a face even when the game models are missing.
+
 <details>
-<summary><strong>Mii library, missing faces and amiibo</strong></summary>
+<summary><strong>Mii library, 3D preview and amiibo</strong></summary>
 
-On first use, the launcher checks and caches `AFLResHigh_2_3.dat` from an Internet Archive copy of the former Miitomo library. The editor and the game use different files. If faces are missing in the game, close it and reopen **Mii profile** to prepare missing models.
+On first use, the launcher checks and caches `AFLResHigh_2_3.dat` from an Internet Archive copy of the former Miitomo library.
 
-If the 3D preview is unavailable, you can still edit and save using the numbered options. On Linux, if the WebKit page crashes, the launcher reloads once with WebGL off for that session. Unsaved edits may be lost. If the game was open while preparing the Mii, close the game and reopen **Mii profile** to retry.
+If the 3D preview is unavailable, you can still edit and save using the numbered options. On Linux, if the WebKit page crashes, the launcher reloads once with WebGL off for that session. Unsaved edits may be lost.
 
 To read your own amiibo `.bin` files, open the game's **amiibo** screen and choose **Scan amiibo (F2)**. Pick one file or a folder. Racing Suits unlocked in this menu are stored in the game's save.
 
@@ -159,13 +163,25 @@ On Windows, the game can read motion from one Bluetooth Switch Pro Controller wh
 
 </details>
 
+## Connecting during play
+
+1. Select **Online Play** for one or two players, or choose online ghosts in Time Trials. Opening a solo Time Trial keeps you offline.
+2. If you haven’t set a default and only one account is signed in, the game uses that account. To pick a preferred service before playing, go to **Online**, choose [Infinity](#infinity-account) or [Rustendo](#rustendo-account) and select **Set as default**. If both accounts are signed in with no default, the launcher asks you to choose.
+3. Stay in the game during **Connecting…**. If **Continue in the launcher** appears, sign in if needed and select **Connect to Infinity** or **Connect to Rustendo**. The same game continues. Press **B** while waiting or choose **Cancel** in the launcher to back out.
+
+Return to the game's main menu to disconnect. You can then keep playing locally, switch accounts or sign out. While you play on Infinity, other launcher windows can’t change that account. Closing the launcher window during this type of session minimizes it so it can handle sign-in and keep the connection alive.
+
 ## Which server to use
 
 - **On one PC** — [Set up split-screen](#split-screen). No online account is required.
-- **Worldwide** — Under **Play**, choose [Infinity](#infinity-account) or [Rustendo](#rustendo-account), then **Start game**. The launcher shows the lower server response time. This helps when joining a room. Race quality also depends on the connection between players.
+- **Worldwide** — Select **Online Play** in the game. To set up an account ahead of time, open **Online** in the launcher and choose [Infinity](#infinity-account) or [Rustendo](#rustendo-account).
 - **With Steam friends** — [Create or join a room](#steam-rooms-with-friends) in the launcher. The game uses [LAN Play](#lan-play) for these rooms.
 
-For a local game in 0.9.0, use the arrow next to **Start game** and choose **Start offline**. Turn off CTGP Deluxe before joining an online room.
+Turn off CTGP Deluxe before joining an online room.
+
+Opening **Online** checks how quickly Infinity in São Paulo and Rustendo in Falkenstein respond. The launcher recommends the faster service. A server's distance matters most when joining rooms. During a race, the distance between players matters more.
+
+The check opens a connection to each game server without sending account information. Results are cached for 30 minutes. Local play alone does not trigger these checks.
 
 ## Infinity account
 
@@ -173,13 +189,14 @@ Signing in joins the Infinity Discord server. You must stay in that server to pl
 
 1. Open **Online → Infinity → Sign in with Discord**. Check that the browser and launcher show the same code.
 2. Accept the rules and choose a gamertag if asked.
-3. On **Play**, check the selected server, then choose **Start game**. If the server fills up, wait or select **Leave the line**.
-4. Choose **Online Play** in the game.
+3. If the game is waiting, choose **Connect to Infinity**. Otherwise, select **Online Play** in the game.
+
+The launcher selects an available official server unless you already chose one. To change servers, select **Use this server**. A full server puts you in line when the game requests a connection. You can check your position and cancel under **Online → Infinity**.
 
 <details>
 <summary><strong>Change servers, see rooms and sign out</strong></summary>
 
-To play on another server, choose **Change server**, then **Use this server**. The official servers come first; open **Community servers** for the ones other people run. The launcher remembers your choice until you sign in again.
+Official servers appear first. Expand **Community servers** to see other options. The launcher remembers your server choice until you sign in again.
 
 In an Infinity session, choose **F1 → Online → Open Infinity** to see who is on the server, the rooms anyone can join with the course being raced, your own room with its Room ID, and your friends. A room for friends is listed only for who is in it. To join a race or a friend, use **Online Play** in the game. A server older than DeluxeKartMP 0.3.0 does not list its rooms there.
 
@@ -192,7 +209,7 @@ Infinity games on this computer share the account. Signing out affects all of th
 Rustendo is our own online server, still **experimental**. Expect bugs and disconnects. Its server is in Falkenstein, Germany. You need an account at [rustendo.network](https://rustendo.network) with a confirmed email.
 
 1. Open **Online → Rustendo** and choose **Sign in to Rustendo**. The sign-in opens in your browser; if you closed it, choose **Open the browser again**.
-2. Once you are signed in, choose **Play on Rustendo**.
+2. If the game is waiting, choose **Connect to Rustendo**. Otherwise, return to the game and choose **Online Play**.
 
 In a Rustendo session, **F1 → Online** shows your player name. Choose **Open Rustendo** to check your friends. Rustendo does not list rooms here.
 
@@ -213,7 +230,7 @@ If automatic entry stops, keep the Steam room connected. At the main menu hold *
 <details>
 <summary><strong>Missing friends, Steam library errors and Spacewar</strong></summary>
 
-**Known limits:** a friend whose launcher is closed will see Steam try to open Spacewar; open the launcher and use **Join** instead. A full race between two PCs is not yet qualified, and only two players have been tested (the game supports up to 12 on LAN).
+**Known limits.** If your friend's launcher is closed, Steam may try to open Spacewar. Open the launcher and use **Join** instead. A full Steam race on two PCs still needs testing. Two-player LAN tests use a separate connection.
 
 **Steam DLL:** the launcher tries the configured DLL, the data folder and the executable folder, then searches installed Steam libraries, moving to the next candidate if one cannot initialize the required interfaces. If it still reports a missing `SteamAPI_SteamFriends_v017`, set `MK8_STEAM_DLL` to the full path of a compatible `steam_api64.dll` (`libsteam_api.so` on Linux) and restart the launcher.
 
@@ -455,7 +472,7 @@ Older Windows copies may keep shared files under both `imports` and `game-data`.
 <details>
 <summary><strong>Launch a prepared game directly and manage tool storage</strong></summary>
 
-**Direct play:** `Launcher.exe --play` starts an already prepared solo game without the launcher window. Add `--data-dir "D:\MK8\data"` to select existing data. It still validates files, Vulkan and resource locks, but does not install tools or build the game. Errors return a nonzero exit code. Steam rooms still need the launcher.
+**Direct play:** `Launcher.exe --play` starts an already prepared solo game without the launcher window. Add `--data-dir "D:\MK8\data"` to select existing data. It still validates files, Vulkan and resource locks, but does not install tools or build the game. Errors return a nonzero exit code. Use the launcher window for Steam rooms and online sign-in.
 
 After an update, completing **Install → Prepare game → Tools** removes recognized obsolete tool versions once the active tools pass verification. Keep the active tools for repairs and rebuilds.
 
@@ -516,6 +533,9 @@ With the updated runtime, the first qualifying gap between frames over 100 ms an
 
 ## Troubleshooting
 
+**The game won’t connect**
+
+Check that you updated the game build and turned off CTGP. Try **Online Play** again. If you see **Continue in the launcher**, [choose an account](#connecting-during-play). If it still fails, report the service and, if known, whether the connection was direct or relayed.
 **The game froze or closed unexpectedly**
 
 If the window is still open, leave it open. [Create a report](#reporting-a-problem) before starting another game. If the launcher already saved a crash ZIP, look under **Support**.

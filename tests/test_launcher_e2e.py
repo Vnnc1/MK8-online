@@ -100,7 +100,7 @@ class LauncherTests(unittest.TestCase):
             return font?.status === 'loaded';
         }"""))
 
-    def test_play_default_and_offline_dropdown(self):
+    def test_primary_play_starts_locally_by_keyboard(self):
         page = self.page()
         token = page.locator('meta[name="mk8-token"]').get_attribute("content")
         headers = {"X-MK8-Token": token}
@@ -127,45 +127,15 @@ class LauncherTests(unittest.TestCase):
             return fontFamily.startsWith('Orbitron') && font?.status === 'loaded' &&
                 Math.abs(parseFloat(fontSize) / node.offsetHeight - 0.4) < 0.01;
         }"""))
-        # Start game plays on Infinity: without an account it opens the sign-in and starts nothing.
-        expect(page.locator("#play-beta")).to_be_visible()
-        start.click()
-        expect(page.locator("#session")).to_be_visible()
-        expect(page.locator("#online-infinity")).to_have_attribute("aria-pressed", "true")
-        self.assertEqual(launches, [])
-        page.locator('[data-tab="play"]').click()
-        selectors = page.locator("#play .play-shortcuts")
-        before = selectors.bounding_box()
-        # The server picker sits right under Start game; the options panel floats over it without moving it.
-        network = page.locator("#play-network")
-        below = network.bounding_box() if network.is_visible() else before
-        toggle = page.locator("#play-options")
-        panel = page.locator("#play-options-panel")
-        offline = page.locator("#play-offline")
-        toggle.click()
-        expect(offline).to_be_focused()
-        expect(offline).to_have_text("Start offline")
-        expect(offline).to_have_css("text-transform", "none")
-        expect(panel).to_have_css("animation-name", "play-options-slide")
-        panel.evaluate("node => Promise.all(node.getAnimations().map(animation => animation.finished))")
-        self.assertEqual(selectors.bounding_box(), before)
-        if network.is_visible():
-            self.assertEqual(network.bounding_box(), below)
-        start_box, offline_box = start.bounding_box(), offline.bounding_box()
-        self.assertAlmostEqual(offline_box["x"] - start_box["x"], 13.5, delta=1)
-        self.assertEqual(offline_box["x"] + offline_box["width"], start_box["x"] + start_box["width"])
-        self.assertEqual(offline_box["y"], start_box["y"] + start_box["height"])
-        self.assertGreater(offline_box["y"] + offline_box["height"], below["y"])
-        page.keyboard.press("Escape")
-        expect(toggle).to_be_focused()
-        expect(offline).to_be_hidden()
+        expect(page.locator("#play-hint")).to_have_text("Choose an online mode in the game to connect.")
+        expect(page.locator("#play-options, #play-network, #play-offline")).to_have_count(0)
         page.emulate_media(reduced_motion="reduce")
-        toggle.click()
-        expect(panel).to_have_css("animation-name", "none")
         with page.expect_response("**/api/play"):
-            offline.click()
+            start.press("Enter")
         page.wait_for_function("() => !busy")
-        self.assertEqual(launches, [{"startup": "offline"}])
+        expect(start).to_be_focused()
+        expect(page.locator("#play")).to_be_visible()
+        self.assertEqual(launches, [{"startup": "auto"}])
         page.locator("#language").select_option("pt-BR")
         page.close()
 
@@ -673,7 +643,7 @@ class LauncherTests(unittest.TestCase):
         page.evaluate("refresh()")
         page.locator("#play-main").click()
         expect(page.locator("#notice")).to_have_text("Starting the game with CTGP Deluxe and DLC enabled. Please wait…")
-        expect(page.locator("#play-beta")).to_be_hidden()  # CTGP plays offline, without Infinity
+        expect(page.locator("#play-hint")).to_be_hidden()  # CTGP plays offline, without Infinity
 
     def test_play_feedback_prevents_duplicate_starts_and_stops_the_running_pid(self):
         page = self.page()
@@ -689,10 +659,8 @@ class LauncherTests(unittest.TestCase):
         page.locator('[data-tab="play"]').click()
         page.evaluate("refresh()")
         button = page.locator("#play-main")
-        # Start offline (Start game itself enters Infinity) shows its start on the main button.
-        page.locator("#play-options").click()
         with page.expect_request("**/api/play"):
-            page.locator("#play-offline").click()
+            button.click()
         expect(button).to_have_text("Starting game…")
         expect(button).to_be_disabled()
         button.evaluate("button => button.click()")
@@ -700,7 +668,8 @@ class LauncherTests(unittest.TestCase):
         status["game_pid"] = 8765
         launches[0].fulfill(json={"ok": True, "data": {}})
         expect(button).to_have_text("Stop game")
-        expect(page.locator("#play-options")).to_be_hidden()
+        expect(page.locator("#play-hint")).to_be_hidden()
+        expect(button).to_be_focused()
         with page.expect_request("**/api/game/stop"):
             button.click()
         expect(button).to_have_text("Stopping game…")

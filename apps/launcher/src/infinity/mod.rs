@@ -19,7 +19,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{mpsc, Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant, SystemTime},
 };
 use store::{Account, Store};
@@ -110,6 +110,8 @@ struct Play {
     endpoint: String,
     /// `None` until the server answered.
     seat: Option<Seat>,
+    // Dropping the sender wakes a queued join even during a long server polling interval.
+    _stop: mpsc::Sender<()>,
 }
 
 impl State {
@@ -131,9 +133,21 @@ impl State {
 
     fn keep(&mut self, account: Option<Account>) {
         if self.account != account {
+            if self.play.is_some() {
+                self.leave();
+            }
             self.account = account;
             (self.refusal, self.checked, self.verified) = (None, None, false);
         }
+    }
+
+    fn leave(&mut self) {
+        self.joins += 1;
+        // Until it publishes a seated ticket the join worker owns the reservation.
+        if let Some(seat) = self.play.take().and_then(|p| p.seat).filter(Seat::seated) {
+            std::thread::spawn(move || seat.leave());
+        }
+        self.play_error = None;
     }
 
     /// The address of the server the game starts on.
@@ -163,6 +177,7 @@ struct Inner {
     state: Mutex<State>,
 }
 
+#[derive(Clone)]
 pub struct Infinity(Arc<Inner>);
 
 pub(crate) struct Answer {
@@ -445,6 +460,15 @@ impl Inner {
                 ..Account::default()
             })
         };
+        let Some(mut state) = self.during(attempt) else {
+            return;
+        };
+        if state
+            .ends
+            .is_some_and(|deadline| deadline <= Instant::now())
+        {
+            return state.end(Some(message("EXPIRED")));
+        }
         let account = account.and_then(|account| {
             if !store::name_ok(&account.name) || !store::secret_ok(&account.secret) {
                 return Err(message("BAD_ANSWER"));
@@ -452,9 +476,6 @@ impl Inner {
             self.store()?.put(&account)?;
             Ok(account)
         });
-        let Some(mut state) = self.during(attempt) else {
-            return;
-        };
         match account {
             Ok(account) => {
                 state.end(None);
@@ -521,7 +542,12 @@ impl Inner {
                     },
                     ..account.clone()
                 };
-                if known != account && self.store().and_then(|s| s.put(&known)).is_ok() {
+                if known != account
+                    && self
+                        .store()
+                        .and_then(|s| s.update(&known, Some(&account)))
+                        .is_ok()
+                {
                     state.account = Some(known);
                     state.stamp = None;
                 }
@@ -535,8 +561,9 @@ impl Inner {
     }
 
     /// Takes a seat on the server of press `joins` of Play, waiting in line for one.
-    fn join(&self, joins: u64, account: &Account, endpoint: &str) {
+    fn join(&self, joins: u64, account: &Account, endpoint: &str, stopped: mpsc::Receiver<()>) {
         let mut joined = Seat::join(&self.accounts, account, endpoint);
+        let mut failures = 0;
         loop {
             let mut state = self.state();
             if state.joins != joins {
@@ -561,11 +588,28 @@ impl Inner {
             if seat.seated() {
                 return;
             }
-            std::thread::sleep(seat.wait());
+            if stopped.recv_timeout(seat.wait()) != Err(mpsc::RecvTimeoutError::Timeout) {
+                seat.leave();
+                return;
+            }
             joined = match seat.poll() {
-                Err(code) if seat::lost(&code) => Seat::join(&self.accounts, account, endpoint),
-                // A moment without an answer loses no place.
-                _ => Ok(seat),
+                Ok(()) => {
+                    failures = 0;
+                    Ok(seat)
+                }
+                Err(code) if seat::lost(&code) && failures < 2 && self.state().joins == joins => {
+                    failures += 1;
+                    Seat::join(&self.accounts, account, endpoint)
+                }
+                Err(code) => {
+                    failures += 1;
+                    if code == "SERVER_OFFLINE" && failures < 3 {
+                        Ok(seat)
+                    } else {
+                        seat.leave();
+                        Err(code)
+                    }
+                }
             };
         }
     }
@@ -641,8 +685,7 @@ impl Infinity {
         std::thread::spawn(move || work(&inner));
     }
 
-    /// What the Online and Play pages show. Looks after the account and the server list in the background. `browsing`:
-    /// the player is looking at the servers. Otherwise only who has an account needs them.
+    /// Brief status is local, including when there is a saved account.
     pub fn status(&self, browsing: bool) -> Value {
         let mut state = self.0.state();
         if state.ends.is_some_and(|ends| ends <= Instant::now()) {
@@ -662,14 +705,13 @@ impl Infinity {
             }
         }
         let due = |last: Option<Instant>, every| last.is_none_or(|at| at.elapsed() >= every);
-        if !state.checking && due(state.checked, RECHECK) {
+        if browsing && !state.checking && state.play.is_none() && due(state.checked, RECHECK) {
             if let Some(account) = state.account.clone() {
                 state.checking = true;
                 self.spawn(move |inner| inner.check(account));
             }
         }
-        let wanted = browsing || state.account.is_some();
-        if wanted && !state.listing && due(state.listed, RELIST) {
+        if browsing && !state.listing && due(state.listed, RELIST) {
             state.listing = true;
             self.spawn(Inner::list);
         }
@@ -695,8 +737,14 @@ impl Infinity {
 
     /// Starts a sign-in with Discord. `open`: the page opens in the browser.
     pub fn login(&self, open: bool) -> Result<()> {
-        self.0.store()?;
+        let store = self.0.store()?;
+        if store.stamp().is_some() {
+            drop(store.session_lock(false)?);
+        }
         let mut state = self.0.state();
+        if state.play.is_some() {
+            return Err("Você já está entrando em um servidor.".into());
+        }
         state.end(None);
         state.stage = Stage::Starting;
         let attempt = state.attempt;
@@ -750,13 +798,23 @@ impl Infinity {
         Ok(())
     }
 
+    /// None while the saved account or directory is still being checked.
+    pub fn preferred_server(&self) -> Option<Option<String>> {
+        self.status(true);
+        let state = self.0.state();
+        (!state.checking && !state.listing).then(|| state.selected().map(str::to_owned))
+    }
+
     /// Enters a listed server. The game starts once [`Self::seated`] gives the seat.
     pub fn play(&self, endpoint: &str) -> Result<()> {
         let mut state = self.0.state();
         if state.play.is_some() {
             return Err("Você já está entrando em um servidor.".into());
         }
-        let account = state.account.clone().filter(|_| state.verified);
+        let account = state
+            .account
+            .clone()
+            .filter(|_| state.verified && state.stage == Stage::Idle);
         let account = account.ok_or("Entre no Infinity com o Discord antes de jogar.")?;
         let server = state.servers.iter().flatten();
         let name = server
@@ -765,51 +823,80 @@ impl Infinity {
             .ok_or_else(|| message("SERVER_OFFLINE"))?
             .to_owned();
         let endpoint = endpoint.to_owned();
+        let (stop, stopped) = mpsc::channel();
         state.play = Some(Play {
             name,
             endpoint: endpoint.clone(),
             seat: None,
+            _stop: stop,
         });
         state.play_error = None;
         state.joins += 1;
         let joins = state.joins;
-        self.spawn(move |inner| inner.join(joins, &account, &endpoint));
+        self.spawn(move |inner| inner.join(joins, &account, &endpoint, stopped));
         Ok(())
+    }
+
+    pub fn pending(&self) -> bool {
+        self.0.state().play.is_some()
     }
 
     /// The seat, once there is one.
     pub fn seated(&self) -> Option<Seat> {
         let mut state = self.0.state();
         let ready = |play: &Play| play.seat.as_ref().is_some_and(Seat::seated);
-        state.play.take_if(|play| ready(play))?.seat
+        if !ready(state.play.as_ref()?) {
+            return None;
+        }
+        if self.0.store().and_then(Store::get).ok().flatten() != state.account {
+            state.leave();
+            state.stamp = None;
+            state.play_error = Some(message("PROFILE_NOT_FOUND"));
+            return None;
+        }
+        state.play.take()?.seat
     }
 
     /// The game did not start: the seat goes back.
     pub fn give_back(&self, seat: Seat, error: String) {
-        self.0.state().play_error = Some(error);
+        self.fail(error);
         self.spawn(move |_| seat.leave());
+    }
+
+    pub fn fail(&self, error: String) {
+        self.0.state().play_error = Some(error);
     }
 
     /// Leaves the line, or the seat the game has not started with.
     pub fn leave(&self) {
-        if let Some(seat) = self.seated() {
-            self.spawn(move |_| seat.leave());
-        }
-        let mut state = self.0.state();
-        state.joins += 1;
-        state.play = None;
-        state.play_error = None;
+        self.0.state().leave();
     }
 
     /// Keeps `seat` while the game runs, with the same player's account when the server has to be entered again.
     pub fn keep(self, seat: Seat, local: &std::path::Path) -> Result<Keeper> {
+        let lock = self.0.store().and_then(|store| {
+            let lock = store.session_lock(true)?;
+            if !store.get()?.is_some_and(|a| a.name == seat.player) {
+                return Err(message("PROFILE_NOT_FOUND"));
+            }
+            Ok(lock)
+        });
+        let lock = match lock {
+            Ok(lock) => lock,
+            Err(error) => {
+                self.spawn(move |_| seat.leave());
+                return Err(error);
+            }
+        };
         let accounts = self.0.accounts.clone();
         let inner = self.0;
-        let account = move || inner.store().and_then(Store::get);
+        let player = seat.player.clone();
+        let account = move || inner.store()?.get().map(|a| a.filter(|a| a.name == player));
         Keeper::new(
             seat,
             local,
             &accounts.clone(),
+            lock,
             Box::new({
                 let account = account.clone();
                 move || account().ok().flatten()
@@ -824,10 +911,11 @@ impl Infinity {
     /// Signs out of every Infinity game of this user.
     pub fn logout(&self) -> Result<()> {
         let mut state = self.0.state();
+        state.leave();
+        state.end(None);
         if let Some(account) = &state.account {
             self.0.store()?.remove(&account.name)?;
         }
-        state.end(None);
         state.keep(None);
         state.stamp = None;
         Ok(())

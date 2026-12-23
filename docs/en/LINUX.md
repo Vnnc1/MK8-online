@@ -49,7 +49,7 @@ The default data folder is `$XDG_DATA_HOME/MK8-online` or `~/.local/share/MK8-on
 
 1. In Desktop Mode, [verify the download](#launch) and open the AppImage.
 2. Accept creating the Ubuntu 24.04 environment. The terminal window shows the progress (about 2 GB, 5 to 15 minutes, once).
-3. Follow [Install and play](GUIDE.md#install-and-play) to prepare the game and save a Mii. For an account-free first race in 0.9.0, open **Play** and choose **Start offline** from the arrow beside **Start game**.
+3. Follow [Install and play](GUIDE.md#install-and-play) to prepare the game and save a Mii. For an account-free first race in 0.9.0, open **Play** and choose **Start offline** from the arrow beside **Start game**. In the [development build](GUIDE.md#connecting-during-play), choose **Play → Start game**.
 4. For later solo starts in Game Mode, open Steam in Desktop Mode and select **Add a Game → Add a Non-Steam Game → MK8-online — Play**. Use **MK8-online** to open the launcher instead.
 
 <details>

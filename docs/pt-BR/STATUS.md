@@ -11,6 +11,12 @@
 
 Se o problema persistir, [gere e revise um relatório](GUIDE.md#relatar-um-problema). Inclua os passos para repetir a falha. Para problemas de instalação, consulte a [solução de problemas](GUIDE.md#solução-de-problemas).
 
+## Em desenvolvimento após a versão 0.9.0
+
+**Iniciar jogo** abre uma partida local, a menos que você já tenha entrado em uma sala. Escolha **Jogar on-line** ou os fantasmas online do Contra-relógio para se conectar sem reiniciar. Na aba **Online**, gerencie as contas e escolha o serviço padrão. [Como se conectar](GUIDE.md#conexão-durante-o-jogo) · [Detalhes dos testes](log/steam-multiplayer.md#conexão-a-partir-do-jogo)
+
+Windows e Ubuntu concluíram juntos as três voltas de uma corrida em LAN. No Windows, um jogador se reconectou ao modo Mundial do Infinity após uma desconexão por inatividade, viu os Miis na sala e voltou a correr. [Resultados dos testes](log/steam-multiplayer.md#verificação)
+
 ## Teste público 0.9.0
 
 Ao atualizar da 0.8.1, mantenha a pasta de dados e escolha **Instalar → Atualizar a build**. Isso aplica o seletor de variantes e a correção da saída pelo menu de pausa em corridas VS com cinco a oito jogadores. Veja [como fazer o backup](GUIDE.md#faça-um-backup).

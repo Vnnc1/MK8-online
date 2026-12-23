@@ -149,7 +149,9 @@ static void camera_hide_pointers(void) {
 static unsigned camera_native_rows(uint64_t content, const CameraRect *rows, unsigned visible, uint64_t end);
 bool mk8_camera_menu_enabled(void);
 
+extern void mk8_online_tick(bool entry, bool home, bool cancel);
 RT_ON_RESET(settings_page_reset) {
+    mk8_online_tick(false,true,false);
     mk8_camera_menu_publish(0);
     camera_hide_pointers();
     memset(camera_presentations,0,sizeof camera_presentations);
@@ -1011,7 +1013,7 @@ static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
         row_opacity(panes->labels[5],205);
         row_opacity(panes->values[5],255);
         text(c,panes->labels[4],mk8_menu_text(lang,"Steam: LAN Play","Steam: LAN","Steam: LAN"));
-        text(c,panes->values[4],mk8_menu_text(lang,"Infinity: Online Play","Infinity: Jogo online","Infinity: Juego en línea"));
+        text(c,panes->values[4],mk8_menu_text(lang,"Online Play: Infinity / Rustendo","Jogo online: Infinity / Rustendo","Juego en línea: Infinity / Rustendo"));
         return;
     }
     row_ink(panes->labels[5],false); row_ink(panes->values[5],false);
@@ -2036,7 +2038,7 @@ static void finish_play_action(Cpu *c) {
         menu_level=MENU_PLAY_ACTIONS; focus=offset=0;
         mk8_menu_play_session(&play_session); play_checked_at=plat_now_ns();
         play_actions[0]=PLAY_RESUME; play_count=1;
-        // A game that was not started on Infinity can't join it.
+        // Service details are available once Online Play connects.
         if(mk8_nextendo_enabled() || play_session.infinity) play_actions[play_count++]=PLAY_NEXTENDO;
         for(int i=0;i<MENU_LAUNCHER_ACTION_COUNT;i++)
             if(mk8_menu_launcher_actions[i].available()) play_actions[play_count++]=(enum PlayAction)(PLAY_MII+i);
@@ -2620,6 +2622,18 @@ void mk8_settings_page_frame(uint64_t manager) {
     mk8_auto_lan_menu_tick(manager);
     uint64_t end=HEAP_BASE+kernel_heap_size();
     uint64_t page=race_heap(manager,0xc70,end) ? LD64(manager+0xc68) : 0;
+    // 4.0.1 page 7 follows Online Play (after P2's Mii) or Online Ghosts.
+    // The speculative Time Trial lookup on page 35 must stay local.
+    bool entry=false, home=false;
+    if(race_heap(page,0x128,end)) {
+        switch(LD32(page+0xe8)) {
+        case 7: entry=registered_page(manager,page,MAIN_BASE+0x12723e0,7,end); break;
+        case 32: home=registered_page(manager,page,MAIN_BASE+0x127cb38,32,end); break;
+        case 33: home=registered_page(manager,page,MAIN_BASE+0x127c840,33,end); break;
+        case 56: home=registered_page(manager,page,MAIN_BASE+0x12760e0,56,end); break;
+        }
+    }
+    mk8_online_tick(entry,home,((raw_buttons|fixed_buttons|buttons)&2)!=0);
     enum Mk8TitlePhase title_input=MK8_TITLE_INACTIVE;
     if(race_heap(page,0x128,end) && LD64(page)==MAIN_BASE+0x127cb38 && !mk8_auto_lan_requested()) {
         unsigned phase=LD32(page+0x120),step=LD32(page+0x124);

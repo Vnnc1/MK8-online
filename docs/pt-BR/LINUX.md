@@ -49,7 +49,7 @@ Por padrão, os dados ficam em `$XDG_DATA_HOME/MK8-online` ou `~/.local/share/MK
 
 1. No modo desktop, [confira o download](#iniciar) e abra o AppImage.
 2. Aceite criar o ambiente Ubuntu 24.04. A janela de terminal mostra o progresso (cerca de 2 GB, de 5 a 15 minutos, uma única vez).
-3. Siga [Instalar e jogar](GUIDE.md#instalar-e-jogar) para preparar o jogo e salvar um Mii. Na versão 0.9.0, para jogar sem conta, abra **Jogar** e escolha **Iniciar offline** na seta ao lado de **Iniciar jogo**.
+3. Siga [Instalar e jogar](GUIDE.md#instalar-e-jogar) para preparar o jogo e salvar um Mii. Na versão 0.9.0, para jogar sem conta, abra **Jogar** e escolha **Iniciar offline** na seta ao lado de **Iniciar jogo**. Se usa a [versão em desenvolvimento](GUIDE.md#conexão-durante-o-jogo), escolha **Jogar → Iniciar jogo**.
 4. Para iniciar partidas solo no modo de jogo, abra a Steam no modo desktop e escolha **Adicionar um jogo → Adicionar um jogo não-Steam → MK8-online — Jogar**. Use **MK8-online** para abrir o launcher.
 
 <details>

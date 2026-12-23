@@ -493,12 +493,13 @@ for data in (b'a', bytes(range(256)) * 40, b'x' * 10000):
         )
 
         env = dict(os.environ, MK8_VARIANT_CATALOG=str(path), MK8_VARIANT_PREFS=str(prefs))
-        for name in ('RECOMP_NET_BACKEND', 'RECOMP_RUSTENDO_NAT', 'LARECOMP_LAN_RELAY'):
+        for name in ('RECOMP_NET_BACKEND', 'RECOMP_RUSTENDO_NAT', 'LARECOMP_LAN_RELAY', 'MK8_ONLINE_REQUEST'):
             env.pop(name, None)
 
         def check(drivers, thumbs=0, **network):
             subprocess.run([exe, str(drivers), str(thumbs)], env=env | network, check=True)
 
+        check(1, RECOMP_NET_BACKEND='ours', MK8_ONLINE_REQUEST=str(self.local / 'request'))
         check(1, RECOMP_NET_BACKEND='infinity')
         check(1, RECOMP_NET_BACKEND='infinity', RECOMP_RUSTENDO_NAT='203.0.113.9')
         check(1, LARECOMP_LAN_RELAY='127.0.0.1:4567')

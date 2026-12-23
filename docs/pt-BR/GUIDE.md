@@ -2,10 +2,12 @@
 
 [Início](../../README.pt-BR.md) · [English](../en/GUIDE.md) · **Português (Brasil)** · [Español](../es/GUIDE.md)
 
-**[0.9.0](../releases/0.9.0.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
+**Versão em desenvolvimento · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
+
+> **Baixou a [versão 0.9.0](../releases/0.9.0.md)?** Para jogar localmente, use a seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**. Para jogar online, escolha Infinity ou Rustendo em **Jogar** e selecione **Iniciar jogo**. A conexão durante o jogo requer a versão em desenvolvimento e a atualização da build.
 
 - **Primeira corrida** — [Requisitos](#requisitos) · [Instalar e jogar](#instalar-e-jogar) · [Mii](#mii) · [Controles](#controles)
-- **Jogar com amigos** — [Tela dividida](#tela-dividida) · [Serviços online](#qual-servidor-usar) · [Steam e LAN](#salas-steam-com-amigos)
+- **Jogar com amigos** — [Tela dividida](#tela-dividida) · [Conectar no jogo](#conexão-durante-o-jogo) · [Serviços online](#qual-servidor-usar) · [Steam e LAN](#salas-steam-com-amigos)
 - **Personalizar** — [DLC](#dlc-booster-course-pass) · [CTGP](#pacote-de-pistas-ctgp-deluxe) · [Mods](#mods-de-romfs) · [Variantes](#variantes-cosméticas-nativas) · [Fontes](#fontes-do-console)
 - **Configurar** — [Gráficos](#gráficos) · [F1 e áudio](#menu-do-jogo-e-configurações) · [Atividade no Discord](#discord-rich-presence)
 - **Arquivos** — [Atualizar, fazer backup ou desinstalar](#atualização-modo-portátil-e-desinstalação) · [Importar ou restaurar um save](#importar-saves)
@@ -28,7 +30,7 @@
    - **Pasta já extraída** — Escolha a pasta que contém `exefs`, `romfs` e `control.nacp` (ou `control/control.nacp`). Confira se o launcher detectou a versão **4.0.1**. A atualização precisa estar aplicada.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas e compila o jogo no seu PC. Se a preparação parar, **Tentar de novo** reaproveita as etapas concluídas.
 4. [Crie ou importe um Mii](#mii) e aguarde o fim da preparação. Para ocultar sua atividade, [desative o Discord Rich Presence](#discord-rich-presence) antes de iniciar o jogo.
-5. Para correr sem uma conta, abra **Jogar**, clique na seta ao lado de **Iniciar jogo** e selecione **Iniciar offline**. Na tela de título, pressione um botão do controle ou **K** no teclado.
+5. Selecione **Jogar → Iniciar jogo**. Na tela de título, pressione um botão do controle ou **K** no teclado. Para uma corrida local, você não precisa de conta. Se já tiver entrado em uma sala, o jogo usará essa sala.
 
 **Importou o Booster Course Pass?** Na versão 0.9.0, abra **Jogar → Conteúdo adicional → Booster Course Pass** e ative a opção. Se o interruptor estiver indisponível, escolha **Ver log**. [Ajuda com o DLC](#dlc-booster-course-pass)
 
@@ -53,12 +55,14 @@ Em **Instalar → Preparar jogo → Ferramentas**, é possível acompanhar o pro
 
 Selecione o Mii ativo no topo da página. Para levá-lo a outro PC, salve as alterações e escolha **Exportar .charinfo**.
 
+**Os rostos não aparecem no jogo?** Feche o jogo e abra **Perfil Mii** de novo para que o launcher prepare os modelos que faltam. Aguarde o fim da preparação antes de jogar. O editor pode mostrar o rosto mesmo quando faltam os modelos do jogo.
+
 <details>
-<summary><strong>Biblioteca Mii, rostos ausentes e amiibo</strong></summary>
+<summary><strong>Biblioteca Mii, prévia 3D e amiibo</strong></summary>
 
-No primeiro uso, o launcher verifica e guarda `AFLResHigh_2_3.dat` de uma cópia da biblioteca do Miitomo no Internet Archive. O editor e o jogo usam arquivos diferentes. Se faltarem rostos no jogo, feche-o e reabra **Perfil Mii** para preparar os modelos.
+No primeiro uso, o launcher verifica e guarda `AFLResHigh_2_3.dat` de uma cópia da biblioteca do Miitomo no Internet Archive.
 
-Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas. No Linux, se a página do WebKit travar, o launcher a recarrega uma vez com o WebGL desligado até o fim da sessão. Você pode perder edições não salvas. Se o jogo estava aberto durante a preparação do Mii, feche o jogo e abra **Perfil Mii** de novo para tentar outra vez.
+Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas. No Linux, se a página do WebKit travar, o launcher a recarrega uma vez com o WebGL desligado até o fim da sessão. Você pode perder edições não salvas.
 
 Para ler seus arquivos amiibo `.bin`, abra a tela **amiibo** do jogo e escolha **Ler amiibo (F2)**. Você pode selecionar um arquivo ou uma pasta. Os trajes desbloqueados nessa tela ficam no save do jogo.
 
@@ -159,13 +163,25 @@ No Windows, o jogo pode ler os sensores de movimento de um Switch Pro Controller
 
 </details>
 
+## Conexão durante o jogo
+
+1. Selecione **Jogar on-line** para um ou dois jogadores ou escolha os fantasmas online no Contra-relógio. Abrir o Contra-relógio para jogar sozinho mantém o jogo offline.
+2. Se ainda não definiu um serviço padrão e só uma conta está conectada, o jogo usa essa conta. Para definir a preferência antes de jogar, abra **Online**, escolha [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e selecione **Usar por padrão**. Se as duas contas estiverem conectadas e não houver um padrão, o launcher pedirá que você escolha.
+3. Aguarde a conexão no jogo. Se aparecer **Continue no launcher**, faça login se necessário e selecione **Conectar ao Infinity** ou **Conectar ao Rustendo**. O jogo continua sem reiniciar. Para desistir, pressione **B** durante a espera ou escolha **Cancelar** no launcher.
+
+Volte ao menu principal do jogo para se desconectar. Você pode continuar jogando localmente, trocar de conta ou sair dela. Enquanto você joga no Infinity, outras janelas do launcher não podem alterar essa conta. Se fechar a janela do launcher nesse modo, ela será minimizada para que o launcher possa cuidar do login e manter a conexão.
+
 ## Qual servidor usar
 
 - **No mesmo PC** — [Configure a tela dividida](#tela-dividida). Não é preciso ter conta online.
-- **Mundial** — Em **Jogar**, escolha [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e clique em **Iniciar jogo**. O launcher indica o servidor com menor tempo de resposta. Isso ajuda na entrada na sala. A qualidade da corrida também depende da conexão entre os jogadores.
+- **Mundial** — Escolha **Jogar on-line** no jogo. Para preparar a conta com antecedência, abra **Online** no launcher e escolha [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo).
 - **Com amigos da Steam** — [Crie uma sala ou entre em uma](#salas-steam-com-amigos) pelo launcher. O jogo usa [LAN Play](#lan-play) para essas salas.
 
-Para jogar localmente na versão 0.9.0, use a seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**. Desative o CTGP Deluxe antes de entrar em uma sala online.
+Desative o CTGP Deluxe antes de entrar em uma sala online.
+
+Ao abrir **Online**, o launcher mede quanto tempo o Infinity em São Paulo e o Rustendo em Falkenstein levam para responder e recomenda o serviço mais rápido. A distância até o servidor pesa mais na entrada em salas. Durante a corrida, a distância entre os jogadores importa mais.
+
+A medição abre uma conexão com cada servidor sem enviar dados da conta. Os resultados valem por 30 minutos. Jogar apenas localmente não dispara essa medição.
 
 ## Conta Infinity
 
@@ -173,13 +189,14 @@ O login adiciona você ao servidor do Infinity no Discord. Para jogar, é precis
 
 1. Abra **Online → Infinity → Entrar com o Discord**. Confira se o código no navegador é o mesmo do launcher.
 2. Aceite as regras e escolha um gamertag se necessário.
-3. Em **Jogar**, confira o servidor selecionado e clique em **Iniciar jogo**. Se o servidor lotar, aguarde ou use **Sair da fila**.
-4. Escolha **Jogar on-line** no jogo.
+3. Se o jogo estiver aguardando, escolha **Conectar ao Infinity**. Caso contrário, selecione **Jogar on-line** no jogo.
+
+Se você ainda não escolheu um servidor, o launcher seleciona um servidor oficial com vaga. Para trocar, selecione **Usar este servidor**. Se o servidor estiver cheio quando o jogo solicitar a conexão, você entra na fila. Em **Online → Infinity**, você pode consultar a posição e cancelar a entrada.
 
 <details>
 <summary><strong>Trocar de servidor, ver salas e sair da conta</strong></summary>
 
-Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este servidor**. Os oficiais aparecem primeiro; abra **Servidores da comunidade** para ver os de outras pessoas. O launcher guarda sua escolha até você entrar com o Discord de novo.
+Os servidores oficiais aparecem primeiro. Abra **Servidores da comunidade** para ver outras opções. O launcher guarda sua escolha de servidor até você entrar com o Discord de novo.
 
 Em uma sessão do Infinity, escolha **F1 → Online → Abrir Infinity** para ver quantas pessoas estão no servidor, as salas abertas a todos com a pista em jogo, a sua sala com o ID dela e os seus amigos. Uma sala de amigos só aparece para quem está nela. Para entrar em uma corrida ou na partida de um amigo, use o **Jogar on-line** do jogo. Um servidor anterior ao DeluxeKartMP 0.3.0 não lista as salas ali.
 
@@ -192,7 +209,7 @@ Os jogos do Infinity neste computador compartilham a conta. Sair da conta afeta 
 O Rustendo é o nosso próprio servidor online, ainda **experimental**. Pode haver falhas e desconexões. O servidor fica em Falkenstein, Alemanha. Você precisa de uma conta em [rustendo.network](https://rustendo.network) com o e-mail confirmado.
 
 1. Abra **Online → Rustendo** e escolha **Entrar no Rustendo**. O login abre no navegador; se você o fechou, escolha **Abrir o navegador de novo**.
-2. Depois de entrar, escolha **Jogar no Rustendo**.
+2. Se o jogo estiver aguardando, escolha **Conectar ao Rustendo**. Caso contrário, volte ao jogo e selecione **Jogar on-line**.
 
 Em uma sessão do Rustendo, **F1 → Online** mostra seu nome de jogador. Escolha **Abrir Rustendo** para ver seus amigos. O Rustendo não lista salas nesse menu.
 
@@ -213,7 +230,7 @@ Se a entrada automática parar, mantenha a sala da Steam conectada. No menu prin
 <details>
 <summary><strong>Amigos ausentes, erros de biblioteca da Steam e Spacewar</strong></summary>
 
-**Limites conhecidos:** um amigo com o launcher fechado verá a Steam tentar abrir o Spacewar; abra o launcher e use **Entrar**. Uma corrida completa entre dois PCs ainda não foi qualificada, e só dois jogadores foram testados (o jogo aceita até 12 em LAN).
+**Limites conhecidos.** Se o launcher do seu amigo estiver fechado, a Steam pode tentar abrir o Spacewar. Abra o launcher e escolha **Entrar**. Ainda falta testar uma corrida completa pela Steam entre dois PCs. Os testes de LAN com dois jogadores usam outra conexão.
 
 **DLL Steam:** o launcher tenta a DLL configurada, a pasta de dados e a pasta do executável e depois procura nas bibliotecas Steam instaladas, passando à próxima candidata se uma não inicializar as interfaces necessárias. Se ainda faltar `SteamAPI_SteamFriends_v017`, aponte `MK8_STEAM_DLL` para o caminho completo de uma `steam_api64.dll` compatível (`libsteam_api.so` no Linux) e reabra o launcher.
 
@@ -455,7 +472,7 @@ No Windows, versões antigas podem compartilhar arquivos entre `imports` e `game
 <details>
 <summary><strong>Iniciar diretamente o jogo preparado e gerenciar as ferramentas</strong></summary>
 
-**Inicialização direta:** `Launcher.exe --play` abre o jogo solo já preparado sem a janela do launcher. Acrescente `--data-dir "D:\MK8\data"` para selecionar dados existentes. As validações de arquivos, Vulkan e bloqueios continuam; não instala ferramentas nem recompila. Erros retornam código de saída diferente de zero. Salas Steam continuam pelo launcher.
+**Inicialização direta:** `Launcher.exe --play` abre o jogo solo já preparado sem a janela do launcher. Acrescente `--data-dir "D:\MK8\data"` para selecionar dados existentes. As validações de arquivos, Vulkan e bloqueios continuam; não instala ferramentas nem recompila. Erros retornam código de saída diferente de zero. Para entrar em salas Steam ou fazer login online, use a janela do launcher.
 
 Após uma atualização, conclua a etapa **Instalar → Preparar jogo → Ferramentas**. O launcher verifica as ferramentas ativas e remove as versões antigas que reconhece. Mantenha as ferramentas ativas para reparos e recompilações.
 
@@ -516,6 +533,9 @@ Com o runtime atualizado, o primeiro intervalo entre quadros acima de 100 ms e a
 
 ## Solução de problemas
 
+**O jogo não conecta**
+
+Confira se atualizou a build do jogo e desativou o CTGP. Selecione **Jogar on-line** de novo. Se aparecer **Continue no launcher**, [escolha a conta](#conexão-durante-o-jogo). Se a falha persistir, informe o serviço e, se souber, se usou conexão direta ou relay.
 **O jogo travou ou fechou sozinho**
 
 Se a janela ainda estiver aberta, mantenha-a assim. [Gere um relatório](#relatar-um-problema) antes de abrir outro jogo. Se o launcher já salvou um ZIP da falha, procure em **Suporte**.

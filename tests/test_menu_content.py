@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER,compiler_env
+from native import DEFAULT_COMPILER,cflags,compiler_env
 from host import prepare_host_sources
 
 
@@ -28,6 +28,6 @@ class MenuContentTests(unittest.TestCase):
             exe=root/'actions.exe'
             for mode in ([],['-DNX_SHEET']):
                 with self.subTest(sign_in='sheet' if mode else 'browser'):
-                    subprocess.run([DEFAULT_COMPILER,'c++','-std=c++17','-O1','-UNDEBUG',*mode,'-I'+str(root),'-I'+str(runtime),
+                    subprocess.run([*cflags(cpp=True),'-std=c++17','-O1','-UNDEBUG',*mode,'-I'+str(root),'-I'+str(runtime),
                                     ROOT/'tests/fixtures/native_menu_actions.cpp','-o',exe],env=compiler_env(),check=True)
                     subprocess.run([exe],cwd=root,check=True,timeout=15)

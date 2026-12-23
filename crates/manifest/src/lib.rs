@@ -60,6 +60,9 @@ pub struct Installation {
     /// The runtime has the Infinity online backend (toolchain/infinity.py).
     #[serde(default)]
     pub infinity_supported: bool,
+    /// This host can change servers at the native connecting page.
+    #[serde(default)]
+    pub online_entry_supported: bool,
     #[serde(default)]
     pub live_settings_supported: bool,
     /// The host loads all three Menu themes from the shared INI and mounts the wrench for each.

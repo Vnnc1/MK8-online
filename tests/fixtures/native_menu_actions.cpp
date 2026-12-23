@@ -9,7 +9,9 @@
 #include <vector>
 #include "usermods.h"
 #include "gamebanana.h"
+extern "C" {
 #include "net/netcfg.h"
+}
 #include "net/nextendo.h"
 
 #define GAME_TITLE "fixture"
@@ -97,6 +99,7 @@ bool usermods_move(int i,int dir) {
 
 static NxStatus account;
 static NetBackend backend=NET_BACKEND_OURS;
+extern "C" bool mk8_online_rustendo(void) {return false;}
 extern "C" bool mk8_nextendo_enabled(void) {return connection;}
 NetBackend net_backend_setting() {return backend;}
 bool net_backend_restart_needed() {return backend!=NET_BACKEND_OURS;}
@@ -176,8 +179,8 @@ static void stock_rows() {
     assert(!native_exits && find_row("Save failed",rev,depth)>=0);
     saved=true; select_row("Yes, quit to Desktop"); assert(native_exits==1);
     mk8_native_rows_open(MENU_ACCOUNT); connection=false; mk8_native_rows_pump(1);
-    read_only("Infinity"); assert(!strcmp(stock_row("Infinity").value,"Offline"));
-    assert(!strcmp(stock_row("Infinity").help,"Infinity: use Start game."));
+    read_only("Online Play"); assert(!strcmp(stock_row("Online Play").value,"Offline"));
+    assert(!strcmp(stock_row("Online Play").help,"Online Play: Infinity or Rustendo."));
     play_session.infinity=true;
     play_session.connected=play_session.signed_in=true; strcpy(play_session.username,"Kart_1"); mk8_native_rows_pump(1);
     read_only("Infinity"); assert(!strcmp(stock_row("Infinity").value,"Kart_1"));

@@ -33,10 +33,9 @@
           <p><img src="/service-icons/infinity.png" alt="" width="28" height="28"><span><strong>Infinity</strong> Servidor oficial em São Paulo, Brasil: latência mais baixa para a América do Sul. Entrada com o Discord.</span></p>
           <p><img src="/service-icons/rustendo.png" alt="" width="28" height="28"><span><strong>Rustendo</strong> <span class="service-badge">Experimental</span> Servidor na Alemanha: latência mais baixa para a Europa e, em geral, para a América do Norte, que ainda não tem servidor próprio. Conta em rustendo.network.</span></p>
         </div>
-        <p id="online-notice-advice" class="server-advice" role="status" hidden></p>
         <p class="vote-label">O que você precisa saber</p>
         <ul>
-          <li>Pode haver bugs e quedas, principalmente no Rustendo, que é experimental. Para jogar sem internet, use Iniciar offline na seta ao lado de Iniciar jogo.</li>
+          <li>O jogo começa offline. Escolha um modo online no jogo para se conectar.</li>
           <li>A corrida liga os jogadores direto entre si: a distância entre vocês pesa mais na corrida do que a distância até o servidor.</li>
           <li>Depois de atualizar o launcher, use Instalar → Atualizar a build antes de jogar: o online faz parte da build do jogo.</li>
         </ul>
@@ -645,26 +644,11 @@
               <img id="play-banner-image" alt="Mario Kart 8 Deluxe" />
             </div>
             <div class="play-actions">
-              <div class="play-split">
-                <div class="play-launch">
-                  <button id="play-main" type="button" class="primary play-primary" disabled>Iniciar jogo</button>
-                  <button id="play-options" type="button" aria-label="Opções de início" aria-expanded="false" aria-controls="play-options-panel" disabled><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-                </div>
-                <div id="play-options-panel" hidden>
-                  <button id="play-offline" type="button" disabled>Iniciar offline</button>
-                </div>
-              </div>
-              <div id="play-network" class="play-network" role="radiogroup" aria-label="Servidor online" hidden>
-                <button type="button" role="radio" aria-checked="true" data-network="infinity"><img src="/service-icons/infinity.png" alt="" width="22" height="22"><span class="play-network-name">Infinity</span><small class="play-network-ms"></small></button>
-                <button type="button" role="radio" aria-checked="false" data-network="rustendo"><img src="/service-icons/rustendo.png" alt="" width="22" height="22"><span class="play-network-name">Rustendo</span><span class="service-badge">Experimental</span><small class="play-network-ms"></small></button>
+              <div class="play-launch">
+                <button id="play-main" type="button" class="primary play-primary" disabled>Iniciar jogo</button>
               </div>
               <button id="play-prepare" type="button" class="ghost" data-goto="install" hidden>Preparar jogo</button>
-              <div id="play-server" class="play-server" hidden>
-                <span id="play-server-name" role="status"></span>
-                <button id="play-server-change" type="button" class="ghost">Trocar servidor</button>
-              </div>
-              <p id="play-beta" class="hint play-beta" hidden>Iniciar jogo entra no online do Infinity. Para jogar sem internet, use Iniciar offline na seta.</p>
-              <p id="play-server-error" class="field-error" role="alert" hidden></p>
+              <p id="play-hint" class="hint" role="status" hidden></p>
               <p id="game-state" class="hint" role="status" hidden></p>
               <button id="review-crashed-mods" type="button" class="ghost" hidden>Revisar mods após a falha</button>
               <p id="mii-preparation-state" class="hint" role="status" aria-live="polite" hidden></p>
@@ -833,6 +817,12 @@
             <button id="online-rustendo" type="button" aria-pressed="false" aria-controls="online-rustendo-panel"><img src="/service-icons/rustendo.png" alt="" width="24" height="24"><span>Rustendo</span><span class="service-badge">Experimental</span></button>
             <button id="online-steam" type="button" aria-pressed="true" aria-controls="online-steam-panel"><img src="/service-icons/steam.svg" alt="" width="24" height="24"><span>Steam</span></button>
           </div>
+          <div id="online-choice" class="row" hidden>
+            <p id="online-prompt" role="status"></p>
+            <button id="online-default" type="button" class="ghost" hidden>Usar por padrão</button>
+            <button id="online-connect" type="button" class="primary" hidden>Conectar</button>
+            <button id="online-cancel" type="button" hidden>Cancelar</button>
+          </div>
           <section id="online-infinity-panel" class="online-panel" aria-labelledby="online-infinity" hidden>
             <div class="online-block">
               <h2>Conta Infinity</h2>
@@ -860,6 +850,7 @@
               <h2>Servidores</h2>
               <p id="infinity-count" class="hint" role="status"></p>
               <p id="infinity-play" role="status"></p>
+              <button id="infinity-leave" type="button" hidden>Cancelar</button>
               <p id="infinity-play-error" class="field-error" role="alert" hidden></p>
               <section id="infinity-official" aria-labelledby="infinity-official-title" hidden>
                 <h3 id="infinity-official-title">Servidores oficiais</h3>
@@ -874,7 +865,7 @@
           </section>
           <section id="online-rustendo-panel" class="online-panel" aria-labelledby="online-rustendo" hidden>
             <div class="online-block">
-              <p class="beta-note" role="note"><strong>EXPERIMENTAL</strong> O Rustendo ainda é experimental: pode ter bugs e quedas. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
+              <p class="beta-note" role="note"><strong>EXPERIMENTAL</strong> O Rustendo ainda é experimental e pode perder a conexão. Se isso acontecer, volte ao menu do jogo e tente novamente.</p>
               <h2>Conta Rustendo</h2>
               <p id="rustendo-profile" role="status"></p>
               <p id="rustendo-error" class="field-error" role="alert" hidden></p>
@@ -882,7 +873,6 @@
                 <button id="rustendo-login" type="button" class="primary">Entrar no Rustendo</button>
                 <button id="rustendo-reopen" type="button" hidden>Abrir o navegador de novo</button>
                 <button id="rustendo-cancel" type="button" class="ghost" hidden>Cancelar login</button>
-                <button id="rustendo-play" type="button" class="primary" hidden>Jogar no Rustendo</button>
                 <button id="rustendo-logout" type="button" hidden>Sair do Rustendo</button>
               </div>
               <p class="hint">Para jogar no Rustendo, crie uma conta em rustendo.network e confirme seu e-mail.</p>

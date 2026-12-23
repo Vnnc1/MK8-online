@@ -68,10 +68,12 @@ Se o launcher pedir, escolha **Instalar → Atualizar a build** antes de jogar. 
 1. Em **Perfil Mii**, [crie um Mii ou importe um arquivo `.charinfo`](docs/pt-BR/GUIDE.md#mii). Aguarde a preparação do perfil.
 2. Para jogar sem uma conta na versão 0.9.0, abra **Jogar**, clique na seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**.
 
+> **Versão em desenvolvimento** — Escolha **Jogar → Iniciar jogo**. Dá para correr localmente ou [conectar pelo jogo](docs/pt-BR/GUIDE.md#conexão-durante-o-jogo) sem reiniciar.
+
 ## Jogar com amigos
 
 - **Tela dividida** — Escolha **Multijogador** no jogo e [atribua os controles](docs/pt-BR/GUIDE.md#controles) quando solicitado. Para 5 a 8 jogadores, primeiro ative [Tela dividida local para 5–8 jogadores](docs/pt-BR/GUIDE.md#tela-dividida) em **Configurações → Configurações do jogo → Experimental**, salve e reinicie o jogo.
-- **Online** — Em **Jogar**, escolha [Infinity](docs/pt-BR/GUIDE.md#conta-infinity) ou [Rustendo](docs/pt-BR/GUIDE.md#conta-rustendo) (experimental) e clique em **Iniciar jogo**. Entre na sua conta se o launcher pedir. No jogo, escolha **Jogar on-line**. Você também pode configurar a conta na aba **Online** do launcher.
+- **Online na versão 0.9.0** — Em **Jogar**, escolha [Infinity](docs/pt-BR/GUIDE.md#conta-infinity) ou [Rustendo](docs/pt-BR/GUIDE.md#conta-rustendo) (experimental) e clique em **Iniciar jogo**. Entre na sua conta se o launcher pedir. No jogo, escolha **Jogar on-line**. Você também pode configurar a conta na aba **Online** do launcher.
 - **Steam ou LAN** — Abra **Online → Steam** para convidar amigos. O [guia de salas](docs/pt-BR/GUIDE.md#salas-steam-com-amigos) explica como acessar o modo LAN no jogo.
 
 ## Personalize o jogo

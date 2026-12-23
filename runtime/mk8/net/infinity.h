@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 anarqz (InfinityMP) and contributors. Part of MK8-online, GPL-3.0-or-later (see LICENSE).
 // Backend "infinity": the game's own NEX client against an Infinity server. Included by net/netcfg.c; the launcher
-// sets everything here for one run (crates/installer), nothing is saved.
+// owns the account and seat. A local game can also connect from the native menu.
 //   RECOMP_INFINITY_SERVER  ip:port of the game server (TCP). UDP port..port+3 of the same address is its NAT check.
 //   RECOMP_INFINITY_NAME    the name or address players know it by: a DNS name must be in its certificate. Empty (the
 //                           certificate is not checked) only with a local address.
@@ -13,57 +13,104 @@
 #define MK8_NAT_PORT 10025
 #define MK8_NAT_OTHER_PORT 10125
 
-static uint32_t inf_ip;
-static uint16_t inf_port;
-static char inf_name[256];
+// Legacy launches and in-game joins use the same validation and routing. Only the endpoint
+// changes at runtime. The supervisor fixed all file paths before starting the guest.
+typedef struct {
+    uint32_t ip, nat;
+    uint16_t port;
+    NetTrust trust;
+    char name[256];
+} InfinityEndpoint;
+static InfinityEndpoint inf;
+static pthread_mutex_t inf_lock = PTHREAD_MUTEX_INITIALIZER;
+static unsigned inf_revision;
+static bool inf_live;
 
-static NetTrust mk8_infinity_trust(void) {
-    const char *ca = getenv("RECOMP_NET_TLS_CA");
-    return !inf_name[0] ? NET_TRUST_ANY : ca && *ca ? NET_TRUST_LOCAL_CA : NET_TRUST_ROOTS;
+static bool mk8_infinity_live(void) { return __atomic_load_n(&inf_live, __ATOMIC_ACQUIRE); }
+
+// One complete snapshot per network thread. In particular a TLS name stays valid across a disconnect.
+static const InfinityEndpoint *mk8_endpoint(void) {
+    static _Thread_local unsigned revision;
+    static _Thread_local InfinityEndpoint current;
+    if (revision != __atomic_load_n(&inf_revision, __ATOMIC_ACQUIRE)) {
+        pthread_mutex_lock(&inf_lock);
+        current = inf;
+        revision = __atomic_load_n(&inf_revision, __ATOMIC_RELAXED);
+        pthread_mutex_unlock(&inf_lock);
+    }
+    return &current;
 }
 
-static bool mk8_infinity_load(void) {
+static bool mk8_set_endpoint(const char *server, const char *name, const char *nat, bool use_ca) {
     char v[64];
-    const char *server = getenv("RECOMP_INFINITY_SERVER"), *name = getenv("RECOMP_INFINITY_NAME");
-    inf_ip = 0, inf_port = 0;
-    snprintf(inf_name, sizeof inf_name, "%s", name ? name : "");
-    snprintf(v, sizeof v, "%s", server ? server : "");
-    char *colon = strchr(v, ':');
-    int port = 0;
-    if (colon) *colon = 0, port = atoi(colon + 1);
-    uint32_t ip;
-    if (!parse_ip(v, &ip) || !ip || port < 1 || port > 65532) {
-        LOG("[net] backend infinity: no server address\n");
-        return false;
-    }
-    if (!inf_name[0] && !net_ip_is_local(ip)) {
-        LOG("[net] backend infinity: a server on the internet needs a name to check its certificate\n");
-        return false;
-    }
-    inf_ip = ip, inf_port = (uint16_t)port;
+    InfinityEndpoint next = {0};
+    if (!server || strlen(server) >= sizeof v || (name && strlen(name) >= sizeof next.name)) return false;
+    strcpy(v, server);
+    char *port = strchr(v, ':');
+    if (!port) return false;
+    *port++ = 0;
+    char *end;
+    long number = strtol(port, &end, 10);
+    if (*end || number < 1 || number > 65532 || !parse_ip(v, &next.ip) || !next.ip) return false;
+    next.port = (uint16_t)number;
+    if (name) strcpy(next.name, name);
+    // Rustendo uses a separate NAT server on its real ports and a CA for the game's own SNI.
+    const char *ca = getenv("RECOMP_NET_TLS_CA");
+    if (use_ca && (!ca || !*ca)) return false;
+    if (nat && *nat && (!use_ca || !parse_ip(nat, &next.nat) || !next.nat || next.name[0])) return false;
+    if (!next.name[0] && !next.nat && !net_ip_is_local(next.ip)) return false;
+    next.trust = !next.name[0] && !next.nat ? NET_TRUST_ANY : use_ca ? NET_TRUST_LOCAL_CA : NET_TRUST_ROOTS;
+    pthread_mutex_lock(&inf_lock);
+    inf = next;
+    __atomic_add_fetch(&inf_revision, 1, __ATOMIC_RELEASE);
+    pthread_mutex_unlock(&inf_lock);
     return true;
 }
 
+static bool mk8_infinity_load(void) {
+    const char *ca = getenv("RECOMP_NET_TLS_CA");
+    return mk8_set_endpoint(getenv("RECOMP_INFINITY_SERVER"), getenv("RECOMP_INFINITY_NAME"),
+                            getenv("RECOMP_RUSTENDO_NAT"), ca && *ca);
+}
+
+bool mk8_online_connect(const char *server, const char *name, const char *nat, bool ca) {
+    if (!getenv("MK8_ONLINE_REQUEST") || net_backend() != NET_BACKEND_OURS ||
+        !mk8_set_endpoint(server, name, nat, ca)) return false;
+    __atomic_store_n(&inf_live, true, __ATOMIC_RELEASE);
+    return true;
+}
+
+void mk8_online_disconnect(void) { __atomic_store_n(&inf_live, false, __ATOMIC_RELEASE); }
+
+bool mk8_online_rustendo(void) { return net_backend() == NET_BACKEND_INFINITY && mk8_endpoint()->nat; }
+bool mk8_online_infinity(void) { return net_backend() == NET_BACKEND_INFINITY && !mk8_endpoint()->nat; }
+
 const char *mk8_infinity_name(void) {
-    return net_backend() == NET_BACKEND_INFINITY && inf_name[0] ? inf_name : NULL;
+    if (net_backend() != NET_BACKEND_INFINITY) return NULL;
+    const char *name = mk8_endpoint()->name;
+    return *name ? name : NULL;
 }
 
 void mk8_infinity_out(bool udp, uint32_t *ip, uint16_t *port) {
     if (net_backend() != NET_BACKEND_INFINITY) return;
+    const InfinityEndpoint *endpoint = mk8_endpoint();
     if (!udp) {
-        if (*ip == inf_ip && *port == 443) *port = inf_port;
+        if (*ip == endpoint->ip && *port == 443) *port = endpoint->port;
         return;
     }
+    if (endpoint->nat) return;
     bool second = *ip == MK8_NAT_SECOND;
-    if (!second && *ip != inf_ip) return;
-    if (*port == MK8_NAT_PORT) *port = (uint16_t)(inf_port + (second ? 2 : 0));
-    else if (*port == MK8_NAT_OTHER_PORT) *port = (uint16_t)(inf_port + (second ? 3 : 1));
-    *ip = inf_ip;
+    if (!second && *ip != endpoint->ip) return;
+    if (*port == MK8_NAT_PORT) *port = (uint16_t)(endpoint->port + (second ? 2 : 0));
+    else if (*port == MK8_NAT_OTHER_PORT) *port = (uint16_t)(endpoint->port + (second ? 3 : 1));
+    *ip = endpoint->ip;
 }
 
 void mk8_infinity_in(uint32_t *ip, uint16_t *port, uint8_t *data, size_t size) {
-    if (net_backend() != NET_BACKEND_INFINITY || *ip != inf_ip || *port < inf_port || *port > inf_port + 3) return;
-    int n = *port - inf_port;
+    if (net_backend() != NET_BACKEND_INFINITY) return;
+    const InfinityEndpoint *endpoint = mk8_endpoint();
+    if (endpoint->nat || *ip != endpoint->ip || *port < endpoint->port || *port > endpoint->port + 3) return;
+    int n = *port - endpoint->port;
     *port = n & 1 ? MK8_NAT_OTHER_PORT : MK8_NAT_PORT;
     if (!(n & 2)) return;
     *ip = MK8_NAT_SECOND;

@@ -15,7 +15,7 @@ Para saber o que já funciona e o que fazer em caso de falha, veja as [pendênci
 
 - Concluir uma corrida Steam entre dois PCs com contas diferentes. Testar o convite, a entrada, os resultados e a reconexão à mesma sala (#32). Registrar possíveis conflitos com a DLL da Steam.
 - Repetir o teste de sala de amigos em redes diferentes no Rustendo e no Infinity. Anotar em qual tela a sala aparece e se os dois PCs chegam à corrida.
-- Testar a [rede local](GUIDE.md#lan-play) entre dois PCs. Conferir nomes e Miis na sala (#301). Testar o relay público fora da máquina local separadamente. Com cinco a doze instâncias, medir os efeitos da latência, da perda de pacotes e da reconexão.
+- Repetir em mais PCs a [corrida em LAN entre Windows e Ubuntu](log/steam-multiplayer.md#verificação) da versão em desenvolvimento. Conferir nomes e Miis na sala (#301). Testar o relay público fora da máquina local separadamente. Com cinco a doze instâncias, medir os efeitos da latência, da perda de pacotes e da reconexão.
 
 ## Desempenho e imagem
 

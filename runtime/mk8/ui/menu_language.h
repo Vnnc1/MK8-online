@@ -128,10 +128,13 @@ static inline bool mk8_menu_nextendo(void) {
     const char *enabled = getenv("MK8_NEXTENDO_TEST");
     return enabled && !strcmp(enabled, "1");
 }
-// A Rustendo game runs on the Infinity network base; the launcher sets RECOMP_RUSTENDO_NAT only for it (rustendo.rs).
+// Rustendo shares the network backend with Infinity and can be selected after startup.
+#ifdef __cplusplus
+extern "C"
+#endif
+bool mk8_online_rustendo(void);
 static inline bool mk8_menu_rustendo(void) {
-    const char *nat = getenv("RECOMP_RUSTENDO_NAT");
-    return !mk8_menu_nextendo() && nat && *nat;
+    return !mk8_menu_nextendo() && mk8_online_rustendo();
 }
 // `rustendo` is set only where the text names the service; otherwise Rustendo uses the Infinity text.
 typedef struct { Mk8MenuLabel nextendo, infinity, rustendo; } Mk8OnlineLabel;

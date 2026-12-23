@@ -1,3 +1,4 @@
+mod entry;
 use mk8_build_manager::Manager;
 use mk8_manifest::{load, save, Config, Installation, Result};
 use mk8_session::{
@@ -44,12 +45,23 @@ pub(crate) fn headless_text(text: &str) -> String {
         .join(" ")
 }
 
+#[derive(Clone, Copy, serde::Deserialize, serde::Serialize, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+enum Provider {
+    Infinity,
+    Rustendo,
+}
+
 #[derive(Clone, Copy)]
 struct PendingPlay {
     role: &'static str,
     automatic: bool,
     two_player_guest: bool,
 }
+
+// Steam can spend ten seconds entering the lobby and another ten waiting for its host.
+const ROOM_TIMEOUT: Duration = Duration::from_secs(30);
+type SteamJoin = std::thread::JoinHandle<Result<(SteamRoom, Gateway)>>;
 
 impl PendingPlay {
     fn auto_lan(self) -> Option<&'static str> {
@@ -108,10 +120,14 @@ pub struct App {
     vote: crate::community_vote::Vote,
     /// Which online server answers faster from here (only a suggestion: both stay open).
     latency: crate::server_latency::Latency,
+    provider: Option<Provider>,
+    entry: Option<entry::Entry>,
+    keep_window: Option<Arc<std::sync::atomic::AtomicBool>>,
     /// What Rustendo gave for the game starting now (taken by start_game).
     rustendo_next: Option<crate::rustendo::Session>,
     /// The Infinity server the last game started on.
     infinity_server: Option<String>,
+    rustendo_active: bool,
     mod_import: setup::Setup,
     mod_diagnosis: Option<mod_diagnosis::Job>,
     mod_crash_notice: Option<mod_diagnosis::Notice>,
@@ -122,6 +138,8 @@ pub struct App {
     steam_invites: Vec<(u64, u64)>,
     /// After creating or entering a Steam room: open the game in it as soon as the transport connects.
     pending_play: Option<PendingPlay>,
+    steam_join_job: Option<SteamJoin>,
+    room_deadline: Option<Instant>,
     steam_auto_join: bool,
     steam_integration: bool,
     /// Invite opened in Steam before a first Mii exists; claimed once by the editor.
@@ -243,6 +261,7 @@ impl App {
         }
         let steam_integration = load(&local.join("steam-integration.json")).unwrap_or(true);
         let steam_auto_join = load(&local.join("steam-navigation.json")).unwrap_or(true);
+        let provider = load(&local.join("online-provider.json")).ok();
         let username = load(&local.join("username.json"))
             .ok()
             .filter(|name: &String| valid_username(name))
@@ -296,6 +315,9 @@ impl App {
             resources_detail: String::new(),
             mii_download: Default::default(),
             infinity_server: None,
+            rustendo_active: false,
+            entry: None,
+            keep_window: None,
             mod_import: Default::default(),
             mod_diagnosis: None,
             mod_crash_notice: None,
@@ -303,7 +325,10 @@ impl App {
             fsr_job: None,
             steam_invites: Vec::new(),
             pending_play: None,
+            steam_join_job: None,
+            room_deadline: None,
             steam_auto_join,
+            provider,
             steam_integration,
             steam_join_after_mii: None,
             steam_error: None,
@@ -324,8 +349,14 @@ impl App {
         Ok(name)
     }
 
+    fn joining_server(&self) -> bool {
+        self.infinity.pending() || self.rustendo.pending()
+    }
+
     fn session_busy(&self) -> bool {
-        self.gateway.is_some()
+        self.joining_server()
+            || self.room_deadline.is_some()
+            || self.gateway.is_some()
             || self.host.is_some()
             || self.internet_room.is_some()
             || self.steam_room.is_some()
@@ -356,6 +387,7 @@ impl App {
 
     fn steam_host(&mut self, automatic: bool) -> Result<Value> {
         self.poll_game();
+        self.check_previous_join()?;
         self.check_room_preparation()?;
         if self.session_busy() {
             return Err("Encerre o jogo e a sessão atual antes de criar uma sala.".into());
@@ -374,6 +406,7 @@ impl App {
         self.gateway = Some(gateway);
         self.host = Some(host);
         self.steam_room = Some(room);
+        self.room_deadline = Some(Instant::now() + ROOM_TIMEOUT);
         self.pending_play = Some(PendingPlay {
             role: "host",
             automatic,
@@ -409,29 +442,85 @@ impl App {
             }.into());
         }
         self.prepare_steam_join()?;
-        let identity = self.identity();
-        let (room, gateway) = SteamRoom::join_live(
-            &self.local,
-            lobby,
-            &identity,
-            self.dlc_active()?,
-            &self.pack_active()?,
-        )?;
-        self.steam_invites
-            .retain(|(l, _)| l.to_string() != lobby.trim());
-        self.steam_room = Some(room);
-        self.gateway = Some(gateway);
+        self.begin_steam_join(lobby)?;
         self.pending_play = Some(PendingPlay {
             role: "guest",
             automatic,
             two_player_guest,
         });
-        self.steam_error = None;
-        let _ = fs::write(self.local.join("steam-enabled"), b"1");
         Ok(())
     }
 
+    fn begin_steam_join(&mut self, lobby: &str) -> Result<()> {
+        if lobby.starts_with("MK8S-") {
+            steam::SteamCode::decode(lobby)?;
+        } else if !matches!(
+            lobby
+                .strip_prefix("steam://")
+                .unwrap_or(lobby)
+                .parse::<u64>(),
+            Ok(1..)
+        ) {
+            return Err("Sala inválida.".into());
+        }
+        self.check_previous_join()?;
+        let local = self.local.clone();
+        let lobby = lobby.to_owned();
+        let identity = self.identity();
+        let dlc = self.dlc_active()?;
+        let pack = self.pack_active()?;
+        self.steam_error = None;
+        self.room_deadline = Some(Instant::now() + ROOM_TIMEOUT);
+        self.steam_join_job = Some(std::thread::spawn(move || {
+            SteamRoom::join_live(&local, &lobby, &identity, dlc, &pack)
+        }));
+        Ok(())
+    }
+
+    fn check_previous_join(&mut self) -> Result<()> {
+        self.poll_room_connection();
+        if self.steam_join_job.is_some() {
+            return Err("Aguarde o fim da conexão anterior com a Steam.".into());
+        }
+        Ok(())
+    }
+
+    fn poll_room_connection(&mut self) {
+        // A late Steam result leaves its lobby on drop. Drain it before rejoining that lobby.
+        let result = self.steam_join_job.take_if(|job| job.is_finished());
+        let Some(deadline) = self.room_deadline else {
+            return;
+        };
+        if Instant::now() >= deadline {
+            self.clear_steam_session();
+            self.steam_error = Some("A conexão com a sala expirou. Tente novamente.".into());
+            return;
+        }
+        if let Some(job) = result {
+            let joined = job
+                .join()
+                .unwrap_or_else(|_| Err("A conexão com a sala falhou.".into()));
+            match joined {
+                Ok((room, gateway)) => {
+                    self.steam_invites.retain(|(id, _)| *id != room.lobby_id);
+                    self.steam_room = Some(room);
+                    self.gateway = Some(gateway);
+                    let _ = fs::write(self.local.join("steam-enabled"), b"1");
+                }
+                Err(error) => {
+                    self.clear_steam_session();
+                    self.steam_error = Some(error);
+                    return;
+                }
+            }
+        }
+        if self.gateway.as_ref().is_some_and(|g| g.connected()) {
+            self.room_deadline = None;
+        }
+    }
+
     fn clear_steam_session(&mut self) {
+        self.room_deadline = None;
         self.pending_play = None;
         self.gateway = None;
         self.steam_room = None;
@@ -477,6 +566,7 @@ impl App {
 
     /// Accepted invites, friends' join requests and received invites, from the Steam client.
     fn poll_steam(&mut self) {
+        self.poll_room_connection();
         if !self.steam_integration || self.offline_play {
             steam::take_events();
             return;
@@ -645,13 +735,17 @@ impl App {
         &mut self,
         online: bool,
         play: Option<PendingPlay>,
-        skip_romfs_mods: bool,
+        on_demand: bool,
         infinity: Option<crate::infinity::Seat>,
     ) -> Result<u32> {
         if self.mod_diagnosis.is_some() {
             return Err("Aguarde o diagnóstico de mods RomFS.".into());
         }
-        if (online || infinity.is_some()) && mk8_installer::ctgp::enabled(&self.local)? {
+        if self.joining_server() {
+            return Err("Você já está entrando em um servidor.".into());
+        }
+        let ctgp = mk8_installer::ctgp::enabled(&self.local)?;
+        if (online || infinity.is_some() || self.rustendo_next.is_some()) && ctgp {
             return Err(
                 "O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.".into(),
             );
@@ -702,6 +796,10 @@ impl App {
             None => load(&self.local.join("candidate.json"))?,
         };
         let infinity_server = infinity.as_ref().map(|seat| seat.server.clone());
+        let rustendo_active = self.rustendo_next.is_some();
+        let entry = (on_demand && install.infinity_supported && install.online_entry_supported)
+            .then(|| entry::Entry::new(&self.local))
+            .transpose()?;
         let started = SystemTime::now();
         let incidents = self
             .next_debug
@@ -718,12 +816,13 @@ impl App {
             username: pilot,
             candidate,
             launcher_pid: self.window.as_ref().map(|_| std::process::id()),
+            online_entry: entry.as_ref().map(|e| e.directory.clone()),
             browser_language: self.browser_language.clone(),
             debug_profile: self.next_debug,
             capture: incidents.as_ref().map(|s| s.capture),
             auto_lan: play.and_then(PendingPlay::auto_lan).map(str::to_owned),
             two_player_guest: play.is_some_and(|p| p.two_player_guest),
-            skip_romfs_mods,
+            skip_romfs_mods: false,
             infinity,
             rustendo: self.rustendo_next.take(),
         })?;
@@ -734,10 +833,26 @@ impl App {
         self.game_exit = None;
         self.game = Some(child);
         self.infinity_server = infinity_server;
+        self.rustendo_active = rustendo_active;
+        self.entry = entry;
+        self.keep_entry_window();
         self.game_runtime_pid = Some(runtime_pid);
         self.game_started = Some(started);
         self.mod_crash_notice = None;
         Ok(pid)
+    }
+
+    fn check_account_idle(&self, active: bool) -> Result<()> {
+        if active
+            || (self.game.is_none()
+                && ["infinity-session", "rustendo-session", "online-session"]
+                    .iter()
+                    .any(|p| self.local.join(p).exists())
+                && mk8_build_manager::acquire_game(&self.root, &self.local).is_err())
+        {
+            return Err("Saia da partida online antes de trocar de conta.".into());
+        }
+        Ok(())
     }
 
     /// Why the game can't go online with Infinity now.
@@ -746,9 +861,11 @@ impl App {
         if self.session_busy() {
             return Err("Encerre o jogo e a sessão atual antes de entrar em um servidor.".into());
         }
+        // Another launcher may own this profile. The supervisor repeats this check at launch.
+        drop(mk8_build_manager::acquire_game(&self.root, &self.local)?);
         let install = self.installation().or_else(|| self.candidate());
         if !install.is_some_and(|game| game.infinity_supported) {
-            return Err("Atualize a build do jogo para usar o Infinity.".into());
+            return Err("Atualize a build do jogo para jogar online.".into());
         }
         if mk8_installer::ctgp::enabled(&self.local)? {
             return Err(
@@ -761,6 +878,9 @@ impl App {
 
     /// Starts the game once the server gave a seat.
     fn poll_infinity(&mut self) {
+        if self.entry.is_some() {
+            return;
+        }
         let Some(seat) = self.infinity.seated() else {
             return;
         };
@@ -776,6 +896,9 @@ impl App {
 
     /// Starts the game once Rustendo gave one (see Rustendo::play).
     fn poll_rustendo(&mut self) {
+        if self.entry.is_some() {
+            return;
+        }
         let Some(session) = self.rustendo.take_ready() else {
             return;
         };
@@ -1137,8 +1260,12 @@ impl App {
             self.mod_crash_notice = Some(result);
         }
         if let Some(exit) = self.game.as_mut().and_then(|c| c.try_wait().ok().flatten()) {
-            self.game = None;
             self.game_runtime_pid = None;
+            // Quit to Desktop closes the launcher. Keep serving requests until the seat is released.
+            if !self.close_entry() {
+                return;
+            }
+            self.game = None;
             let started = self.game_started.take();
             if let Some(destination) = quit_destination(self.window.is_some(), exit.code()) {
                 self.finish_game(std::process::ExitStatus::default());
@@ -1164,6 +1291,7 @@ impl App {
                 }
             }
         }
+        self.poll_entry();
     }
 
     fn start_mod_diagnosis(&mut self, mods: Vec<String>) {
@@ -1197,6 +1325,8 @@ impl App {
     }
 
     fn finish_game(&mut self, exit: std::process::ExitStatus) -> String {
+        self.infinity_server = None;
+        self.rustendo_active = false;
         if std::mem::take(&mut self.offline_play) {
             steam::take_events();
         }
@@ -1304,7 +1434,8 @@ impl App {
                 || !game.course_music_supported
                 || (!game.temporal_upscaling_supported
                     || !game.romfs_long_paths_supported
-                    || !game.live_settings_supported)
+                    || !game.live_settings_supported
+                    || !game.online_entry_supported)
                     && !load::<Value>(&self.root.join("prebuilt/host/manifest.json")).is_ok_and(
                         |host| {
                             host["files"]["mk8drecomp.exe"].as_str()
@@ -1398,6 +1529,12 @@ impl App {
         status["gpu_check"] = json!(self.gpu_check.get().cloned().flatten());
         status["steam_join_after_mii"] =
             json!(!self.offline_play && self.steam_join_after_mii.is_some());
+        status["online_provider"] = json!(self.provider);
+        status["online_entry"] = self
+            .entry
+            .as_ref()
+            .map_or(Value::Null, entry::Entry::status);
+        status["session"]["room_connecting"] = json!(self.room_deadline.is_some());
         status["mods_crash"] = json!(crate::romfs_mods::recovery_pending(&self.local));
         status["mod_diagnosing"] = json!(self.mod_diagnosis.is_some());
         status["mod_crash_notice"] = json!(self.mod_crash_notice);
@@ -1772,11 +1909,12 @@ impl App {
                 "text": crate::fsr::install::log_tail(&crate::fsr::data_dir(), 200),
             })),
             ("GET", "/api/status") => {
-                // Polled by every page: a game Rustendo gave starts even when its tab is closed.
+                // A queued join must progress even if the player changes tabs.
+                self.poll_infinity();
                 self.poll_rustendo();
                 Ok(self.status())
             }
-            // `brief` is the Play page: it does not ask for servers without an account.
+            // Only the full view is an explicit request to contact the provider.
             ("GET", "/api/infinity/state" | "/api/infinity/brief") => {
                 self.poll_game();
                 self.poll_infinity();
@@ -1788,6 +1926,15 @@ impl App {
                     .as_ref()
                     .filter(|_| self.game.is_some());
                 status["connected"] = json!(connected);
+                let profile = self
+                    .entry
+                    .as_ref()
+                    .map_or(&self.local, |entry| &entry.directory);
+                if connected.is_some() && profile.join("infinity-session/disconnected").exists() {
+                    status["play_error"] = json!(
+                        "A conexão com o servidor mudou. Saia da partida e conecte-se de novo."
+                    );
+                }
                 Ok(status)
             }
             ("POST", "/api/infinity/server") => {
@@ -1798,9 +1945,12 @@ impl App {
             }
             ("POST", "/api/infinity/play") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
-                self.check_infinity()?;
-                self.infinity
-                    .play(value["endpoint"].as_str().unwrap_or(""))?;
+                self.join_provider(Provider::Infinity, &value)?;
+                Ok(json!({}))
+            }
+            ("POST", "/api/online/cancel") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                self.cancel_entry(value["entry"].as_str())?;
                 Ok(json!({}))
             }
             ("POST", "/api/infinity/leave") => {
@@ -1808,6 +1958,7 @@ impl App {
                 Ok(json!({}))
             }
             ("POST", "/api/infinity/login") => {
+                self.check_account_idle(self.infinity_server.is_some())?;
                 self.infinity.login(self.window.is_some())?;
                 Ok(json!({}))
             }
@@ -1828,15 +1979,19 @@ impl App {
                 Ok(json!({}))
             }
             ("POST", "/api/infinity/logout") => {
+                self.check_account_idle(self.infinity_server.is_some())?;
                 self.infinity.logout()?;
                 Ok(json!({}))
             }
             ("GET", "/api/rustendo/state") => {
                 self.poll_game();
                 self.poll_rustendo();
-                Ok(self.rustendo.status())
+                let mut status = self.rustendo.status();
+                status["connected"] = json!(self.rustendo_active);
+                Ok(status)
             }
             ("POST", "/api/rustendo/login") => {
+                self.check_account_idle(self.rustendo_active)?;
                 self.rustendo.login(self.window.is_some())?;
                 Ok(json!({}))
             }
@@ -1849,10 +2004,19 @@ impl App {
                 Ok(json!({}))
             }
             ("POST", "/api/rustendo/logout") => {
+                self.check_account_idle(self.rustendo_active)?;
                 self.rustendo.logout()?;
                 Ok(json!({}))
             }
             ("GET", "/api/servers/latency") => Ok(self.latency.status()),
+            ("POST", "/api/servers/provider") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                let provider: Provider = serde_json::from_value(value["provider"].clone())
+                    .map_err(|_| "Opção inválida.")?;
+                save(&self.local.join("online-provider.json"), &provider)?;
+                self.provider = Some(provider);
+                Ok(json!({}))
+            }
             ("POST", "/api/servers/advised") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
                 self.latency.advised(value["best"].as_str().unwrap_or(""))?;
@@ -1872,8 +2036,12 @@ impl App {
                 Ok(self.vote.status())
             }
             ("POST", "/api/rustendo/play") => {
-                self.check_infinity()?; // (Rustendo plays through the runtime's Infinity network base)
-                self.rustendo.play();
+                let value: Value = if body.is_empty() {
+                    json!({})
+                } else {
+                    serde_json::from_str(body).map_err(|e| e.to_string())?
+                };
+                self.join_provider(Provider::Rustendo, &value)?;
                 Ok(json!({}))
             }
             ("GET", "/api/config") => Ok(serde_json::to_value(&self.config).unwrap()),
@@ -2227,7 +2395,7 @@ impl App {
             }
             ("POST", "/api/session/discover") => Ok(json!(discover(&self.identity())?)),
             ("POST", "/api/session/host") => {
-                if self.gateway.is_some() || self.host.is_some() || self.game.is_some() {
+                if self.session_busy() {
                     return Err("Encerre a sessão atual antes de criar outra.".into());
                 }
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
@@ -2257,12 +2425,7 @@ impl App {
                 )
             }
             ("POST", "/api/session/host-internet") => {
-                if self.gateway.is_some()
-                    || self.host.is_some()
-                    || self.internet_room.is_some()
-                    || self.steam_room.is_some()
-                    || self.game.is_some()
-                {
+                if self.session_busy() {
                     return Err("Encerre o jogo e a sessão atual antes de criar uma sala.".into());
                 }
                 if relay::url().is_some() {
@@ -2371,13 +2534,7 @@ impl App {
                     _ => return Err("Escolha 1 ou 2 jogadores neste PC.".into()),
                 };
                 self.steam_join(&lobby, two_player_guest)?;
-                Ok(
-                    json!({"message": if self.pending_play.is_some_and(|play| play.automatic) {
-                        "Conectado pela Steam. Escolha a sala do anfitrião na lista LAN."
-                    } else {
-                        "Conectado pela Steam. No jogo, escolha seu Mii e abra LAN Play → Lobby para entrar na sala do amigo."
-                    }}),
-                )
+                Ok(json!({"message":"Conectando à sala…"}))
             }
             ("POST", "/api/steam/dismiss") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
@@ -2409,11 +2566,7 @@ impl App {
                 )
             }
             ("POST", "/api/session/join") => {
-                if self.gateway.is_some()
-                    || self.host.is_some()
-                    || self.steam_room.is_some()
-                    || self.game.is_some()
-                {
+                if self.session_busy() {
                     return Err("Encerre a sessão atual antes de entrar em outra.".into());
                 }
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
@@ -2426,18 +2579,8 @@ impl App {
                     if !self.steam_integration {
                         return Err(STEAM_DISABLED.into());
                     }
-                    let (room, gateway) = SteamRoom::join_live(
-                        &self.local,
-                        text,
-                        &identity,
-                        self.dlc_active()?,
-                        &self.pack_active()?,
-                    )?;
-                    self.steam_room = Some(room);
-                    self.gateway = Some(gateway);
-                    return Ok(
-                        json!({"message":"Conectado via Steam Relay! Use Jogar na sala para entrar no lobby."}),
-                    );
+                    self.begin_steam_join(text)?;
+                    return Ok(json!({"message":"Conectando à sala…"}));
                 }
                 if text.starts_with("MK8P-") {
                     let ticket = RoomTicket::decode(text)?;
@@ -2459,10 +2602,7 @@ impl App {
                 if self.game.is_some() {
                     return Err("Feche o jogo antes de encerrar seu transporte.".into());
                 }
-                self.gateway = None;
-                self.host = None;
-                self.steam_room = None;
-                self.pending_play = None;
+                self.clear_steam_session();
                 if let Some(room) = self.internet_room.take() {
                     room.close().map_err(|_| {
                         "Sessão local encerrada. O relay não confirmou o fechamento da sala."
@@ -2558,7 +2698,7 @@ impl App {
             ("POST", "/api/steam-integration") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
                 let enabled = value["enabled"].as_bool().ok_or("Opção inválida.")?;
-                if !enabled && self.steam_room.is_some() {
+                if !enabled && (self.steam_room.is_some() || self.room_deadline.is_some()) {
                     return Err("Saia da sala da Steam antes de desativar a integração.".into());
                 }
                 save(&self.local.join("steam-integration.json"), &enabled)?;
@@ -2611,24 +2751,20 @@ impl App {
                 let startup = value["startup"].as_str();
                 let ctgp = mk8_installer::ctgp::enabled(&self.local)?;
                 let offline = startup == Some("offline") || (ctgp && startup == Some("auto"));
-                if offline && self.session_busy() {
-                    return Err("Feche o jogo e encerre a sala antes de jogar offline.".into());
-                }
                 let dlc = self.dlc_active()?;
-                // Infinity starts through /api/infinity/play; here the game is local or a Steam/LAN room.
+                // A connected room wins. Only the normal local Play action can connect in-game.
                 let online = match startup {
-                    Some("auto" | "offline") => false,
+                    Some("auto") => !offline && self.gateway.is_some(),
+                    Some("offline") => false,
                     None => value["online"].as_bool().unwrap_or(false),
                     Some(_) => return Err("Modo de início inválido.".into()),
                 };
-                self.start_game(online, None, false, None)?;
-                self.offline_play = offline || ctgp;
-                if self.steam_integration && startup == Some("auto") && !offline {
-                    self.steam_retry = Some(Instant::now());
-                    if steam::connect_existing(&self.local) {
-                        let _ = fs::write(self.local.join("steam-enabled"), b"1");
-                    }
+                if self.pending_play.is_some() || (!online && self.session_busy()) {
+                    return Err("Feche o jogo e encerre a sala antes de jogar offline.".into());
                 }
+                let on_demand = startup == Some("auto") && !offline && !online;
+                self.start_game(online, None, on_demand, None)?;
+                self.offline_play = offline || ctgp;
                 let message = match (ctgp, dlc) {
                     (true, true) => "Iniciando o jogo com CTGP Deluxe e DLC ativado. Aguarde…",
                     (true, false) => "Iniciando o jogo com CTGP Deluxe e DLC desativado. Aguarde…",
@@ -3000,11 +3136,20 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     let mut gamebanana = crate::gamebanana::Browser::default();
     loop {
         // A minimized webview may stop requesting status while the game is running.
-        let mut req = if app.window.is_some() && app.game.is_some() {
+        let mut req = if app.room_deadline.is_some()
+            || app.steam_join_job.is_some()
+            || app.entry.is_some()
+            || app.window.is_some() && app.game.is_some()
+        {
             match server.recv_timeout(Duration::from_millis(250)) {
                 Ok(Some(req)) => req,
                 Ok(None) => {
                     app.poll_game();
+                    if app.room_deadline.is_some() {
+                        app.poll_steam();
+                    } else if app.steam_join_job.is_some() {
+                        app.poll_room_connection();
+                    }
                     continue;
                 }
                 Err(_) => break,
@@ -3909,6 +4054,48 @@ mod tests {
     }
 
     #[test]
+    fn a_canceled_or_expired_steam_join_cannot_launch_later() {
+        let root = std::env::temp_dir().join(format!("mk8-slow-join-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        for cancel in [true, false] {
+            let (reply, delayed) = std::sync::mpsc::channel();
+            app.steam_join_job = Some(std::thread::spawn(move || {
+                delayed.recv_timeout(Duration::from_secs(5)).unwrap();
+                Err("late answer".into())
+            }));
+            app.pending_play = Some(PendingPlay {
+                role: "guest",
+                automatic: true,
+                two_player_guest: false,
+            });
+            app.room_deadline = Some(Instant::now() + ROOM_TIMEOUT);
+            app.poll_room_connection();
+            assert!(app.session_busy());
+            if cancel {
+                app.handle(&Method::Post, "/api/session/stop", "{}")
+                    .unwrap();
+            } else {
+                app.room_deadline = Some(Instant::now());
+                app.poll_room_connection();
+                assert!(app.steam_error.as_deref().unwrap().contains("expirou"));
+            }
+            assert!(!app.session_busy() && app.pending_play.is_none());
+            assert!(app.check_previous_join().is_err());
+            reply.send(()).unwrap();
+            let until = Instant::now() + Duration::from_secs(2);
+            while app.check_previous_join().is_err() {
+                assert!(Instant::now() < until);
+                std::thread::yield_now();
+            }
+            assert!(!app.session_busy());
+            assert_ne!(app.steam_error.as_deref(), Some("late answer"));
+        }
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn closed_game_and_idle_guest_release_steam_workers_before_next_join() {
         let root = std::env::temp_dir().join(format!("mk8-rejoin-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
@@ -4354,6 +4541,7 @@ mod tests {
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
             infinity_supported: false,
+            online_entry_supported: false,
             live_settings_supported: false,
             menu_themes_supported: false,
             menu_light_themes_supported: false,

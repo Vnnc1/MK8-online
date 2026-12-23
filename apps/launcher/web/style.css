@@ -350,19 +350,6 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 }
 .play-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .7rem; }
 .play-actions .hint, .play-actions .field-error { flex-basis: 100%; text-align: center; }
-.play-server { flex-basis: 100%; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
-.play-server[hidden] { display: none; }
-/* Which online server Start game enters: both always one click away (the Online tab keeps the accounts). */
-.play-network { flex-basis: 100%; display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; }
-.play-network[hidden] { display: none; }
-#play .play-network button { display: inline-flex; align-items: center; gap: .45rem; min-width: 11rem; padding: .5rem .9rem; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--muted); }
-#play .play-network button:hover { border-color: var(--accent); color: var(--text); }
-#play .play-network button[aria-checked="true"] { border-color: var(--accent); background: var(--surface-2); color: var(--text); box-shadow: 0 0 0 1px var(--accent) inset; }
-.play-network img { border-radius: 50%; }
-.play-network-name { font-weight: 700; }
-.play-network-ms { margin-inline-start: auto; color: var(--muted); font-size: .75rem; white-space: nowrap; }
-.play-network-ms.best { color: var(--accent); font-weight: 700; }
-.play-server span { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
 #play button {
   background: var(--surface-2);
   min-height: 40px;
@@ -370,26 +357,17 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 }
 #play button.primary { background: var(--accent); }
 #play button:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
-.play-split {
-  --play-arrow-width: 4.25rem;
+.play-launch {
   position: relative;
-  z-index: 2;
   width: min(100%, 26.25rem);
   container-type: inline-size;
-}
-.play-launch {
-  --play-height: clamp(40px, (100cqi - var(--play-arrow-width) - 2 * var(--play-bevel)) / 4.2, 74px);
-  position: relative;
   isolation: isolate;
-  z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--play-arrow-width);
   background: var(--play-gradient);
   clip-path: var(--play-hex);
 }
-.play-split:not([aria-busy=true]) .play-launch:has(#play-main:disabled) { opacity: .4; }
-.play-split[data-running=true] .play-launch { grid-template-columns: 1fr; }
-.play-split[aria-busy=true] #play-main { cursor: progress; opacity: .78; }
+.play-launch:not([aria-busy=true]):has(#play-main:disabled) { opacity: .4; }
+.play-launch[aria-busy=true] #play-main { cursor: progress; opacity: .78; }
 #play #play-main:active:not(:disabled) { background: #eef6ff45; }
 .play-launch::after {
   content: "";
@@ -405,15 +383,16 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
     calc(100% - var(--play-bevel) - 1px) 2px, calc(var(--play-bevel) + 1px) 2px);
   opacity: 0;
 }
-.play-launch:has(> button:is(:hover:not(:disabled), :focus-visible), #play-options[aria-expanded="true"])::after { opacity: 1; }
+.play-launch:has(> button:is(:hover:not(:disabled), :focus-visible))::after { opacity: 1; }
 #play .play-launch > button {
   border-radius: 0;
+  --play-height: clamp(40px, (100cqi - 2 * var(--play-bevel)) / 4.9, 74px);
   height: var(--play-height);
   border: 0;
   background: transparent;
   color: var(--accent-ink);
 }
-#play .play-launch > button:is(:hover:not(:disabled), :focus-visible), #play #play-options[aria-expanded="true"] {
+#play .play-launch > button:is(:hover:not(:disabled), :focus-visible) {
   background: #eef6ff24;
   outline: none;
   filter: none;
@@ -423,26 +402,6 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
   font: 700 calc(var(--play-height) * .4) / 1 "Orbitron", var(--heading);
   text-transform: uppercase;
   white-space: nowrap;
-}
-#play #play-options {
-  padding-inline: .5rem;
-  border-inline-start: 1px solid #10122360;
-  display: grid;
-  place-items: center;
-}
-#play-options-panel {
-  position: absolute;
-  inset: 100% var(--play-arrow-width) auto var(--play-bevel);
-  filter: drop-shadow(0 8px 10px #080913a8);
-  animation: play-options-slide 160ms ease-out both;
-}
-@keyframes play-options-slide {
-  from { transform: translateY(-.65rem); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-#play #play-offline {
-  width: 100%;
-  min-height: 44px;
 }
 .missing-field:invalid { outline: 2px solid var(--bad); outline-offset: 1px; }
 .play-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -470,7 +429,7 @@ main > #play { flex: 1 0 auto; position: relative; isolation: isolate; }
 }
 .play-shortcuts span { display: block; font: 650 1rem var(--heading); }
 .play-shortcuts small { display: block; color: var(--muted); margin-top: .15rem; font-weight: 400; }
-.play-shortcuts, #play :is(#play-saves-panel, #play-language-panel, #play-content-panel), .online-panel {
+.play-shortcuts, #play :is(#play-saves-panel, #play-language-panel, #play-content-panel), .online-panel, #online-choice {
   width: min(100%, 54rem);
   margin-inline: auto;
 }
@@ -756,8 +715,9 @@ main > #support > footer { text-align: center; color: var(--muted); font-size: 0
 .service-badge { flex:none; display:inline-block; padding:.1rem .4rem; border:1px solid var(--accent); border-radius:999px; color:var(--accent); font-size:.65rem; font-weight:700; letter-spacing:.06em; line-height:1.2; }
 .beta-note { margin:0 0 .4rem; padding:.55rem .75rem; border:1px solid var(--accent); border-radius:var(--control-radius); font-size:.9rem; }
 .beta-note strong { margin-inline-end:.4rem; color:var(--accent); letter-spacing:.06em; }
-.play-beta { max-width:34rem; margin:.35rem auto 0; text-align:center; }
-.play-beta .service-badge { margin-inline-end:.35rem; vertical-align:.1em; }
+#online-choice { margin-top: 0; padding: .85rem 1rem; background: var(--surface-2); border-radius: var(--control-radius); }
+#online-choice[hidden] { display: none; }
+#online-prompt { flex: 1 1 16rem; margin: 0; overflow-wrap: anywhere; }
 .online-panel { display: grid; gap: 1.15rem; padding-inline: clamp(.6rem, 1.6vw, 1.15rem); }
 .online-block + .online-block { padding-top: 1.15rem; border-top: 1px solid var(--line); }
 .online-block h2 { margin-bottom: .4rem; }
@@ -818,7 +778,7 @@ dialog#online-notice.online-notice { width:min(40rem, 94vw); max-height:92vh; ov
 .server-advice { margin:0 0 .6rem; padding:.55rem .75rem; border:1px solid var(--accent); border-radius:var(--control-radius); }
 .server-advice p { margin:0; }
 .server-advice strong { margin-inline-end:.4rem; color:var(--accent); }
-#server-advice-text span + span, #online-notice-advice span + span { margin-inline-start:.3rem; }
+#server-advice-text span + span { margin-inline-start:.3rem; }
 
 .play-spark {
   position: absolute;

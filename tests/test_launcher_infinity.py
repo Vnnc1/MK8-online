@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.parse
 from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,6 +18,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 DEVICE_KEY = "d.0a0a0a0a." + "1b" * 16
 TOOLS = Path(os.environ.get("MK8_NATIVE_TOOLS") or ROOT / "local/native-tools")
+LAUNCHER = os.environ.get("MK8_LAUNCHER_EXE", str(ROOT / "target/release/Launcher.exe"))
 # Stands in for the game: says what it was told, then runs until the test ends it.
 GAME = """
 use std::{env, fs, path::Path, thread, time::Duration};
@@ -25,7 +27,8 @@ fn main() {
         "RECOMP_NET_ID_TOKEN_FILE", "RECOMP_INFINITY_FRIENDS", "RECOMP_INFINITY_SHOWN",
         "RECOMP_INFINITY_STATUS", "RECOMP_INFINITY_RACE", "SteamAppId", "SteamGameId",
         "ENABLE_VK_LAYER_VALVE_steam_fossilize_1", "DISABLE_VK_LAYER_VALVE_steam_fossilize_1",
-        "MK8_STEAM_INPUT"];
+        "MK8_STEAM_INPUT", "LARECOMP_LAN_RELAY", "LARECOMP_LAN_ROOM", "LARECOMP_LAN_SLOT",
+        "MK8_ONLINE_PROMPT", "MK8_ONLINE_REQUEST", "MK8_ONLINE_REPLY"];
     let told: Vec<_> = keys.iter().map(|k| env::var(k).unwrap_or_default()).collect();
     fs::write("told.tmp", told.join("\n")).unwrap();
     fs::rename("told.tmp", "told.txt").unwrap();
@@ -52,6 +55,11 @@ class FakeInfinity(ThreadingHTTPServer):
         self.shown = []  # what the friends on the server show
         self.rooms = None  # the rooms the server lists; an older one does not
         self.ends = False  # the sign-in is over
+        self.delay = None
+        self.refreshes = []
+        self.received = threading.Event()
+        self.reply = threading.Event()
+        self.lobby = {"lobbyEndpoint": "127.0.0.1:44300", "lobbyCa": "a certificate"}
 
     def view(self):
         seat = {"sessionId": self.seat, "nextPollMs": 1000, "state": "queued" if self.line else "seated"}
@@ -66,6 +74,9 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def answer(self, status, body=None):
+        if self.path == self.server.delay:
+            self.server.received.set()
+            self.server.reply.wait(8)
         data = b"" if body is None else json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(data)))
@@ -77,16 +88,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         fake = self.server
+        if self.path == "/api/me":
+            return self.answer(200, {"username": "TestPilot"})
+        if self.path == "/api/nex-token":
+            return self.answer(200, {"nex_token": "local.ticket"})
+        if self.path.startswith("/api/developers/network-config"):
+            return self.answer(200, {"ca_pem": "test certificate"})
         if self.path == "/identity/v1/friends":
             if fake.ends:
                 fake.ends, fake.signed_in = False, False  # the sign-in it ended is free again
                 return self.refuse(401, "PRESENCE_NOT_FOUND")
             return self.answer(200, {"friends": fake.friends, "incoming": [], "outgoing": []})
         if self.path == "/seat/v1/status":
-            return self.answer(200, {"lobbyEndpoint": "127.0.0.1:44300", "lobbyCa": "a certificate"})
+            return self.answer(200, fake.lobby)
         if self.path.startswith("/seat/v1/sessions/"):
             known = self.path.endswith(f"/{fake.seat}") and self.headers["Authorization"] == f"Bearer key{fake.seat}"
             return self.answer(200, fake.view()) if known else self.refuse(404, "SESSION_NOT_FOUND")
+        if self.path.endswith("/listings"):
+            fake.calls.append(("listings", None))
         self.answer(200, {"kind": "server", "items": fake.servers})
 
     def do_DELETE(self):
@@ -107,6 +126,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         fake = self.server
+        if self.path == "/api/oauth/token":
+            form = urllib.parse.parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
+            if "refresh_token" in form:
+                fake.refreshes.append(form["refresh_token"][0])
+            return self.answer(200, {"access_token": "test", "refresh_token": f"local{len(fake.refreshes)}"})
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         path = self.path.removeprefix("/identity/v1/")
         fake.calls.append((path, body))
@@ -161,17 +185,20 @@ class InfinityTests(unittest.TestCase):
         self.addCleanup(self.fake.server_close)
         self.addCleanup(self.fake.shutdown)
 
-    def launcher(self, name="a"):
+    def launcher(self, name="a", online=True):
         """A launcher of its own, with the account store shared by all of this test, on its Online page."""
         folder = self.folder / name
+        folder.mkdir(exist_ok=True)
+        (folder / "steam-integration.json").write_text("false")
         env = dict(os.environ)
         env.update(MK8_INFINITY_ACCOUNTS=self.fake.url, MK8_INFINITY_DIRECTORY=self.fake.url,
+                   MK8_RUSTENDO_API=self.fake.url,
                    MK8_INFINITY_STORE=str(self.folder / "store"),
                    # What a Steam room leaves in the launcher.
                    SteamAppId="480", SteamGameId="480", ENABLE_VK_LAYER_VALVE_steam_fossilize_1="1")
-        process = subprocess.Popen(
-            [os.environ.get("MK8_LAUNCHER_EXE", str(ROOT / "target/release/Launcher.exe")),
-             "--headless", "--data-dir", str(folder)], env=env,
+        (folder / "launcher.json").unlink(missing_ok=True)
+        process = self.process = subprocess.Popen(
+            [LAUNCHER, "--headless", "--data-dir", str(folder)], env=env,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
         self.addCleanup(process.wait, timeout=10)
@@ -186,6 +213,8 @@ class InfinityTests(unittest.TestCase):
         self.addCleanup(page.close)
         page.goto(self.url)
         self.page = page
+        if not online:
+            return page
         page.locator('[data-tab="session"]').click()
         # Online opens on Steam: Infinity asks nothing of its services until it is chosen.
         expect(page.locator("#online-steam")).to_have_attribute("aria-pressed", "true")
@@ -231,9 +260,7 @@ class InfinityTests(unittest.TestCase):
         name.fill("Kart_1")
         page.locator("#infinity-create").click()
         expect(profile).to_have_text("Playing as: Kart_1")
-        # Back on the Play page, with the official server selected.
-        expect(page.locator("#play")).to_be_visible()
-        page.locator('[data-tab="session"]').click()
+        expect(page.locator("#session")).to_be_visible()
         expect(page.locator("#infinity-official-servers li")).to_have_text(["Official3/50Selected server"])
         expect(page.locator("#infinity-error")).to_be_hidden()
         expect(page.locator("#infinity-login")).to_be_hidden()
@@ -298,6 +325,76 @@ class InfinityTests(unittest.TestCase):
         page.wait_for_timeout(2500)
         self.assertFalse((self.folder / "store/accounts.dat").exists())
 
+    def restart(self, online=True):
+        self.page.close()
+        self.process.terminate()
+        self.process.wait(timeout=10)
+        return self.launcher(online=online)
+
+    def rustendo_login(self, page):
+        self.assertTrue(self.post(page, "/api/rustendo/login", {})["ok"])
+        url = page.evaluate("api('rustendo/state')")["url"]
+        self.assertTrue(url.startswith(self.fake.url + "/"))
+        fields = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        callback = fields["redirect_uri"][0]
+        self.assertEqual(callback, "http://127.0.0.1:47823/callback")
+        self.assertTrue(page.request.get(callback, params={"code": "fixture", "state": fields["state"][0]}).ok)
+        if not self.fake.delay:
+            self.wait(lambda: page.evaluate("api('rustendo/state')")["signed_in"])
+
+    def test_saved_account_stays_local_until_online_is_requested(self):
+        self.fake.sign_in = {"state": "done", "name": "Kart_1", "deviceKey": DEVICE_KEY}
+        page = self.launcher()
+        page.locator("#infinity-login").click()
+        self.wait(lambda: page.evaluate("api('infinity/state')")["verified"])
+        self.fake.calls.clear()
+        page = self.restart(online=False)
+        page.locator('[data-tab="play"]').click()
+        self.assertEqual(page.evaluate("api('infinity/brief')")["name"], "Kart_1")
+        page.wait_for_timeout(2500)
+        for path in ("presence", "listings", "tokens", "/seat/v1/sessions"):
+            self.assertEqual(self.fake.called(path), [], path)
+        page.locator('[data-tab="session"]').click()
+        page.locator("#online-infinity").click()
+        self.wait(lambda: self.fake.called("presence") and self.fake.called("listings"))
+
+    def test_canceled_infinity_name_is_not_saved(self):
+        self.fake.sign_in = {"state": "choose", "suggested": "Pilot"}
+        self.fake.delay = "/identity/v1/discord/oauth/finish"
+        page = self.launcher()
+        page.locator("#infinity-login").click()
+        expect(page.locator("#infinity-name")).to_have_value("Pilot")
+        page.locator("#infinity-create").click()
+        self.assertTrue(self.fake.received.wait(5))
+        self.assertTrue(self.post(page, "/api/infinity/cancel", {})["ok"])
+        self.fake.reply.set()
+        page.wait_for_timeout(500)
+        self.assertIsNone(self.restart().evaluate("api('infinity/state')")["name"])
+
+    def test_canceled_rustendo_login_is_not_saved(self):
+        self.fake.delay = "/api/me"
+        page = self.launcher()
+        self.rustendo_login(page)
+        self.assertTrue(self.fake.received.wait(5))
+        self.assertTrue(self.post(page, "/api/rustendo/cancel", {})["ok"])
+        self.fake.reply.set()
+        page.wait_for_timeout(500)
+        self.assertFalse(self.restart().evaluate("api('rustendo/state')")["signed_in"])
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_logout_during_rustendo_refresh_survives_restart(self):
+        page = self.launcher()
+        self.assertTrue(self.post(page, "/api/mii/create", {"name": "Pilot", "color": 0, "gender": 0})["ok"])
+        self.build(self.folder / "a", infinity=True)
+        self.rustendo_login(page)
+        self.fake.delay = "/api/oauth/token"
+        self.assertTrue(self.post(page, "/api/rustendo/play", {})["ok"])
+        self.assertTrue(self.fake.received.wait(5))
+        self.assertTrue(self.post(page, "/api/rustendo/logout", {})["ok"])
+        self.fake.reply.set()
+        page.wait_for_timeout(500)
+        self.assertFalse(self.restart().evaluate("api('rustendo/state')")["signed_in"])
+
     def build(self, folder, infinity=False):
         """A prepared game that is only the stand-in."""
         source, game = self.folder / "game.rs", self.folder / "game.exe"
@@ -308,16 +405,23 @@ class InfinityTests(unittest.TestCase):
         record = lambda p: {"path": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "bytes": p.stat().st_size}
         files = {key: record(dummy) for key in ("npdm", "main", "sdk", "subsdk0", "gamelib")}
         libraries = [TOOLS / "deps/packages/ucrt64/bin" / name for name in ("vulkan-1.dll", "SDL3.dll")]
-        if not all(library.is_file() for library in libraries):
+        software = os.environ.get("MK8_TEST_VULKAN_DLL")
+        if not software and not all(library.is_file() for library in libraries):
             self.skipTest("Prepared SDL/Vulkan required for launch preflight")
         for library in [*(TOOLS / "deps/dlls").glob("*.dll"), *libraries]:
-            shutil.copyfile(library, self.folder / library.name)
+            source = software if software and library.name == "vulkan-1.dll" else library
+            shutil.copyfile(source, self.folder / library.name)
             files[library.name] = record(self.folder / library.name)
+        if software:
+            # Report a bad test driver here instead of timing out waiting for the game to start.
+            probe = subprocess.run([LAUNCHER, "--check-vulkan", str(self.folder)],
+                                   capture_output=True, timeout=25, creationflags=subprocess.CREATE_NO_WINDOW)
+            self.assertEqual(probe.returncode, 0, probe.stderr.decode(errors="replace"))
         (folder / "game/extracted/romfs").mkdir(parents=True)
         (folder / "candidate.json").write_text(json.dumps({
             "schema": 2, "identity": "fixture", "profile": "mk8d-smm2-experimental", "gameplay_verified": False,
             "menu_themes_supported": True, "menu_light_themes_supported": True, "native_menu_palettes": True,
-            "infinity_supported": infinity,
+            "infinity_supported": infinity, "online_entry_supported": infinity,
             "executable": record(game), "files": files, "data_root": str(folder / "game"), "shader_root": str(folder)}))
         # Built by this launcher: a build from another version is refused and locks the other tabs.
         version = self.page.evaluate("api('status')")["version"]
@@ -329,8 +433,242 @@ class InfinityTests(unittest.TestCase):
             self.assertLess(time.monotonic(), until)
             time.sleep(0.05)
 
+    def ready(self):
+        self.fake.servers = [{"name": "Test", "endpoint": self.fake.url, "identity": self.fake.url,
+                              "capacity": 50, "official": True}]
+        self.fake.sign_in = {"state": "done", "name": "Kart_1", "deviceKey": DEVICE_KEY}
+        page = self.launcher()
+        self.assertTrue(self.post(page, "/api/mii/create", {"name": "Pilot", "color": 0, "gender": 0})["ok"])
+        folder = self.folder / "a"
+        self.build(folder, infinity=True)
+        page.locator("#infinity-login").click()
+        self.wait(lambda: page.evaluate("api('infinity/state')")["selected"])
+        return page
+
+    def local_game(self, page):
+        folder = self.folder / "a"
+        page.locator('[data-tab="play"]').click()
+        start = page.locator("#play-main")
+        expect(start).to_be_enabled()
+        start.press("Enter")
+        def finish():
+            (folder / "user-no-mii/finish").touch()
+            self.wait(lambda: not page.evaluate("api('status')")["game_pid"])
+        self.addCleanup(finish)
+        told = folder / "user-no-mii/told.txt"
+        self.wait(told.exists)
+        settings = told.read_text().splitlines()
+        self.assertEqual(settings[:3], ["ours", "", ""])
+        # A previous Steam room must not label this game as Spacewar. Keep Steam Input.
+        self.assertEqual(settings[9:14], ["", "", "", "1", "1"])
+        request, answer = map(Path, settings[-2:])
+        self.assertEqual(Path(settings[-3]), request.parent / "prompt")
+        self.assertEqual(request.parent, answer.parent)
+        # The launcher expands Windows short names such as RUNNER~1 in the data directory.
+        self.assertEqual(request.parent.parent, folder.resolve() / "online-session")
+        self.assertFalse(request.exists())
+        return request, answer, page.evaluate("api('status')")["game_pid"]
+
     @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
-    def test_play_on_infinity_is_its_own_button(self):
+    def test_native_queue_cancel_retry_and_disconnect_keep_the_game(self):
+        page = self.ready()
+        self.fake.line = 3
+        request, answer, pid = self.local_game(page)
+        self.assertEqual(self.fake.seats, 0)
+        request.write_bytes(b"17\n")
+        self.wait(lambda: self.fake.seats == 1)
+        self.assertFalse(answer.exists())
+        self.assertFalse((request.parent / "prompt").exists())
+        self.assertFalse(self.post(page, "/api/online/cancel", {"entry": "16"})["ok"])
+        request.unlink()  # Native B
+        self.wait(lambda: self.fake.called("DELETE /seat/v1/sessions/seat1"))
+        self.fake.line = 0
+        self.fake.delay = "/identity/v1/friends"
+        request.write_bytes(b"18\n")
+        try:
+            self.wait(answer.exists)
+            self.wait(self.fake.received.is_set)
+            # The first in-game notice must identify the account even if the friends list is slow.
+            self.assertEqual((request.parent / "infinity-session/status").read_text(), "player\tKart_1\n")
+        finally:
+            self.fake.reply.set()
+        self.assertEqual(answer.read_text().split(), ["18", "127.0.0.1:44300", "127.0.0.1", "-", "1"])
+        ticket = request.parent / "infinity-session/ticket"
+        self.assertEqual(ticket.read_text(), "ticket.seat2")
+        self.assertFalse(self.post(page, "/api/infinity/logout", {})["ok"])
+        request.unlink()
+        self.wait(lambda: not ticket.exists())
+        self.assertTrue(self.fake.called("DELETE /seat/v1/sessions/seat2"))
+        self.assertTrue(self.post(page, "/api/infinity/logout", {})["ok"])
+        self.assertEqual(page.evaluate("api('status')")["game_pid"], pid)
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_another_data_folder_cannot_sign_out_an_active_infinity_game(self):
+        page = self.ready()
+        request, answer, pid = self.local_game(page)
+        request.write_bytes(b"55\n")
+        self.wait(answer.exists)
+        other = self.launcher("other", online=False)
+        self.assertEqual(other.evaluate("api('infinity/brief')")["name"], "Kart_1")
+        self.assertFalse(self.post(other, "/api/infinity/logout", {})["ok"])
+        self.assertEqual(page.evaluate("api('infinity/brief')")["name"], "Kart_1")
+        request.unlink()
+        self.wait(lambda: not (request.parent / "infinity-session").exists())
+        self.assertTrue(self.post(other, "/api/infinity/logout", {})["ok"])
+        self.assertIsNone(page.evaluate("api('infinity/brief')")["name"])
+        self.assertEqual(page.evaluate("api('status')")["game_pid"], pid)
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_native_request_signed_out_and_rustendo_refresh_cancel(self):
+        page = self.launcher()
+        self.assertTrue(self.post(page, "/api/mii/create", {"name": "Pilot", "color": 0, "gender": 0})["ok"])
+        self.build(self.folder / "a", infinity=True)
+        request, answer, pid = self.local_game(page)
+        request.write_bytes(b"123\n")
+        self.wait(lambda: (page.evaluate("api('status')")["online_entry"] or {}).get("stage") == "choose")
+        self.assertEqual((request.parent / "prompt").read_text(), "123\n")
+        expect(page.locator("#online-infinity-panel")).to_be_visible()
+        expect(page.locator("#online-connect")).to_be_hidden()
+        page.locator("#online-cancel").click()
+        expect(page.locator("#play")).to_be_visible()
+        self.assertEqual(answer.read_text(), "123 cancel\n")
+        request.unlink()
+        self.rustendo_login(page)
+        self.fake.delay = "/api/oauth/token"
+        request.write_bytes(b"124\n")
+        self.assertTrue(self.fake.received.wait(5))
+        self.assertFalse(self.post(page, "/api/rustendo/play", {"entry": "123"})["ok"])
+        request.unlink()
+        self.wait(lambda: page.evaluate("api('status')")["online_entry"] is None)
+        self.fake.reply.set()
+        page.wait_for_timeout(500)
+        self.assertEqual(answer.read_text(), "123 cancel\n")
+        self.assertTrue(page.evaluate("api('rustendo/state')")["signed_in"])
+        request.write_bytes(b"125\n")
+        self.wait(lambda: answer.read_text().startswith("125 "))
+        self.assertEqual(answer.read_text(), "125 127.0.0.1:443 - 127.0.0.2 1\n")
+        self.assertEqual(self.fake.refreshes, ["local0", "local1"])
+        self.assertEqual((request.parent / "infinity-session/ticket").read_text(), "local.ticket")
+        self.assertEqual(page.evaluate("api('status')")["game_pid"], pid)
+        request.unlink()
+        self.wait(lambda: not (request.parent / "infinity-session").exists())
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_two_accounts_can_switch_services_without_restarting_the_game(self):
+        page = self.ready()
+        self.rustendo_login(page)
+        request, answer, pid = self.local_game(page)
+        ticket = request.parent / "infinity-session/ticket"
+        for entry, provider, token in [(31, "rustendo", "local.ticket"), (32, "infinity", "ticket.seat1")]:
+            request.write_bytes(f"{entry}\n".encode())
+            expect(page.locator("#online-cancel")).to_be_visible()
+            self.assertFalse(ticket.exists())
+            self.assertEqual(self.fake.seats, 0)
+            page.locator(f"#online-{provider}").click()
+            page.locator("#online-connect").click()
+            self.wait(lambda: answer.exists() and answer.read_text().startswith(f"{entry} "))
+            self.assertEqual(ticket.read_text(), token)
+            self.assertEqual(page.evaluate("api('status')")["game_pid"], pid)
+            self.assertIsNone(page.evaluate("api('status')")["online_provider"])
+            request.unlink()
+            self.wait(lambda: not ticket.exists())
+            expect(page.locator("#play")).to_be_visible()
+        self.assertEqual(self.fake.seats, 1)
+        self.assertEqual(self.fake.refreshes, ["local0"])
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_game_exit_waits_for_release_before_reporting_the_game_closed(self):
+        page = self.ready()
+        request, answer, pid = self.local_game(page)
+        request.write_bytes(b"44\n")
+        self.wait(answer.exists)
+        self.fake.delay = "/seat/v1/sessions/seat1"
+        (self.folder / "a/user-no-mii/finish").touch()
+        try:
+            self.wait(lambda: self.fake.called("DELETE /seat/v1/sessions/seat1"))
+            # Status must stay responsive, but Quit to Desktop must not kill the cleanup worker.
+            self.assertEqual(page.evaluate("api('status')")["game_pid"], pid)
+        finally:
+            self.fake.reply.set()
+        self.wait(lambda: not page.evaluate("api('status')")["game_pid"])
+        self.assertFalse(request.parent.exists())
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_queue_owns_one_start_and_logout_releases_it(self):
+        self.fake.line = 2
+        page = self.ready()
+        self.rustendo_login(page)
+        self.assertTrue(self.post(page, "/api/infinity/play", {"endpoint": self.fake.url})["ok"])
+        self.wait(lambda: (page.evaluate("api('infinity/state')")["play"] or {}).get("position") == 2)
+        for path, body in (("rustendo/play", {}), ("play", {"startup": "auto"}), ("session/host", {})):
+            self.assertFalse(self.post(page, "/api/" + path, body)["ok"], path)
+        self.assertTrue(self.post(page, "/api/infinity/logout", {})["ok"])
+        self.fake.line = 0
+        self.wait(lambda: self.fake.called("DELETE /seat/v1/sessions/seat1"))
+        self.assertIsNone(page.evaluate("api('infinity/brief')")["play"])
+        self.assertIsNone(page.evaluate("api('status')")["game_pid"])
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_incomplete_seat_does_not_block_play(self):
+        page = self.ready()
+        self.fake.view = lambda: {"sessionId": self.fake.seat}
+        self.assertTrue(self.post(page, "/api/infinity/play", {"endpoint": self.fake.url})["ok"])
+        self.wait(lambda: page.evaluate("api('infinity/state')")["play_error"])
+        self.assertIsNone(page.evaluate("api('infinity/state')")["play"])
+        self.assertTrue(self.fake.called("DELETE /seat/v1/sessions/seat1"))
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_a_second_launcher_cannot_replace_active_session_files(self):
+        page = self.launcher()
+        self.assertTrue(self.post(page, "/api/mii/create", {"name": "Pilot", "color": 0, "gender": 0})["ok"])
+        folder = self.folder / "a"
+        self.build(folder, infinity=True)
+        self.rustendo_login(page)
+        self.assertTrue(self.post(page, "/api/rustendo/play", {})["ok"])
+        self.wait(lambda: page.evaluate("api('status')")["game_pid"])
+        try:
+            ticket = folder / "rustendo-session/ticket"
+            self.assertFalse(self.post(page, "/api/rustendo/logout", {})["ok"])
+            second = self.launcher()
+            self.assertFalse(self.post(second, "/api/rustendo/play", {})["ok"])
+            self.assertFalse(self.post(second, "/api/rustendo/logout", {})["ok"])
+            self.assertEqual(ticket.read_text(), "local.ticket")
+            self.assertIsNotNone(page.evaluate("api('status')")["game_pid"])
+        finally:
+            (folder / "user-no-mii/finish").touch()
+            self.wait(lambda: not page.evaluate("api('status')")["game_pid"])
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_requeue_drops_ticket_and_changed_server_requires_reconnect(self):
+        page = self.ready()
+        self.assertTrue(self.post(page, "/api/infinity/play", {"endpoint": self.fake.url})["ok"])
+        self.wait(lambda: page.evaluate("api('status')")["game_pid"])
+        folder = self.folder / "a"
+        ticket = folder / "infinity-session/ticket"
+        try:
+            self.assertFalse(self.post(page, "/api/infinity/logout", {})["ok"])
+            self.assertEqual(ticket.read_text(), "ticket.seat1")
+            self.fake.delay = "/seat/v1/sessions/seat1"
+            self.fake.line, self.fake.seat = 2, None
+            self.assertTrue(self.fake.received.wait(5))
+            # The game can still have the old ticket open when the refresh fails.
+            with ticket.open("rb"):
+                self.fake.reply.set()
+                time.sleep(0.025)
+            self.wait(lambda: self.fake.seats == 2 and not ticket.exists())
+            self.fake.line = 0
+            self.wait(lambda: ticket.exists() and ticket.read_text() == "ticket.seat2")
+            self.fake.lobby["lobbyCa"] = "different"
+            self.fake.seat = None
+            self.wait(lambda: self.fake.called("DELETE /seat/v1/sessions/seat3"))
+            self.wait(lambda: page.evaluate("api('infinity/state')")["play_error"])
+            self.assertFalse(ticket.exists())
+        finally:
+            (folder / "user-no-mii/finish").touch()
+            self.wait(lambda: not page.evaluate("api('status')")["game_pid"])
+
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_play_starts_locally_and_sign_in_connects_the_running_game(self):
         def server(name, players, official):
             endpoint = self.fake.url if name == "Free" else f"https://{name.lower()}.example.net"
             return {"name": name, "endpoint": endpoint, "identity": self.fake.url, "players": players, "capacity": 2,
@@ -341,54 +679,43 @@ class InfinityTests(unittest.TestCase):
         folder = self.folder / "a"
         self.assertTrue(self.post(page, "/api/mii/create", {"name": "Pilot", "color": 0, "gender": 0})["ok"])
         self.build(folder, infinity=True)
-        page.locator('[data-tab="play"]').click()
-        start = page.locator("#play-main")
-        name = page.locator("#play-server-name")
-        # Start game plays on Infinity: without an account it opens the sign-in, in Online.
-        expect(start).to_be_enabled()
-        page.wait_for_function("() => infinityInfo")
-        expect(page.locator("#play-server")).to_be_hidden()
-        expect(page.locator("#play-beta")).to_have_text("Start game plays online on Infinity. To play without internet, use Start offline from the arrow.")
-        start.click()
-        expect(page.locator("#session")).to_be_visible()
-        expect(page.locator("#notice")).to_have_text("Sign in with Discord to play on Infinity.")
-        expect(page.locator("#online-infinity-panel .beta-note")).to_have_count(0)
-
-        # After the sign-in: back, with the first official server that has a place.
+        request, answer, pid = self.local_game(page)
+        expect(page.locator("#play-main")).to_have_text("Stop game")
+        expect(page.locator("#play-network, #play-options, #play-offline")).to_have_count(0)
+        self.assertFalse(self.fake.called("tokens"))
+        request.write_bytes(b"87\n")
+        expect(page.locator("#online-infinity-panel")).to_be_visible()
+        expect(page.locator("#online-infinity")).to_be_focused()
+        expect(page.locator("#online-steam")).to_be_disabled()
+        expect(page.locator("#online-connect")).to_be_hidden()
         page.locator("#infinity-login").click()
-        expect(page.locator("#play")).to_be_visible()
-        expect(name).to_have_text("Server: Free (0/2)")
-        expect(start).to_have_text("Start game")
-
-        page.locator('[data-tab="session"]').click()
-        page.locator("#infinity-logout").click()
-        expect(page.locator("#infinity-login")).to_be_visible()
-        page.locator('[data-tab="play"]').click()
-        expect(page.locator("#play-server")).to_be_hidden()
-        page.locator('[data-tab="session"]').click()
-        page.locator("#infinity-login").click()
-        expect(name).to_have_text("Server: Free (0/2)")
-
-        # Another server, kept by the next launcher.
-        page.locator("#play-server-change").click()
-        expect(page.locator("#infinity-official-servers li")).to_have_text(["Full2/2Use this server", "Free0/2Selected server"])
-        page.locator("#infinity-official-servers button").click()
-        expect(page.locator("#play")).to_be_visible()
-        expect(name).to_have_text("Server: Full (2/2)")
+        servers = page.locator("#infinity-official-servers")
+        expect(servers.locator("li")).to_have_text(["Full2/2Use this server", "Free0/2Selected server"])
+        servers.locator("button").click()
+        expect(servers.locator("li").first).to_have_text("Full2/2Selected server")
         self.assertEqual(json.loads((folder / "infinity-server.json").read_text()), "https://full.example.net")
-        page.locator("#play-server-change").click()
-        page.locator("#infinity-official-servers button").click()
-        expect(name).to_have_text("Server: Free (0/2)")
-
-        # Signed in: Start game starts the game on it.
-        start.click()
-        self.wait((folder / "user-no-mii/told.txt").is_file)
-        expect(start).to_have_text("Stop game")
-        self.assertEqual(self.fake.called("tokens")[0], {"aud": self.fake.url})
+        servers.locator("button").click()
+        expect(servers.locator("li").last).to_have_text("Free0/2Selected server")
+        prompt = request.parent / "prompt"
+        self.assertEqual(prompt.read_text(), "87\n")
+        self.assertFalse(answer.exists())
+        self.fake.delay = "/seat/v1/sessions"
+        try:
+            page.locator("#online-connect").click()
+            self.assertTrue(self.fake.received.wait(5))
+            self.assertFalse(answer.exists())
+            self.assertEqual(prompt.read_text(), "")
+        finally:
+            self.fake.reply.set()
+        self.wait(answer.exists)
+        self.assertTrue(answer.read_text().startswith("87 127.0.0.1:44300 "))
+        self.assertEqual(self.fake.called("tokens"), [{"aud": self.fake.url}])
+        expect(page.locator("#play-main")).to_be_focused()
+        self.assertEqual(page.evaluate("api('status')")["game_pid"], pid)
         page.locator('[data-tab="session"]').click()
-        expect(page.locator("#infinity-official-servers li")).to_have_text(["Full2/2Use this server", "Free0/2Connected"])
-        (folder / "user-no-mii/finish").touch()
-        expect(page.locator("#infinity-official-servers li").nth(1)).to_have_text("Free0/2Selected server")
+        expect(servers.locator("li").last).to_have_text("Free0/2Connected")
+        request.unlink()
+        expect(servers.locator("li").last).to_have_text("Free0/2Selected server")
 
     @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
     def test_playing_on_a_server(self):
@@ -400,7 +727,7 @@ class InfinityTests(unittest.TestCase):
         expect(page.locator("#infinity-official-none")).to_have_text("No official servers are online right now.")
         page.locator("#infinity-community summary").click()
         row = page.locator("#infinity-community-servers li")
-        entering, start = page.locator("#play-server-name"), page.locator("#play-main")
+        entering = page.locator("#infinity-play")
         page.locator("#infinity-login").click()
         # Nobody is sent to a community server they did not choose.
         expect(row.get_by_role("button", name="Use this server")).to_be_enabled()
@@ -415,35 +742,34 @@ class InfinityTests(unittest.TestCase):
         (folder / "candidate.json").write_text(json.dumps(candidate))
         self.assertFalse(self.post(page, "/api/infinity/play", {"endpoint": "https://elsewhere.example.net"})["ok"])
 
-        page.locator('[data-tab="play"]').click()
-        expect(entering).to_have_text("No server selected.")
-        start.click()
-        expect(page.locator("#notice")).to_have_text("Choose a server to play online.")
+        # Old launchers can still request an explicit connected startup on a legacy runtime.
+        self.assertIsNone(page.evaluate("api('infinity/state')")["selected"])
         row.get_by_role("button", name="Use this server").click()
-        expect(entering).to_have_text("Server: Official (0/50)")
+        expect(row).to_have_text("Official0/50Selected server")
+        def start():
+            self.assertTrue(self.post(page, "/api/infinity/play", {"endpoint": self.fake.url})["ok"])
 
         self.fake.refused = "QUEUE_FULL"
-        start.click()
-        expect(page.locator("#play-server-error")).to_have_text("The server and its line are full. Try again later.")
+        start()
+        expect(page.locator("#infinity-play-error")).to_have_text("The server and its line are full. Try again later.")
         self.fake.refused = None
-
-        # In line, out again, in line again, then in.
         self.fake.line = 2
-        start.click()
+        start()
         expect(entering).to_have_text("In line for Official: position 2")
-        expect(page.locator("#play-server-error")).to_be_hidden()
-        expect(start).to_have_text("Leave the line")  # the seat's game is the one that starts
-        expect(page.locator("#play-options")).to_be_disabled()
-        start.click()
-        expect(start).to_have_text("Start game")
-        expect(start).to_be_enabled()
+        expect(page.locator("#infinity-play-error")).to_be_hidden()
+        page.locator("#infinity-leave").click()
         self.wait(lambda: self.fake.called("DELETE /seat/v1/sessions/seat1") == ["Bearer keyseat1"])
-        start.click()
+        start()
         expect(entering).to_have_text("In line for Official: position 2")
         # The wait goes on while another page is open.
         page.locator('[data-tab="settings"]').click()
         self.fake.line = 0
         saves = folder / "user-no-mii"
+        def finish():
+            if page.evaluate("api('status')")["game_pid"]:
+                (saves / "finish").touch()
+                self.wait(lambda: not page.evaluate("api('status')")["game_pid"])
+        self.addCleanup(finish)
         self.wait((saves / "told.txt").is_file)
         page.locator('[data-tab="session"]').click()
         expect(page.locator("#infinity-play")).to_have_text("Game running")
@@ -453,7 +779,7 @@ class InfinityTests(unittest.TestCase):
         told = (saves / "told.txt").read_text().split("\n")
         backend, server, name, certificates, ticket, friends, shown, status, race = told[:9]
         # Steam does not take the game for its test application, and its controllers are still read.
-        self.assertEqual(told[9:], ["", "", "", "1", "1"])
+        self.assertEqual(told[9:], ["", "", "", "1", "1", "", "", "", "", "", ""])
         self.assertEqual((backend, server, name), ("infinity", "127.0.0.1:44300", "127.0.0.1"))
         self.assertEqual(Path(certificates).read_text(), "a certificate")
         self.assertEqual(Path(ticket).read_text(), "ticket.seat2")
@@ -487,7 +813,8 @@ class InfinityTests(unittest.TestCase):
         # The server starts again: another seat, and its ticket for the game, asked for with the sign-in the friends
         # hold (the Identity Provider refuses a second one while the game runs).
         self.fake.seat = None
-        self.wait(lambda: Path(ticket).read_text() == "ticket.seat3")
+        # When the server forgets us, the old ticket is unavailable until it gives us another.
+        self.wait(lambda: Path(ticket).exists() and Path(ticket).read_text() == "ticket.seat3")
         self.wait(lambda: ("Bearer keyseat3", {"data": room}) in self.fake.called(exchanged.replace("seat2", "seat3")))
 
         (saves / "finish").touch()
@@ -496,43 +823,48 @@ class InfinityTests(unittest.TestCase):
         self.wait(lambda: not (folder / "infinity-session").exists())
         self.assertNotIn("ticket.seat", (folder / "game.log").read_text())
 
-    def test_play_page_picks_infinity_or_rustendo(self):
-        # Neither server answers the latency check here: Infinity until the player picks.
-        with mock.patch.dict(os.environ, MK8_LATENCY_INFINITY="127.0.0.1:9", MK8_LATENCY_RUSTENDO="127.0.0.1:9"):
-            page = self.launcher()
-        folder = self.folder / "a"
+    @unittest.skipUnless(os.name == "nt", "the stand-in game is prepared for Windows")
+    def test_main_play_uses_the_connected_room(self):
+        page = self.launcher()
         self.assertTrue(self.post(page, "/api/mii/create", {"name": "Pilot", "color": 0, "gender": 0})["ok"])
+        folder = self.folder / "a"
         self.build(folder, infinity=True)
-        page.locator('[data-tab="play"]').click()
-        choice = page.locator("#play-network")
-        infinity, rustendo = choice.locator('[data-network="infinity"]'), choice.locator('[data-network="rustendo"]')
-        expect(choice).to_be_visible()
-        expect(infinity).to_have_attribute("aria-checked", "true")
-        expect(rustendo.locator(".service-badge")).to_have_text("Experimental")
-        expect(page.locator("#play-beta")).to_have_text(
-            "Start game plays online on Infinity. To play without internet, use Start offline from the arrow.")
+        self.assertTrue(self.post(page, "/api/session/host", {"bind": "127.0.0.1:0"})["ok"])
+        self.wait(lambda: page.evaluate("api('status')")["session"]["connected"])
+        saves = folder / "user-no-mii"
+        launches = []
+        for tab, button in (("play", "#play-main"), ("session", "#play-online")):
+            page.evaluate("refresh()")
+            page.locator(f'[data-tab="{tab}"]').click()
+            if tab == "session":
+                page.locator("#online-steam").click()
+            page.locator(button).click()
+            try:
+                self.wait((saves / "told.txt").exists)
+                told = (saves / "told.txt").read_text().split("\n")
+                self.assertEqual(told[-3:], ["", "", ""])  # A LAN game never arms Internet entry.
+                launches.append(told[-6:-3])
+            finally:
+                (saves / "finish").touch()
+                self.wait(lambda: not page.evaluate("api('status')")["game_pid"])
+            (saves / "finish").unlink()
+            (saves / "told.txt").unlink()
+        self.assertTrue(all(launches[0]))
+        self.assertEqual(launches[0], launches[1])
 
-        rustendo.click()
-        expect(rustendo).to_have_attribute("aria-checked", "true")
-        expect(infinity).to_have_attribute("aria-checked", "false")
-        expect(page.locator("#play-beta")).to_have_text(
-            "Start game plays online on Rustendo. To play without internet, use Start offline from the arrow.")
-        expect(page.locator("#play-server-name")).to_have_text("You are not signed in to Rustendo.")
-        expect(page.locator("#play-server-change")).to_have_text("Rustendo account")
-        # Without a Rustendo account, Start game opens its sign-in in Online (nothing of Infinity is asked).
-        page.locator("#play-main").click()
-        expect(page.locator("#online-rustendo-panel")).to_be_visible()
-        expect(page.locator("#notice")).to_have_text("Sign in to Rustendo to play.")
-        self.assertEqual(self.fake.called("tokens"), [])
-
-        # The choice is kept for the next start, and Infinity is one click away.
-        page.reload()
-        page.locator('[data-tab="play"]').click()
-        expect(rustendo).to_have_attribute("aria-checked", "true")
-        infinity.click()
-        expect(page.locator("#play-beta")).to_have_text(
-            "Start game plays online on Infinity. To play without internet, use Start offline from the arrow.")
-        expect(page.locator("#play-server-change")).to_have_text("Change server")
+    def test_online_preference_survives_restart_and_never_changes_by_browsing(self):
+        page = self.launcher()
+        self.assertIsNone(page.evaluate("api('status')")["online_provider"])
+        page.locator("#online-rustendo").click()
+        page.locator("#online-default").click()
+        expect(page.locator("#online-prompt")).to_have_text("Rustendo is your default for online play.")
+        page = self.restart()
+        expect(page.locator("#online-prompt")).to_have_text("Rustendo is your default for online play.")
+        page.locator("#online-default").click()
+        expect(page.locator("#online-prompt")).to_have_text("Infinity is your default for online play.")
+        page.locator("#online-rustendo").click()
+        self.assertEqual(page.evaluate("api('status')")["online_provider"], "infinity")
+        self.assertFalse(self.fake.called("tokens"))
 
     def test_rustendo_tab_offers_sign_in(self):
         page = self.launcher()
@@ -542,7 +874,7 @@ class InfinityTests(unittest.TestCase):
         expect(page.locator("#online-rustendo-panel")).to_be_visible()
         expect(page.locator("#rustendo-profile")).to_have_text("You are not signed in to Rustendo.")
         expect(page.locator("#rustendo-login")).to_have_text("Sign in to Rustendo")
-        expect(page.locator("#rustendo-play")).to_be_hidden()
+        expect(page.locator("#online-connect")).to_be_hidden()
         self.assertEqual(page.request.get(self.url + "/service-icons/rustendo.png").status, 200)
 
 

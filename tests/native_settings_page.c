@@ -82,6 +82,10 @@ bool mk8_auto_lan_requested(void) { return auto_lan; }
 static unsigned lan_room_players;
 unsigned mk8_guest_lan_editor_players(uint64_t manager) { (void)manager; return lan_room_players; }
 void mk8_auto_lan_menu_tick(uint64_t manager) { (void)manager; }
+bool mk8_online_rustendo(void) { return false; }
+static bool reporting;
+bool mk8_online_infinity(void) { return reporting; }
+void mk8_online_tick(bool entry, bool home, bool cancel) { (void)entry; (void)home; (void)cancel; }
 void mk8_title_input_phase(enum Mk8TitlePhase phase) { title_active=phase; }
 static unsigned race_input_players;
 static int eight_enabled;
@@ -751,10 +755,14 @@ static void check_shared_race(uint64_t manager) {
     ST32(rules+0x180,1); assert(!race_humans(rules));
     ST32(rules+0x1a0,27); now+=1000000000;
     assert(!raced_course(race)); // nothing is written before a race
+    infinity_race_report(true);
+    assert(!fopen(race,"r")); // the launcher provided a path, but the game is still offline
+    reporting=true; now+=1000000000;
     int cancels=cancel_sounds;
     finish_queue_full=true; save_state=0; mk8_settings_page_frame(manager);
     assert(raced_course(race)==27);
     check_race_report(race);
+    reporting=false;
     assert(!mk8_settings_page_active() && save_state==1 && finish_mode==SETTINGS_DETACHED);
     assert(cancel_sounds==cancels);
     finish_queue_full=false;
@@ -1554,7 +1562,7 @@ int main(void) {
     assert(pane_float(HEAP_BASE+14800,0x48)==.54f && cursor_width==850.f/.54f && cursor_height==79.f/.54f);
     for(unsigned i=1;i<=3;i++) assert(LD8(HEAP_BASE+26900+i*96+0x59)==105);
     assert(!(LD8(HEAP_BASE+26900+0x58)&1) && !(LD8(HEAP_BASE+26900+4*96+0x58)&1) && !(LD8(HEAP_BASE+26900+5*96+0x58)&1));
-    assert(!strcmp(rendered_labels[4],"Steam: LAN Play") && !strcmp(rendered[4],"Infinity: Online Play"));
+    assert(!strcmp(rendered_labels[4],"Steam: LAN Play") && !strcmp(rendered[4],"Online Play: Infinity / Rustendo"));
     press(2); finish_play_pulse();
     assert((LD8(HEAP_BASE+27536+0x58)&1) && pane_float(panes->row_focus,0x34)==75);
     assert(pane_float(panes->row_fills[4],0x34)==-65);

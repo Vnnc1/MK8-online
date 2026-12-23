@@ -1,10 +1,35 @@
 # Registro técnico — Steam e multijogador
 
+[Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
+
+## Conexão a partir do jogo
+
+**Versão em desenvolvimento após a 0.9.0, MK8 4.0.1.** Iniciar jogo usa a sala já conectada ou abre uma partida local. Ao abrir a aba Online, o launcher pode consultar contas, listar servidores e medir a latência. Abrir a aba Jogar não dispara essas consultas. Se houver apenas uma conta conectada, o launcher a usa automaticamente, salvo se o jogador definiu outro serviço padrão. Se faltar a conta necessária ou houver duas contas sem preferência, o launcher mostra as opções.
+
+### Quais pedidos podem iniciar a conexão
+
+O jogo solicita a rede na página 35 antes de um Contra o Relógio solo. Esse pedido deve permanecer local. A adaptação em `toolchain/online_notice.py` mantém o pedido NIFM em espera apenas na página de conexão registrada (7). Essa página aparece ao escolher Jogar on-line com um jogador, confirmar o segundo Mii com dois jogadores ou escolher fantasmas online. Voltar da seleção do segundo Mii não inicia a conexão.
+
+O launcher e o runtime trocam um pedido e uma resposta numerados em uma pasta privada da partida. O supervisor fixa os caminhos antes de iniciar o jogo. A resposta contém o endereço, o nome do servidor e os parâmetros de roteamento. As credenciais ficam fora da resposta. O jogo verifica o número do pedido e os identificadores dos eventos antes de liberar a execução. Cancelar, atingir o tempo limite, voltar a um menu local ou reiniciar remove o pedido. O launcher devolve a vaga antes de fechar ao sair para a área de trabalho.
+
+`toolchain/infinity.py` prepara os dois serviços. O Rustendo usa servidor NAT e cadeia de certificados próprios. O Infinity só substitui o tíquete por outro para o mesmo endereço, nome de servidor e certificados. Se o destino mudar, é preciso se conectar de novo. Uma segunda janela do MK8 não pode trocar ou encerrar a conta compartilhada do Infinity durante a partida, mesmo com outra pasta de dados. O aviso de conta acompanha cada nova conexão. O jogo informa a pista ao Infinity somente enquanto o serviço está ativo.
+
+### Verificação
+
+- No Windows e no Ubuntu 24.04, o jogo sem som exibiu a solicitação de entrada, prosseguiu com uma conta de teste local e voltou ao modo offline no mesmo processo. Os testes cobriram cancelamento e nova tentativa, respostas atrasadas, dois perfis do launcher, dois jogadores locais, fantasmas online e o cancelamento da seleção de Mii. Iniciar um Grande Prêmio no Windows com uma conta de teste salva não gerou consultas aos serviços.
+- Servidores locais testaram a reserva e a devolução de vagas no Infinity, a renovação da sessão e o NAT separado do Rustendo, além da aceitação e da rejeição de certificados TLS. Os testes não usaram os serviços públicos. Os convites da Steam foram testados com um cliente simulado.
+- Windows e Ubuntu concluíram uma corrida em LAN privada no Estádio Mario Kart, em 150 cc e sem pilotos da CPU. As duas máquinas mostraram a mesma classificação e o placar de 3 a 1 após três voltas. Nenhuma consultou um serviço público de jogo.
+- Um jogador concluiu uma corrida mundial no Infinity na prévia para Windows de `05f9ed1f`. O log registrou duas conexões e duas voltas ao modo local no mesmo processo. A prévia tinha a biblioteca de peças, mas faltavam os seis arquivos Mii usados pelo jogo. Depois que o launcher gerou e verificou os arquivos, o jogo abriu os dados do sistema `0100000000000802` e exibiu os retratos na seleção do segundo jogador.
+- Com atraso de 3,8 segundos no servidor local, quem já tinha conta conectada viu a tela de conexão do jogo. Quando era preciso escolher uma conta, apareceu **Continue no launcher**. Somente o número do pedido atual pode acionar esse aviso. Após dez segundos de espera automática, o jogo mostra como cancelar com **B**. O aviso e a resposta final ficam em arquivos separados para que a leitura do aviso no Windows não bloqueie a resposta.
+- No Windows, manter o tíquete antigo do Infinity aberto por 25 ms na volta à fila reproduziu uma desconexão. Em caso de conflito de compartilhamento ou bloqueio do arquivo, o launcher faz até dez novas tentativas com intervalo de 10 ms. Outros erros continuam interrompendo a renovação.
+- Na prévia atualizada para Windows em `ecd6227d`, o jogador relatou que se reconectou ao modo Mundial do Infinity após uma desconexão por inatividade, viu os Miis no globo de votação e voltou a correr.
+- Ainda faltam uma corrida no Rustendo público e uma corrida Steam completa entre dois PCs. Os testes automáticos não incluíram comparação com o console nem qualificação de áudio.
+
+O launcher e o jogo precisam ser compatíveis com a conexão durante a partida. Se você preparou o jogo com uma versão antiga, refaça a preparação antes de usar o novo fluxo. O início direto com `--play`, o CTGP e as salas conectadas mantêm seus fluxos próprios. As verificações da CI no Windows usam serviços locais e perfis isolados.
+
 ## Integração opcional com a Steam (#446)
 
 Em **Configurações → Configurações do launcher**, desative **Integração com a Steam** para jogar sem abrir o Spacewar. Se a Steam já estiver conectada, reinicie o launcher. A opção vem ativada. Desativá-la bloqueia conexões automáticas, consultas de amigos, salas e convites, mesmo com o marcador steam-enabled.
-
-[Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 
 ## Votação da comunidade sobre o servidor online padrão; onde ficam os servidores — 17/12/2026
 

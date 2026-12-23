@@ -76,14 +76,14 @@ static void mk8_infinity_read(Mk8Social *out, char *name, size_t cap) {
 }
 
 // The overlay asks on every frame it draws, and the native menu from the game's thread.
-static void mk8_infinity_status(Mk8Social *out, char *name, size_t cap) {
+static void mk8_infinity_status(Mk8Social *out, char *name, size_t cap, bool refresh=false) {
     static std::mutex lock;
     static Mk8Social status;
     static char player[64];
     static uint64_t next;
     std::lock_guard<std::mutex> guard(lock);
     const uint64_t now = plat_now_ns();
-    if (now >= next) {
+    if (refresh || now >= next) {
         mk8_infinity_read(&status, player, sizeof player);
         next = now + 1000000000ull;
     }

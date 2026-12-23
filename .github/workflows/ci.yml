@@ -94,6 +94,31 @@ jobs:
           tests.test_perf_summary tests.test_dynres_median tests.test_thread_stack
           tests.test_chunk_submit tests.test_conditional_gpu tests.test_pipeline_warm tests.test_split_race_cadence
           tests.test_mixed_gamepads tests.test_steam_gamepads tests.test_dualsense_usb
+          tests.test_infinity_runtime tests.test_mode_patches tests.test_menu_content
+      - name: Online entry, account and room regressions with local services
+        env:
+          MK8_UPDATE_REPO: 'off'
+          MK8_DISCORD_APP_ID: '0'
+          MK8_STARTUP_NOTICE: '0'
+          MK8_LATENCY_INFINITY: '127.0.0.1:9'
+          MK8_LATENCY_RUSTENDO: '127.0.0.1:9'
+          MK8_INFINITY_ACCOUNTS: 'http://127.0.0.1:9'
+          MK8_INFINITY_DIRECTORY: 'http://127.0.0.1:9'
+          MK8_RUSTENDO_API: 'http://127.0.0.1:9'
+          MK8_VOTE_URL: 'http://127.0.0.1:9'
+          SDL_AUDIO_DRIVER: dummy
+        run: |
+          cargo build --locked --bin Launcher
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip --isolated install --only-binary=:all: --require-hashes -r tests/requirements-windows.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $env:RUNNER_TEMP 'mk8-playwright'
+          python -m playwright install chromium --only-shell
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # The runner has no usable Vulkan surface. Supply SwiftShader only to the stand-in game's manifest.
+          $env:MK8_TEST_VULKAN_DLL = (Resolve-Path "$env:PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-*/*/vk_swiftshader.dll" -ErrorAction Stop).Path
+          $env:MK8_LAUNCHER_EXE = (Resolve-Path target/debug/Launcher.exe).Path
+          python -m unittest -v tests.test_launcher_online_servers tests.test_launcher_infinity
       - name: RomFS overlays and native cosmetic variants
         run: python -m unittest tests.test_manual_mods tests.test_variants
       - name: Build Windows packages and verify the portable launcher

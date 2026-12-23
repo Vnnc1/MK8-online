@@ -11,6 +11,12 @@
 
 If the problem persists, [create and review a report](GUIDE.md#reporting-a-problem). Include the steps to reproduce it. For setup problems, start with [troubleshooting](GUIDE.md#troubleshooting).
 
+## In development after 0.9.0
+
+**Start game** opens a local game unless you have joined a room. Choose **Online Play** or online ghosts in Time Trials to connect without restarting. The **Online** tab lets you manage accounts and set a default service. [How to connect](GUIDE.md#connecting-during-play) · [Test details](log/steam-multiplayer.md#connecting-from-the-game)
+
+Windows and Ubuntu finished the same three-lap LAN race. On Windows, a player reconnected to Infinity Worldwide after an idle timeout, saw the Miis in the lobby and raced again. [Test results](log/steam-multiplayer.md#verification)
+
 ## Public test 0.9.0
 
 When upgrading from 0.8.1, keep your data folder and choose **Install → Update build**. This installs the variant selector and the fix for quitting a five- to eight-player VS race from pause. See [how to back up your data](GUIDE.md#back-up-first).

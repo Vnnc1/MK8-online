@@ -1,10 +1,35 @@
 # Technical log — Steam and multiplayer
 
+[Index](README.md) · [Português](../../pt-BR/log/steam-multiplayer.md)
+
+## Connecting from the game
+
+**Development build after 0.9.0, MK8 4.0.1.** Start game uses an existing room or launches locally. Visiting Online in the launcher can still refresh accounts, list servers and check latency. Opening Play does none of those things. A single signed-in account is used automatically unless the player has set another default. With no matching account or two accounts and no preference, the launcher brings up the choice.
+
+### Which requests can connect
+
+The game makes a network request on page 35 before a solo Time Trial. That request must stay local. The build adapter in `toolchain/online_notice.py` holds the NIFM request only on the registered Connecting page (7). One-player Online Play, confirming the second Mii in two-player mode and selecting online ghosts all reach that page. Backing out of the Mii picker does not.
+
+The launcher and runtime exchange a numbered request and reply in a private directory for that game. The supervisor fixes the paths before launch. The reply supplies the endpoint, server name and routing settings. Credentials stay out of the reply. The game verifies the request number and event handles before waking the guest. Cancellation, timeout, a return to a local menu or a reset clears the request. The launcher releases the seat before closing on Quit to Desktop.
+
+`toolchain/infinity.py` prepares both services. Rustendo uses its own NAT server and certificate chain. A renewed Infinity ticket can replace the current one only for the same address, server name and certificates. A changed destination requires a new connection. Another MK8 launcher sharing the same Infinity account cannot replace it or sign it out while a game is using it, even with a different data directory. The account notice follows each new connection. Course reports go to Infinity only while that service is active.
+
+### Verification
+
+- On Windows and Ubuntu 24.04, muted games reached the connection prompt, continued with a local test account and returned offline in the same process. Tests covered cancellation and retry, delayed replies, two launcher profiles, two local players, online ghosts and backing out of Mii selection. Starting a Windows Grand Prix with a saved test account made no provider requests.
+- Local servers tested Infinity reservations and releases, Rustendo refresh and separate NAT routing, and TLS acceptance and rejection. The public services were not used. Steam invitation tests used a simulated client.
+- A private LAN race on Mario Kart Stadium at 150 cc with no CPU drivers finished on Windows and Ubuntu. Both showed the same order and 3–1 points after three laps. Neither contacted a public game service.
+- A player completed an Infinity Worldwide race on the Windows preview at `05f9ed1f`. The log recorded two connections and two returns to local play in the same process. The preview had the parts library but lacked the six in-game Mii files. After the launcher generated and verified them, the game opened system data `0100000000000802` and showed portraits in the second-player picker.
+- With a 3.8-second delay on the local server, a signed-in player saw the game's connecting screen. An account choice showed **Continue in the launcher**. Only the current request number can trigger that hint. After ten seconds of automatic waiting, the game shows how to cancel with **B**. The prompt and the final reply use separate files so a reader on Windows can’t block the reply by reading the prompt.
+- Holding the old Infinity ticket open for 25 ms during requeue reproduced a disconnect on Windows. For a sharing or lock violation, the launcher now retries up to ten times with a 10 ms pause between attempts. Other errors still stop the renewal.
+- On the updated Windows preview at `ecd6227d`, the player reported reconnecting to Infinity Worldwide after an idle timeout, seeing the Miis on the voting globe and racing again.
+- A live Rustendo race and a full Steam race between two PCs remain unverified. The automated tests did not compare with a console or qualify audio.
+
+The launcher and game must both support in-game connections. If you used an older version, select **Prepare game** again to update it. Direct `--play`, CTGP and connected room launches keep their own paths. The Windows CI checks use local test services and isolated profiles.
+
 ## Optional Steam integration (#446)
 
 To play without starting Spacewar, turn off **Steam integration** under **Settings → Launcher settings**. Restart the launcher if Steam is already connected. The switch defaults to on. Turning it off blocks automatic connections, friend queries, rooms and invites even when the steam-enabled marker exists.
-
-[Index](README.md) · [Português](../../pt-BR/log/steam-multiplayer.md)
 
 ## Community vote on the default online server; where the servers are — 2026-12-17
 

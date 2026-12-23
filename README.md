@@ -68,10 +68,12 @@ If prompted, choose **Install → Update build** before playing. The launcher re
 1. In **Mii profile**, [create a Mii or import a `.charinfo` file](docs/en/GUIDE.md#mii). Wait for the profile to finish preparing.
 2. To play without an account in 0.9.0, open **Play**, click the arrow next to **Start game** and choose **Start offline**.
 
+> **Development build** — Choose **Play → Start game**. You can race locally or [connect from inside the game](docs/en/GUIDE.md#connecting-during-play) without restarting.
+
 ## Play with friends
 
 - **Split-screen** — Choose **Multiplayer** in the game and [assign controllers](docs/en/GUIDE.md#controllers) when prompted. For 5–8 players, first enable [5–8 player local split-screen](docs/en/GUIDE.md#split-screen) under **Settings → In-game settings → Experimental**, save and restart the game.
-- **Online** — On **Play**, select [Infinity](docs/en/GUIDE.md#infinity-account) or [Rustendo](docs/en/GUIDE.md#rustendo-account) (experimental), then **Start game**. Sign in if prompted. In the game, choose **Online Play**. You can also set up your account under **Online** in the launcher.
+- **Online in 0.9.0** — On **Play**, select [Infinity](docs/en/GUIDE.md#infinity-account) or [Rustendo](docs/en/GUIDE.md#rustendo-account) (experimental), then **Start game**. Sign in if prompted. In the game, choose **Online Play**. You can also set up your account under **Online** in the launcher.
 - **Steam or LAN** — Open **Online → Steam** to invite friends. The [room guide](docs/en/GUIDE.md#steam-rooms-with-friends) explains how to open LAN Play in the game.
 
 ## Make it yours

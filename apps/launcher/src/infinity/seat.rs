@@ -3,7 +3,7 @@
 //! A player's place on a game server. The Identity Provider signs a token for that one server, the server gives a seat
 //! or a place in line for it, and the seat's ticket signs the game in. The server frees a seat nobody asks about, so
 //! the process that waits for the game keeps it ([`Keeper`]), also after the launcher's window is closed.
-use super::{friends::Watch, request, store::Account};
+use super::{friends::Watch, request, rooms, store::Account};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -27,6 +27,8 @@ const RETRY: Duration = Duration::from_secs(10);
 pub struct Seat {
     /// The server's public address, as the directory lists it.
     pub server: String,
+    /// Check the account again when ownership passes to the game supervisor.
+    pub player: String,
     id: String,
     pub key: String,
     /// Empty while in line.
@@ -103,7 +105,9 @@ impl Seat {
         let token = identity_post(accounts, "tokens", Some(&signed_in), json!({"aud": server}));
         let presence = format!("{accounts}/identity/v1/presence");
         request("DELETE", &presence, Some(&signed_in), None);
-        Self::take(server, &token?)
+        let mut seat = Self::take(server, &token?)?;
+        seat.player.clone_from(&account.name);
+        Ok(seat)
     }
 
     /// The same with a sign-in that is held already, which stays: while the game runs its friends keep one, and the
@@ -116,6 +120,9 @@ impl Seat {
     /// A seat or a place in line on `server` with its `token` from the Identity Provider.
     fn take(server: &str, token: &str) -> Result<Self, String> {
         let status = request("GET", &format!("{server}/seat/v1/status"), None, None);
+        if !status.ok() {
+            return Err(server_code(&status));
+        }
         let local = server.starts_with("http://127.0.0.1:");
         let (address, name) =
             resolve(status.text("lobbyEndpoint"), local).ok_or("SERVER_OFFLINE")?;
@@ -138,18 +145,29 @@ impl Seat {
             ..Self::default()
         };
         // The id becomes part of an address.
-        if seat.id.is_empty() || !seat.id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        if seat.id.is_empty()
+            || !seat.id.bytes().all(|b| b.is_ascii_alphanumeric())
+            || seat.key.is_empty()
+        {
             return Err("SERVER_OFFLINE".into());
         }
-        seat.update(&answer.body);
+        if !seat.update(&answer.body) {
+            seat.leave();
+            return Err("SERVER_OFFLINE".into());
+        }
         Ok(seat)
     }
 
-    fn update(&mut self, view: &Value) {
+    fn update(&mut self, view: &Value) -> bool {
         let ticket = view["ticket"]["token"].as_str().unwrap_or("");
-        self.ticket = if usable_ticket(ticket) { ticket } else { "" }.to_owned();
-        self.position = view["position"].as_u64().unwrap_or(0);
+        let position = view["position"].as_u64().unwrap_or(0);
+        if !usable_ticket(ticket) && (!ticket.is_empty() || position == 0) {
+            return false;
+        }
+        ticket.clone_into(&mut self.ticket);
+        self.position = if ticket.is_empty() { position } else { 0 };
         self.wait_ms = view["nextPollMs"].as_u64().unwrap_or(0);
+        true
     }
 
     pub fn seated(&self) -> bool {
@@ -170,8 +188,9 @@ impl Seat {
         if !answer.ok() {
             return Err(server_code(&answer));
         }
-        self.update(&answer.body);
-        Ok(())
+        self.update(&answer.body)
+            .then_some(())
+            .ok_or_else(|| "SERVER_OFFLINE".into())
     }
 
     pub fn leave(&self) {
@@ -240,15 +259,44 @@ impl Files {
 
     fn write(path: &Path, text: &str) -> std::io::Result<()> {
         let mut options = fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
+        options.write(true).create_new(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         options.open(path)?.write_all(text.as_bytes())
     }
 
+    fn replace_ticket(path: &Path, ticket: &str) -> std::io::Result<()> {
+        let new = path.with_extension("new");
+        if !ticket.is_empty() {
+            Self::write(&new, ticket)?;
+        }
+        let replace = || {
+            if !ticket.is_empty() {
+                return fs::rename(&new, path);
+            }
+            match fs::remove_file(path) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                result => result,
+            }
+        };
+        // A game read can briefly deny deletion or replacement during a requeue.
+        #[cfg(windows)]
+        for _ in 0..10 {
+            match replace() {
+                Err(e) if matches!(e.raw_os_error(), Some(32 | 33)) => {
+                    std::thread::sleep(Duration::from_millis(10))
+                }
+                result => return result,
+            }
+        }
+        replace()
+    }
+
     fn remove(&self) {
         for file in [
             self.ticket(),
+            self.ticket().with_extension("new"),
+            self.folder.join("disconnected"),
             self.certificates(),
             self.friends(),
             self.friends().with_extension("new"),
@@ -265,7 +313,8 @@ impl Files {
 
 /// Keeps a seat until it is dropped, then gives it back.
 pub struct Keeper {
-    stop: Vec<Sender<()>>,
+    _account_lock: fs::File,
+    stop: Option<Sender<()>>,
     threads: Vec<JoinHandle<()>>,
     files: Files,
     environment: Vec<(&'static str, OsString)>,
@@ -277,6 +326,7 @@ impl Keeper {
         seat: Seat,
         local: &Path,
         accounts: &str,
+        account_lock: fs::File,
         account: Box<dyn Fn() -> Option<Account> + Send>,
         again: impl Fn(&str) -> Result<Seat, String> + Send + 'static,
     ) -> Result<Self, String> {
@@ -284,8 +334,14 @@ impl Keeper {
             folder: local.join("infinity-session"),
         };
         files.remove(); // left by a launcher that was ended
-        let stored = fs::create_dir_all(&files.folder)
+        let stored = crate::game_session::create_session_dir(&files.folder)
             .and_then(|()| Files::write(&files.ticket(), &seat.ticket))
+            .and_then(|()| {
+                Files::write(
+                    &files.status(),
+                    &rooms::text(&seat.player, &rooms::Rooms::Asking),
+                )
+            })
             .and_then(|()| Files::write(&files.certificates(), &seat.certificates));
         if let Err(error) = stored {
             files.remove();
@@ -323,6 +379,7 @@ impl Keeper {
         let friends = std::thread::spawn(move || watch.run(&friends_stopped));
         let (stop, stopped) = channel();
         let ticket = files.ticket();
+        let disconnected = files.folder.join("disconnected");
         let accounts = accounts.to_owned();
         let thread = std::thread::spawn(move || {
             let mut seat = seat;
@@ -333,6 +390,11 @@ impl Keeper {
                 match seat.poll() {
                     Ok(()) => wait = seat.wait(),
                     Err(code) if lost(&code) => {
+                        seat.ticket.clear();
+                        if Files::replace_ticket(&ticket, "").is_err() {
+                            let _ = fs::write(&disconnected, b"");
+                            break;
+                        }
                         // Refused: the server has already ended this game. It may take the player again later.
                         let held = presence
                             .lock()
@@ -347,6 +409,17 @@ impl Keeper {
                         let Ok(new) = new else {
                             continue;
                         };
+                        // The runtime caches the server and trust settings until a fresh connection.
+                        if (
+                            new.address.as_str(),
+                            new.name.as_str(),
+                            new.certificates.as_str(),
+                        ) != (&seat.address, &seat.name, &seat.certificates)
+                        {
+                            new.leave();
+                            let _ = fs::write(&disconnected, b"");
+                            break;
+                        }
                         seat = new;
                         wait = seat.wait();
                         current
@@ -356,14 +429,20 @@ impl Keeper {
                     }
                     Err(_) => continue, // away: the game goes on
                 }
-                if seat.ticket != before && seat.seated() {
-                    let _ = Files::write(&ticket, &seat.ticket);
+                if (seat.ticket != before || seat.seated() && !ticket.exists())
+                    && Files::replace_ticket(&ticket, &seat.ticket).is_err()
+                {
+                    let _ = Files::replace_ticket(&ticket, "");
+                    let _ = fs::write(&disconnected, b"");
+                    break;
                 }
             }
+            drop(stop_friends);
             seat.leave();
         });
         Ok(Self {
-            stop: vec![stop, stop_friends],
+            _account_lock: account_lock,
+            stop: Some(stop),
             threads: vec![thread, friends],
             files,
             environment,
@@ -378,7 +457,7 @@ impl Keeper {
 
 impl Drop for Keeper {
     fn drop(&mut self) {
-        self.stop.clear();
+        self.stop.take();
         for thread in self.threads.drain(..) {
             let _ = thread.join();
         }
@@ -443,7 +522,12 @@ mod tests {
         assert!(!seat.seated() && seat.position == 3 && seat.wait() == Duration::from_secs(5));
         seat.update(&json!({"ticket": {"token": "a.b-c_d"}, "nextPollMs": 1}));
         assert!(seat.seated() && seat.wait() == Duration::from_secs(1));
-        seat.update(&json!({"ticket": {"token": "a\"b"}}));
-        assert!(!seat.seated());
+        assert!(!seat.update(&json!({"ticket": {"token": "a\"b"}})));
+        assert!(!seat.update(&json!({"position": 0})));
+        assert!(!seat.update(&json!({})));
+        assert!(
+            seat.seated(),
+            "a malformed poll does not replace a valid ticket"
+        );
     }
 }

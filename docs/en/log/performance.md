@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Linux on RADV NAVI10 (#445)
+
+In a second player's 0.8.1 logs, Mario Kart Stadium averaged 24.5 and 39.3 FPS (41% and 66% game speed) with a 1024 MiB guest heap import. With `LARECOMP_VK_NO_GMEM=1` the same RX 5700 XT averaged 59.6 FPS (100% speed). Both runs used Mesa 26.3.2. The log with the faster race also records a later crash whose cause is unconfirmed.
+
+The proposed default uses the existing no-import path only on Linux when the selected device reports both `1002:731f` and `RADV NAVI10`. Setting `MK8_GMEM_MB=1024` restores the old default for comparison when import is supported. Explicit memory settings still take precedence. Compiled tests simulate the device properties. The new build needs a hardware retest. The original report concerns a different card, the RX 9060 XT.
+
 ## Graphics worker startup
 
 The serial draw-packet test now checks the actual pipeline handle chosen by the prepared renderer (`mk8_gpl_use`). With the old test repaired, running `MK8_DRAW_PACKET_TSAN=1` on Ubuntu exposed two races in the unsynchronized caches for worker priority and usable cores. These queries run at startup, so workers now read the values directly. The worker limits and `MK8_BUILD_PRIORITY=0` behavior are unchanged.

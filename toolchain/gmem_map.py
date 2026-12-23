@@ -26,6 +26,14 @@ BDA_OLD = '''    bool no_gmem = !g_vk.host_import || low_vram || getenv("LARECOM
 '''
 BDA_NEW = '''    bool no_gmem = !g_vk.host_import || low_vram || getenv("LARECOMP_VK_NO_GMEM");
     const char *gmap_env = getenv("MK8_GMEM_MAP");  // MK8 (toolchain/gmem_map.py): default on, =0 uses the heap address
+#ifdef __linux__
+    // #445: avoid the slowdown reported on RADV NAVI10. Keep explicit heap settings.
+    if (!no_gmem && !gmap_env && !getenv("MK8_GMEM_MB") && g_vk.props.vendorID == 0x1002 &&
+        g_vk.props.deviceID == 0x731f && strstr(g_vk.props.deviceName, "RADV NAVI10")) {
+        LOG("[vk] RADV NAVI10: skipping guest heap import (MK8_GMEM_MB=1024 restores it)\\n");
+        no_gmem = true;
+    }
+#endif
     bool gmap = no_gmem || !gmap_env || gmap_env[0] != '0';
     g_vk.bda = have12.bufferDeviceAddress && have.features.shaderInt64 && !gmap && !getenv("LARECOMP_VK_NO_BDA");
 '''

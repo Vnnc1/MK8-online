@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Linux com RADV NAVI10 (#445)
+
+Nos registros de outro jogador na versão 0.8.1, o Mario Kart Stadium teve médias de 24,5 e 39,3 FPS (41% e 66% da velocidade do jogo) com a importação de 1024 MiB da memória do jogo. Com `LARECOMP_VK_NO_GMEM=1`, a mesma RX 5700 XT atingiu 59,6 FPS (100% de velocidade). Os dois testes usaram Mesa 26.3.2. O registro da corrida mais rápida também mostra uma falha posterior de causa ainda incerta.
+
+A mudança proposta usa o caminho sem importação somente no Linux quando a placa escolhida informa tanto `1002:731f` quanto `RADV NAVI10`. Para comparar com o padrão anterior, defina `MK8_GMEM_MB=1024` quando houver suporte à importação. As opções explícitas de memória continuam tendo prioridade. Os testes compilados simulam as propriedades da placa. Falta testar a nova build no hardware. O relato original trata de outra placa, a RX 9060 XT.
+
 ## Inicialização das threads gráficas
 
 O teste serial dos pacotes de desenho passou a conferir o pipeline escolhido pelo renderizador preparado (`mk8_gpl_use`). Depois da correção do teste, `MK8_DRAW_PACKET_TSAN=1` no Ubuntu mostrou duas condições de corrida nas caches sem sincronização da prioridade e do número de núcleos disponíveis. Como as consultas ocorrem na inicialização, cada thread agora lê os valores diretamente. Os limites das threads e o comportamento de `MK8_BUILD_PRIORITY=0` continuam iguais.

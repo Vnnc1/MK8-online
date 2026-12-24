@@ -4,12 +4,13 @@
 
 For what works and what to do when something goes wrong, see [known issues](STATUS.md#open-items). This roadmap lists outstanding tests and investigations. [How to help](#how-to-help)
 
-## 0.9.0 release
+## 0.9.1 release
 
+- **Hotfix follow-up.** Retest the non-Steam shortcut in SteamOS Game Mode (#469) and compare two-player speed over a full race at 1× and 3× after the [race-start checks](log/graphics.md#two-player-internal-resolution-441). Track race stutter (#472) separately from Windows Performance profile pauses (#471).
 - **Network variants.** A live Infinity Worldwide race with variants passed on Windows. Check a live Rustendo race and extend Windows–Linux coverage. Up to four local players can use the [selector](GUIDE.md#native-cosmetic-variants).
 - **Controllers and split-screen.** Repeat the two-course pause and quit sequence with five to eight physical controllers. The [six-player regression](log/controllers.md) passed with scripted inputs on both platforms.
 - **Performance.** Compare per-player refresh and race speed on more GPUs. [Parallel command recording](log/performance.md#local-split-screen) depends on player count and camera target.
-- **Online flow.** Check sign-in, room discovery and returning to offline play on both services. In 0.9.0, **Start offline** remains under the arrow next to **Start game**.
+- **Online flow.** Check sign-in, room discovery and returning to offline play on both services. In 0.9.1, **Start offline** remains under the arrow next to **Start game**.
 
 ## Multiplayer
 

@@ -2,7 +2,7 @@
 
 [Início](../../README.pt-BR.md) · [English](../en/GUIDE.md) · **Português (Brasil)** · [Español](../es/GUIDE.md)
 
-**[0.9.0](../releases/0.9.0.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
+**[0.9.1](../releases/0.9.1.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
 
 - **Primeira corrida** — [Requisitos](#requisitos) · [Instalar e jogar](#instalar-e-jogar) · [Mii](#mii) · [Controles](#controles)
 - **Jogar com amigos** — [Tela dividida](#tela-dividida) · [Serviços online](#qual-servidor-usar) · [Steam e LAN](#salas-steam-com-amigos)
@@ -30,7 +30,7 @@
 4. [Crie ou importe um Mii](#mii) e aguarde o fim da preparação. Para ocultar sua atividade, [desative o Discord Rich Presence](#discord-rich-presence) antes de iniciar o jogo.
 5. Para correr sem uma conta, abra **Jogar**, clique na seta ao lado de **Iniciar jogo** e selecione **Iniciar offline**. Na tela de título, pressione um botão do controle ou **K** no teclado.
 
-**Importou o Booster Course Pass?** Na versão 0.9.0, abra **Jogar → Conteúdo adicional → Booster Course Pass** e ative a opção. Se o interruptor estiver indisponível, escolha **Ver log**. [Ajuda com o DLC](#dlc-booster-course-pass)
+**Importou o Booster Course Pass?** Novas importações ativam o pacote após a verificação. Confira em **Jogar → Conteúdo adicional → Booster Course Pass**. Se o interruptor estiver indisponível, escolha **Ver log**. [Ajuda com o DLC](#dlc-booster-course-pass)
 
 <details>
 <summary><strong>Idioma, verificação de arquivos e logs das ferramentas</strong></summary>
@@ -165,7 +165,7 @@ No Windows, o jogo pode ler os sensores de movimento de um Switch Pro Controller
 - **Mundial** — Em **Jogar**, escolha [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e clique em **Iniciar jogo**. O launcher indica o servidor com menor tempo de resposta. Isso ajuda na entrada na sala. A qualidade da corrida também depende da conexão entre os jogadores.
 - **Com amigos da Steam** — [Crie uma sala ou entre em uma](#salas-steam-com-amigos) pelo launcher. O jogo usa [LAN Play](#lan-play) para essas salas.
 
-Para jogar localmente na versão 0.9.0, use a seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**. Desative o CTGP Deluxe antes de entrar em uma sala online.
+Para jogar localmente na versão 0.9.1, use a seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**. Desative o CTGP Deluxe antes de entrar em uma sala online.
 
 ## Conta Infinity
 
@@ -223,9 +223,9 @@ Você pode jogar sem abrir o Spacewar. Desative **Configurações → Configura�
 
 ## DLC Booster Course Pass
 
-**Já importou o pacote?** Abra **Jogar → Conteúdo adicional → Booster Course Pass** e ligue o interruptor. Na versão 0.9.0, as novas importações começam desativadas. Use **Ver log** para conferir a importação. O campo de arquivo opcional pode ficar vazio após reiniciar, mesmo com as pistas instaladas.
+**Já importou o pacote?** Confira **Jogar → Conteúdo adicional → Booster Course Pass**. Se você o importou na versão 0.9.0 e ele continua desativado, ative-o aqui. Na 0.9.1, a importação ou reinstalação ativa o pacote após a verificação. Atualizar sem selecionar um pacote mantém sua escolha. O campo de arquivo opcional pode ficar vazio mesmo com as pistas instaladas.
 
-Para adicionar o pacote depois, selecione o NSP ou NSZ do Booster Course Pass v65536 e as chaves, se necessário. Escolha **Importar DLC NSP/NSZ…**, aguarde a verificação e ative o interruptor. Se a verificação falhar, deixe a opção desligada para jogar o jogo base. Use **Reinstalar ou selecionar outro NSP/NSZ** para tentar de novo sem remover uma instalação válida.
+Para adicionar o pacote depois, selecione o NSP ou NSZ do Booster Course Pass v65536 e as chaves, se necessário. Escolha **Importar DLC NSP/NSZ…** e aguarde a verificação. Confira o resultado em **Ver log**. Se a verificação falhar, deixe a opção desligada para jogar o jogo base. Use **Reinstalar ou selecionar outro NSP/NSZ** para tentar de novo sem remover uma instalação válida.
 
 ## Pacote de pistas CTGP Deluxe
 
@@ -347,7 +347,7 @@ Médio e Leve podem pular atualizações das câmeras para ajudar a manter a vel
 <details>
 <summary><strong>Resolução, FSR e DLSS</strong></summary>
 
-O **tamanho da janela** (builds de desenvolvimento) define o tamanho inicial no modo janela. Escolha de 25% (320×180) a 100% (1280×720, padrão) em **Imagem** no launcher ou em **F1 → Ajustes → Tela**. Salve e reabra o jogo. Você ainda pode redimensionar a janela manualmente ou pressionar F11 para jogar em tela cheia.
+O **tamanho da janela** define o tamanho inicial no modo janela. Escolha de 25% (320×180) a 100% (1280×720, padrão) em **Imagem** no launcher ou em **F1 → Ajustes → Tela**. Salve e reabra o jogo. Você ainda pode redimensionar a janela manualmente ou pressionar F11 para jogar em tela cheia.
 
 A **resolução interna** determina quantos pixels o jogo desenha. Em 2×, o jogo renderiza a 3840×2160 mesmo em uma janela de 1080p. Confira os tamanhos de entrada e saída na última sessão em Configurações.
 

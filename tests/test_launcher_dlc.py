@@ -138,8 +138,10 @@ class LauncherDlcTests(unittest.TestCase):
         page.locator("#dlc-import").click()
         expect(page.locator("#dlc-import")).to_be_disabled()
         self.assertEqual(imports, [{"package":"D:/Switch/Other DLC.nsp","keys":"D:/Switch/prod.keys","reinstall":True}])
+        state["dlc"]["enabled"] = True
         state["dlc_import"]["state"] = "done"
         expect(page.locator("#dlc-files")).to_be_hidden(timeout=5000)
+        expect(page.locator("#dlc-enabled")).to_be_checked()
         expect(page.locator("#dlc-change")).to_be_enabled()
         page.set_viewport_size({"width":390, "height":844})
         self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
@@ -147,7 +149,7 @@ class LauncherDlcTests(unittest.TestCase):
         page.locator('[data-tab="play"]').click()
         if page.locator('#play-content-panel').is_hidden():
             page.locator('#play-content').click()
-        expect(page.locator("#dlc-enabled")).not_to_be_checked()
+        expect(page.locator("#dlc-enabled")).to_be_checked()
 
     def test_controls_translate_toggle_report_errors_and_lock_during_operations(self):
         page = self.page()

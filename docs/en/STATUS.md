@@ -1,6 +1,6 @@
 # Project status
 
-**English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-22 · [0.9.0 release notes](../releases/0.9.0.md)
+**English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-23 · [0.9.1 release notes](../releases/0.9.1.md)
 
 ## Open items
 
@@ -11,13 +11,18 @@
 
 If the problem persists, [create and review a report](GUIDE.md#reporting-a-problem). Include the steps to reproduce it. For setup problems, start with [troubleshooting](GUIDE.md#troubleshooting).
 
-## Public test 0.9.0
+## Public test 0.9.1
 
-When upgrading from 0.8.1, keep your data folder and choose **Install → Update build**. This installs the variant selector and the fix for quitting a five- to eight-player VS race from pause. See [how to back up your data](GUIDE.md#back-up-first).
+Keep your data folder and choose **Install → Update build** if prompted. For two players, both views now use the selected resolution. If higher scales slow the race down, try 1×. [Back up your data](GUIDE.md#back-up-first)
+
+[Package checks](log/launcher-install.md) covered Windows setup, the portable ZIP and both Linux packages. The upgrade tests used the published 0.9.0 packages and disposable data.
 
 ## Qualification
 
+These results include earlier builds. The 0.9.1 package checks did not repeat the full course sweep.
+
 - **Racing.** A full Mushroom Cup run preserved progress across a restart. All 160 courses loaded in Time Trial (48 base, 48 DLC and 64 CTGP). The course sweep only checked loading.
+- **DLC.** A [verified import or reinstall](log/ctgp-dlc.md) enables the Booster Course Pass. An update preserves the [existing setting](GUIDE.md#booster-course-pass-dlc).
 - **Split-screen.** In the [six-player test](log/controllers.md), players five and six kept control on the second course and quitting from pause returned to the menu on Windows and Ubuntu. This used scripted inputs. Five to eight players remain experimental.
 - **Multiplayer.** A Windows player completed an Infinity Worldwide race with local variants. The test identified all four opponents as remote. Rustendo variant coverage is limited to a simulated service. A full Steam race between two PCs still needs testing.
 - **Mods.** With both test collections enabled, the [selector](GUIDE.md#native-cosmetic-variants) registered 238 choices and preserved the original portraits.

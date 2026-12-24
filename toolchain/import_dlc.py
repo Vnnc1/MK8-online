@@ -228,7 +228,8 @@ def install(package, keys, local, *, reinstall=False):
     require_space(local, 4 * GIB + 2 * 1024**2)
     candidate_path = local / "candidate.json"
     regular_path(candidate_path)
-    candidate = json.loads(candidate_path.read_text(encoding="utf-8"))
+    original = candidate_path.read_text(encoding="utf-8")
+    candidate = json.loads(original)
     if candidate.get("schema") != 2 or candidate.get("profile") != "mk8d-smm2-experimental" or candidate.get("gameplay_verified"):
         raise ValueError("DLC: candidato experimental incompatível.")
     for record in (candidate["executable"], *(record for name, record in candidate["files"].items() if not name.startswith("dlc-"))):
@@ -261,12 +262,21 @@ def install(package, keys, local, *, reinstall=False):
         except (ValueError, FileNotFoundError):
             pass
     generation = json.loads((local / "generation.json").read_text(encoding="utf-8"))["identity"]
+    preference = local / "dlc.json"
+    regular_path(preference)
+    regular_path(preference.with_suffix(".json.pending"))
 
     def save_candidate():
         attach(candidate, local)
         candidate["identity"] = hashlib.sha256(json.dumps({"generation": generation, "files": candidate["files"],
                                                          "exe": candidate["executable"]}, sort_keys=True).encode()).hexdigest()
         atomic_json(candidate_path, candidate)
+        try:
+            atomic_json(preference, {"enabled": True})
+        except Exception:
+            # A falha também desfaz a troca da pasta de DLC. Restaure o manifesto correspondente.
+            atomic_json(candidate_path, json.loads(original))
+            raise
 
     if valid and not reinstall:
         save_candidate()
@@ -321,9 +331,6 @@ def install(package, keys, local, *, reinstall=False):
         target.mkdir(parents=True)
         (stage / "output/romfs").rename(target / "romfs")
         (publish / "installed.bin").write_bytes(expected_marker)
-        preference = local / "dlc.json"
-        if not (valid or "dlc-manifest" in candidate["files"] or preference.exists()):
-            atomic_json(preference, {"enabled": False})
         backup = local / f"dlc-backup-{time.time_ns()}"
         if destination.exists():
             destination.rename(backup)

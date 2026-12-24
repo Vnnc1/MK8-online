@@ -1,6 +1,6 @@
 # Estado do projeto
 
-[English](../en/STATUS.md) · **Português (Brasil)** · 22/12/2026 · [Notas da versão 0.9.0](../releases/0.9.0.md)
+[English](../en/STATUS.md) · **Português (Brasil)** · 23/12/2026 · [Notas da versão 0.9.1](../releases/0.9.1.md)
 
 ## Pendências
 
@@ -11,13 +11,18 @@
 
 Se o problema persistir, [gere e revise um relatório](GUIDE.md#relatar-um-problema). Inclua os passos para repetir a falha. Para problemas de instalação, consulte a [solução de problemas](GUIDE.md#solução-de-problemas).
 
-## Teste público 0.9.0
+## Teste público 0.9.1
 
-Ao atualizar da 0.8.1, mantenha a pasta de dados e escolha **Instalar → Atualizar a build**. Isso aplica o seletor de variantes e a correção da saída pelo menu de pausa em corridas VS com cinco a oito jogadores. Veja [como fazer o backup](GUIDE.md#faça-um-backup).
+Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** se solicitado. Com dois jogadores, a resolução selecionada agora vale para as duas telas. Se a corrida ficar lenta em escalas mais altas, experimente 1×. [Faça um backup](GUIDE.md#faça-um-backup)
+
+As [verificações dos pacotes](log/launcher-install.md) cobriram o instalador do Windows, o ZIP portátil e os dois pacotes do Linux. Os testes de atualização usaram os pacotes publicados da 0.9.0 e dados temporários.
 
 ## Qualificação
 
+Os resultados incluem versões anteriores. Os testes dos pacotes da 0.9.1 não repetiram a verificação de todas as pistas.
+
 - **Corridas.** A Taça Cogumelo foi concluída e o progresso persistiu após reiniciar. As 160 pistas abriram no Contrarrelógio (48 do jogo base, 48 do DLC e 64 do CTGP). Abrir uma pista só confirma o carregamento.
+- **DLC.** A [importação ou reinstalação verificada](log/ctgp-dlc.md) ativa o Booster Course Pass. A atualização mantém a [opção anterior](GUIDE.md#dlc-booster-course-pass).
 - **Tela dividida.** No [teste com seis jogadores](log/controllers.md), os jogadores cinco e seis mantiveram o controle na segunda pista e a saída pela pausa voltou ao menu no Windows e no Ubuntu. O teste usou comandos por script. O modo para cinco a oito jogadores continua experimental.
 - **Multijogador.** No Windows, um jogador concluiu uma corrida mundial no Infinity com variantes locais. O teste identificou os quatro adversários como remotos. Com variantes, o Rustendo só foi testado em simulação. Falta uma corrida Steam completa entre dois PCs.
 - **Mods.** Com as duas coleções de teste ativas, o [seletor](GUIDE.md#variantes-cosméticas-nativas) registrou 238 opções e preservou os retratos originais.

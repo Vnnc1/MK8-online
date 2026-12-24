@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · **English** · [Português (Brasil)](../pt-BR/GUIDE.md) · [Español](../es/GUIDE.md)
 
-**[0.9.0](../releases/0.9.0.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
+**[0.9.1](../releases/0.9.1.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
 
 - **First race** — [Requirements](#requirements) · [Install and play](#install-and-play) · [Mii](#mii) · [Controls](#controllers)
 - **Play together** — [One screen](#split-screen) · [Online services](#which-server-to-use) · [Steam and LAN](#steam-rooms-with-friends)
@@ -30,7 +30,7 @@
 4. [Create or import a Mii](#mii) and wait for preparation to finish. To keep play activity private, [turn off Discord Rich Presence](#discord-rich-presence) before starting.
 5. For a first race without an account, open **Play**, click the arrow beside **Start game** and choose **Start offline**. At the title screen, press a button on your controller or **K** on the keyboard.
 
-**Imported the Booster Course Pass?** In 0.9.0, open **Play → Additional content → Booster Course Pass** and turn it on. If the switch is unavailable, choose **Show log**. [DLC help](#booster-course-pass-dlc)
+**Imported the Booster Course Pass?** New imports turn on automatically after verification. Check **Play → Additional content → Booster Course Pass**. If the switch is unavailable, choose **Show log**. [DLC help](#booster-course-pass-dlc)
 
 <details>
 <summary><strong>Language, file checks and tool logs</strong></summary>
@@ -165,7 +165,7 @@ On Windows, the game can read motion from one Bluetooth Switch Pro Controller wh
 - **Worldwide** — Under **Play**, choose [Infinity](#infinity-account) or [Rustendo](#rustendo-account), then **Start game**. The launcher shows the lower server response time. This helps when joining a room. Race quality also depends on the connection between players.
 - **With Steam friends** — [Create or join a room](#steam-rooms-with-friends) in the launcher. The game uses [LAN Play](#lan-play) for these rooms.
 
-For a local game in 0.9.0, use the arrow next to **Start game** and choose **Start offline**. Turn off CTGP Deluxe before joining an online room.
+For a local game in 0.9.1, use the arrow next to **Start game** and choose **Start offline**. Turn off CTGP Deluxe before joining an online room.
 
 ## Infinity account
 
@@ -223,9 +223,9 @@ You can play without opening Spacewar. Turn off **Settings → Launcher settings
 
 ## Booster Course Pass DLC
 
-**Already imported it?** Open **Play → Additional content → Booster Course Pass** and turn on the switch. In 0.9.0, new imports start disabled. Choose **Show log** to check an import. The optional file picker can be empty after a restart even when the courses are installed.
+**Already imported it?** Check **Play → Additional content → Booster Course Pass**. If you imported it in 0.9.0 and it’s still off, turn it on here. A verified import or reinstall in 0.9.1 enables the pass. Updating without a package keeps your choice. The optional file field can be blank even when the courses are installed.
 
-To add it later, select your Booster Course Pass v65536 NSP or NSZ and your keys if needed. Choose **Import DLC NSP/NSZ…**, wait for verification, then turn the switch on. If verification fails, leave the switch off to play the base game. **Reinstall or select another NSP/NSZ** lets you retry without removing a working installation.
+To add it later, select your Booster Course Pass v65536 NSP or NSZ and your keys if needed. Choose **Import DLC NSP/NSZ…**, then wait for verification. Choose **Show log** to check the result. If verification fails, leave the switch off to play the base game. **Reinstall or select another NSP/NSZ** lets you retry without removing a working installation.
 
 ## CTGP Deluxe course pack
 
@@ -347,7 +347,7 @@ Medium and Light can skip view updates to help maintain game speed. Changing ind
 <details>
 <summary><strong>Resolution, FSR and DLSS</strong></summary>
 
-**Window size** (development builds) sets the starting size in windowed mode. Choose a preset from 25% (320×180) to 100% (1280×720, the default) under **Image** in the launcher or **F1 → Settings → Display**. Save and relaunch the game. You can still resize the window by hand or press F11 for fullscreen.
+**Window size** sets the starting size in windowed mode. Choose a preset from 25% (320×180) to 100% (1280×720, the default) under **Image** in the launcher or **F1 → Settings → Display**. Save and relaunch the game. You can still resize the window by hand or press F11 for fullscreen.
 
 **Internal resolution** controls how many pixels the game draws. At 2×, it renders at 3840×2160 even in a 1080p window. Check the last session in Settings to see the input and output sizes.
 

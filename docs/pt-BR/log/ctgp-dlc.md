@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/ctgp-dlc.md)
 
+## Booster Course Pass após a importação (#455)
+
+Na versão 0.9.0, o importador gravava `enabled: false` na primeira importação. Na versão 0.9.1, uma importação explícita ativa o pacote, inclusive ao verificar uma instalação existente, reparar ou reinstalar. Uma atualização da build sem pacote selecionado apenas reassocia os arquivos e mantém a preferência. Se a gravação da preferência falhar, o importador restaura o manifesto e os arquivos anteriores.
+
+Os testes com pacotes sintéticos cobriram esses caminhos no Windows e no Ubuntu. No Windows, os testes de navegador conferiram o interruptor após a reinstalação e a desativação manual. O campo de arquivo opcional ainda pode ficar vazio após reiniciar. Veja [onde conferir a instalação](../GUIDE.md#dlc-booster-course-pass).
+
 ## O que havia no Booster Course Pass recusado (#225, #257) — 20/12/2026
 
 Dois relatores têm o mesmo pacote: uma NCA cnmt (712be827…) e uma NCA de conteúdo de 101.376 bytes (9bad1349…). A ferramenta nativa aceita os metadados como v65536, mas a RomFS extraída não corresponde ao `contents.dat` verificado. A importação continua recusando o pacote, então o jogo fica idêntico à edição verificada. Quando a RomFS extraída não passa no perfil, o log agora lista cada arquivo extraído com tamanho e SHA-256, marcado como igual, diferente ou fora do perfil. Conteúdo e chaves nunca são exibidos. Assim o próximo relatório distingue outra edição de uma cópia danificada. O `tests/test_dlc.py` confere as linhas para um `contents.dat` curto e outro do mesmo tamanho.

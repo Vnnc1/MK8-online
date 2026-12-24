@@ -1,4 +1,4 @@
-# Linux amd64 · 0.9.0 (experimental)
+# Linux amd64 · 0.9.1 (experimental)
 
 [Início](../../README.pt-BR.md) · [English](../en/LINUX.md) · **Português (Brasil)**
 
@@ -23,15 +23,15 @@ Prefere o [pacote tar.gz][tar]? Baixe também o [arquivo SHA-256][tarsum] e siga
 Abra um terminal na pasta do download. Se a verificação falhar, pare e baixe os dois arquivos de novo.
 
 ```sh
-sha256sum -c MK8-online-0.9.0-linux-x86_64.AppImage.sha256 &&
-chmod +x MK8-online-0.9.0-linux-x86_64.AppImage &&
-./MK8-online-0.9.0-linux-x86_64.AppImage
+sha256sum -c MK8-online-0.9.1-linux-x86_64.AppImage.sha256 &&
+chmod +x MK8-online-0.9.1-linux-x86_64.AppImage &&
+./MK8-online-0.9.1-linux-x86_64.AppImage
 ```
 
 Sem FUSE:
 
 ```sh
-./MK8-online-0.9.0-linux-x86_64.AppImage --appimage-extract-and-run
+./MK8-online-0.9.1-linux-x86_64.AppImage --appimage-extract-and-run
 ```
 
 Quando o instalador abrir, escolha pastas graváveis para o launcher e os dados. Se já houver outro AppImage de mesmo nome com conteúdo diferente, escolha outra pasta para o programa. Uma cópia idêntica pode ser reutilizada.
@@ -49,7 +49,7 @@ Por padrão, os dados ficam em `$XDG_DATA_HOME/MK8-online` ou `~/.local/share/MK
 
 1. No modo desktop, [confira o download](#iniciar) e abra o AppImage.
 2. Aceite criar o ambiente Ubuntu 24.04. A janela de terminal mostra o progresso (cerca de 2 GB, de 5 a 15 minutos, uma única vez).
-3. Siga [Instalar e jogar](GUIDE.md#instalar-e-jogar) para preparar o jogo e salvar um Mii. Na versão 0.9.0, para jogar sem conta, abra **Jogar** e escolha **Iniciar offline** na seta ao lado de **Iniciar jogo**.
+3. Siga [Instalar e jogar](GUIDE.md#instalar-e-jogar) para preparar o jogo e salvar um Mii. Na versão 0.9.1, para jogar sem conta, abra **Jogar** e escolha **Iniciar offline** na seta ao lado de **Iniciar jogo**.
 4. Para iniciar partidas solo no modo de jogo, abra a Steam no modo desktop e escolha **Adicionar um jogo → Adicionar um jogo não-Steam → MK8-online — Jogar**. Use **MK8-online** para abrir o launcher.
 
 <details>
@@ -122,8 +122,8 @@ Mantenha essa instalação do Python disponível, pois o ambiente de ferramentas
 Na pasta do download, confira o arquivo e extraia o conteúdo em um local que permita gravação e execução. Use as mesmas bibliotecas do AppImage.
 
 ```sh
-sha256sum -c MK8-online-0.9.0-linux-x86_64.tar.gz.sha256 &&
-tar -xzf MK8-online-0.9.0-linux-x86_64.tar.gz &&
+sha256sum -c MK8-online-0.9.1-linux-x86_64.tar.gz.sha256 &&
+tar -xzf MK8-online-0.9.1-linux-x86_64.tar.gz &&
 ./MK8-online/AppRun
 ```
 
@@ -143,19 +143,19 @@ dnf --repo=fedora --repo=updates install -y webkit2gtk4.1 bsdtar
 Na área de trabalho do contêiner, execute os comandos abaixo na pasta do download como usuário habitual. A pasta pessoal precisa estar em um sistema de arquivos que permita execução.
 
 ```sh
-sha256sum -c MK8-online-0.9.0-linux-x86_64.AppImage.sha256 &&
-chmod +x MK8-online-0.9.0-linux-x86_64.AppImage &&
+sha256sum -c MK8-online-0.9.1-linux-x86_64.AppImage.sha256 &&
+chmod +x MK8-online-0.9.1-linux-x86_64.AppImage &&
 mkdir -p -m 700 "$HOME/tmp" &&
-TMPDIR="$HOME/tmp" APPIMAGE_EXTRACT_AND_RUN=1 ./MK8-online-0.9.0-linux-x86_64.AppImage
+TMPDIR="$HOME/tmp" APPIMAGE_EXTRACT_AND_RUN=1 ./MK8-online-0.9.1-linux-x86_64.AppImage
 ```
 
 [Teste anterior em contêiner com a 0.6.3](https://github.com/PlugNChug/MK8-online/actions/runs/46038695417)
 
 </details>
 
-[Documentação do AppImage](https://docs.appimage.org/user-guide/run-appimages.html) · [Fonte Linux 0.9.0](https://github.com/Vnnc1/MK8-online/tree/v0.9.0) · [Porte para Linux de mitch030504](https://github.com/Vnnc1/MK8-online/pull/83)
+[Documentação do AppImage](https://docs.appimage.org/user-guide/run-appimages.html) · [Fonte Linux 0.9.1](https://github.com/Vnnc1/MK8-online/tree/v0.9.1) · [Porte para Linux de mitch030504](https://github.com/Vnnc1/MK8-online/pull/83)
 
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.AppImage
-[checksum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.AppImage.sha256
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.tar.gz
-[tarsum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.tar.gz.sha256
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.AppImage
+[checksum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.AppImage.sha256
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.tar.gz
+[tarsum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.tar.gz.sha256

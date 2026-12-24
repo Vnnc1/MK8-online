@@ -40,6 +40,8 @@ O MK8 4.0.1 desenha duas vistas separadas em 8:9 antes de combiná-las. O filtro
 
 No Windows com uma RTX 5070 Ti Laptop, dois jogadores com comandos programados correram no Mario Kart Stadium a 3× em uma janela de 1920×1080 com filtro bilinear e geração de quadros desligada. No quadro 4112, os passes principais passaram de 960×1080 para 2880×3240 por jogador e os de meia resolução de 480×540 para 1440×1620. A imagem final permaneceu em 5760×3240. A captura do quadro 4240 mostrou as duas vistas e o HUD. O teste cobriu o início da corrida, sem referência do console.
 
+O pacote portátil da 0.9.1 para Windows passou pelo mesmo início de corrida com o runtime incluído e a biblioteca do jogo reaproveitada. Com caches vazios e os mesmos comandos, no quadro 4112 cada jogador usou 960×1080 em 1× e 2880×3240 em 3×. Os dois HUDs apareceram no quadro 4150. As amostras da pista, incluindo carregamento e captura, tiveram médias de 58,4 e 57,7 FPS, respectivamente. O runtime estimou a velocidade do jogo em 97% e 96%. Os trechos são curtos demais para medir a velocidade durante toda a corrida.
+
 ## Resolução interna na apresentação (#390)
 
 No Windows com MK8 4.0.1, RTX 5070 Ti Laptop e janela de 1080p, Sunshine Airport em 2× alocava alvos de cena de 3840×2160, mas apresentava uma textura de 1920×1080 (formato 0x25, flags 1). Só os provedores temporais habilitavam a escala dessa textura na reutilização. As verificações de apresentação, dimensões, amostras, níveis de mip e desativação da escala agora valem para todos os métodos de ampliação.

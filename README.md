@@ -14,7 +14,7 @@ Play **Mario Kart 8 Deluxe** natively on Windows or Linux. The launcher uses sta
 
 ## Download
 
-**[Release 0.9.0][release]** · [Release notes](docs/releases/0.9.0.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
+**[Release 0.9.1][release]** · [Release notes](docs/releases/0.9.1.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
 
 | System | Choose a download |
 | --- | --- |
@@ -23,9 +23,9 @@ Play **Mario Kart 8 Deluxe** natively on Windows or Linux. The launcher uses sta
 
 On **Windows**, run the installer. For portable mode, extract the ZIP to a writable folder and open `Launcher.exe`. Keep `portable.txt` beside it.
 
-On **Linux**, follow the [Linux setup guide](docs/en/LINUX.md) or the [Steam Deck instructions](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). Linux support is experimental in 0.9.0.
+On **Linux**, follow the [Linux setup guide](docs/en/LINUX.md) or the [Steam Deck instructions](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). Linux support is experimental in 0.9.1.
 
-**First time here?** [Skip to Quick start](#quick-start).
+**First time here?** [Skip to Quick start](#quick-start) or open the [user guide](docs/en/GUIDE.md).
 
 ## Updating
 
@@ -68,7 +68,7 @@ If prompted, choose **Install → Update build** before playing. The launcher re
 ### Start your first race
 
 1. In **Mii profile**, [create a Mii or import a `.charinfo` file](docs/en/GUIDE.md#mii). Wait for the profile to finish preparing.
-2. To play without an account in 0.9.0, open **Play**, click the arrow next to **Start game** and choose **Start offline**.
+2. To play without an account in 0.9.1, open **Play**, click the arrow next to **Start game** and choose **Start offline**.
 
 ## Play with friends
 
@@ -82,15 +82,17 @@ If prompted, choose **Install → Update build** before playing. The launcher re
 | --- | --- |
 | [Import a save](docs/en/GUIDE.md#importing-save-data) | Play → Saves → Import save |
 | [Adjust graphics](docs/en/GUIDE.md#graphics), audio or controls | [F1 → Settings](docs/en/GUIDE.md#in-game-menu-and-settings) in the game |
-| Choose the starting window size (development builds) | Settings → In-game settings → Image → Window size |
+| Choose the starting window size | Settings → In-game settings → Image → Window size |
 | Add [Booster Course Pass](docs/en/GUIDE.md#booster-course-pass-dlc), [CTGP Deluxe](docs/en/GUIDE.md#ctgp-deluxe-course-pack) or [mods](docs/en/GUIDE.md#romfs-mods) | Play → Additional content |
 | Toggle [Discord Rich Presence](docs/en/GUIDE.md#discord-rich-presence) (on by default) | Settings → Launcher settings |
 
 <details>
-<summary><strong>What’s new in 0.9.0?</strong></summary>
+<summary><strong>What’s new in 0.9.1?</strong></summary>
 
-- **RomFS mods → Browse GameBanana** lets you find and install ZIP, RAR and 7Z mods. Choose [Use as → Variant](docs/en/GUIDE.md#native-cosmetic-variants) to keep the original driver or part alongside the mod. In the game, select the driver or press **X** on the part. Remote players see the original. Variants support up to four local players. Turn off CTGP and 5–8 player mode to use them.
-- **Split-screen** adapts rendering to the number of players. The [5–8 player VS fix](docs/en/log/controllers.md) prevents a crash when quitting after a course change. Finish the game build update to apply it.
+- **Windows** can now verify and clean up game imports with long file paths.
+- **Booster Course Pass** turns on after a verified import or reinstall. Updating keeps your current setting.
+- **Two-player split-screen** applies the selected resolution to both views. Higher scales use more GPU time.
+- **Window size** lets you choose the starting dimensions. The Windows Performance debug profile also avoids a periodic pause during recording.
 - To play without opening Spacewar, turn off **Steam integration** in **Settings → Launcher settings** and restart the launcher. On Linux, a non-Steam shortcut keeps its own ID when integration is off.
 
 </details>
@@ -115,8 +117,8 @@ For stutters on Windows, select **Support → Debug mode → Performance**. Ment
 
 This independent project has no affiliation with or endorsement from Nintendo or Valve. The license grants no rights to Nintendo’s code, assets or trademarks. Mario Kart and other names belong to their respective owners.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.0
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.1
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.tar.gz

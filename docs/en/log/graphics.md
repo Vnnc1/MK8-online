@@ -40,6 +40,8 @@ MK8 4.0.1 renders two separate 8:9 views before combining them. The 16:9 filter 
 
 On Windows with an RTX 5070 Ti Laptop, two scripted players raced on Mario Kart Stadium at 3× in a 1920×1080 window with bilinear filtering and frame generation off. At frame 4112 the main passes went from 960×1080 to 2880×3240 per player, and the half-resolution passes from 480×540 to 1440×1620. The final image remained 5760×3240. The capture at frame 4240 showed both views and the HUD. This was a race-start check without a console reference.
 
+The 0.9.1 portable Windows package passed the same race start with its bundled runtime and a retained game library. With fresh caches and the same scripted inputs, frame 4112 used 960×1080 per player at 1× and 2880×3240 at 3×. Both HUDs appeared at frame 4150. The course samples averaged 58.4 and 57.7 FPS respectively, including loading and frame capture. The runtime estimated 97% and 96% game speed. These short traces do not measure sustained race speed.
+
 ## Internal resolution at presentation (#390)
 
 On Windows with MK8 4.0.1, an RTX 5070 Ti Laptop and a 1080p window, Sunshine Airport at 2× allocated 3840×2160 scene targets but presented a 1920×1080 texture (format 0x25, flags 1). Only temporal providers enabled scaling of this texture on reuse. The same checks for an actual presentation, dimensions, samples, mip levels and the scaling override now apply across upscalers.

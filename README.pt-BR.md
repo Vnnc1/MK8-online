@@ -14,7 +14,7 @@ Jogue **Mario Kart 8 Deluxe** nativamente no Windows ou no Linux. O launcher usa
 
 ## Download
 
-**[Versão 0.9.0][release]** · [Notas da versão](docs/releases/0.9.0.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
+**[Versão 0.9.1][release]** · [Notas da versão](docs/releases/0.9.1.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
 
 | Sistema | Escolha o pacote |
 | --- | --- |
@@ -23,9 +23,9 @@ Jogue **Mario Kart 8 Deluxe** nativamente no Windows ou no Linux. O launcher usa
 
 No **Windows**, execute o instalador. Para usar o modo portátil, extraia o ZIP em uma pasta com permissão de gravação e abra `Launcher.exe`. Mantenha o arquivo `portable.txt` na mesma pasta.
 
-No **Linux**, siga o [guia de instalação](docs/pt-BR/LINUX.md) ou as [instruções para o Steam Deck](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox). O suporte ao Linux é experimental na versão 0.9.0.
+No **Linux**, siga o [guia de instalação](docs/pt-BR/LINUX.md) ou as [instruções para o Steam Deck](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox). O suporte ao Linux é experimental na versão 0.9.1.
 
-**É a primeira vez que você joga?** Vá para [Primeiros passos](#primeiros-passos).
+**É a primeira vez que você joga?** Vá para [Primeiros passos](#primeiros-passos) ou consulte o [guia de uso](docs/pt-BR/GUIDE.md).
 
 ## Como atualizar
 
@@ -68,7 +68,7 @@ Se o launcher pedir, escolha **Instalar → Atualizar a build** antes de jogar. 
 ### Iniciar a primeira corrida
 
 1. Em **Perfil Mii**, [crie um Mii ou importe um arquivo `.charinfo`](docs/pt-BR/GUIDE.md#mii). Aguarde a preparação do perfil.
-2. Para jogar sem uma conta na versão 0.9.0, abra **Jogar**, clique na seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**.
+2. Para jogar sem uma conta na versão 0.9.1, abra **Jogar**, clique na seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**.
 
 ## Jogar com amigos
 
@@ -82,15 +82,17 @@ Se o launcher pedir, escolha **Instalar → Atualizar a build** antes de jogar. 
 | --- | --- |
 | [Importar um save](docs/pt-BR/GUIDE.md#importar-saves) | Jogar → Saves → Importar save |
 | [Ajustar os gráficos](docs/pt-BR/GUIDE.md#gráficos), o áudio ou os controles | [F1 → Ajustes](docs/pt-BR/GUIDE.md#menu-do-jogo-e-configurações) no jogo |
-| Escolher o tamanho inicial da janela (builds de desenvolvimento) | Configurações → Configurações do jogo → Imagem → Tamanho da janela |
+| Escolher o tamanho inicial da janela | Configurações → Configurações do jogo → Imagem → Tamanho da janela |
 | Adicionar o [Booster Course Pass](docs/pt-BR/GUIDE.md#dlc-booster-course-pass), o [CTGP Deluxe](docs/pt-BR/GUIDE.md#pacote-de-pistas-ctgp-deluxe) ou [mods](docs/pt-BR/GUIDE.md#mods-de-romfs) | Jogar → Conteúdo adicional |
 | Alterar o [Discord Rich Presence](docs/pt-BR/GUIDE.md#discord-rich-presence) (ativo por padrão) | Configurações → Configurações do launcher |
 
 <details>
-<summary><strong>O que mudou na 0.9.0?</strong></summary>
+<summary><strong>O que mudou na 0.9.1?</strong></summary>
 
-- Em **Mods RomFS → Explorar GameBanana**, procure e instale mods em ZIP, RAR e 7Z. Escolha [Usar como → Variante](docs/pt-BR/GUIDE.md#variantes-cosméticas-nativas) para manter o piloto ou a peça original ao lado do mod. No jogo, selecione o piloto ou pressione **X** na peça. Os outros PCs veem o original. As variantes aceitam até quatro jogadores locais. Para usá-las, desative o CTGP e o modo de 5 a 8 jogadores.
-- A **tela dividida** ajusta a renderização ao número de jogadores. A [correção do VS para 5 a 8 jogadores](docs/pt-BR/log/controllers.md) evita uma falha ao sair após a troca de pista. Conclua a atualização da compilação para aplicar a correção.
+- No **Windows**, a verificação e a limpeza da importação agora aceitam caminhos longos.
+- O **Booster Course Pass** fica ativo após a verificação da importação ou reinstalação. Uma atualização mantém sua escolha.
+- Na **tela dividida para dois jogadores**, a resolução escolhida vale para as duas telas. Escalas maiores exigem mais da GPU.
+- **Tamanho da janela** permite escolher as dimensões iniciais. O perfil de depuração Desempenho do Windows também evita uma pausa periódica durante a coleta.
 - Para jogar sem abrir o Spacewar, desative **Integração com a Steam** em **Configurações → Configurações do launcher** e reinicie o launcher. No Linux, o atalho de jogo não Steam mantém seu próprio ID com a integração desativada.
 
 </details>
@@ -115,8 +117,8 @@ A [GPL-3.0-or-later](LICENSE) cobre o código do projeto. Os colaboradores mant�
 
 O projeto é independente, sem afiliação nem endosso da Nintendo ou da Valve. A licença não concede direitos sobre o código, os recursos ou as marcas da Nintendo. Mario Kart e outros nomes pertencem aos respectivos titulares.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.0
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.0/MK8-online-0.9.0-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.1
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.tar.gz

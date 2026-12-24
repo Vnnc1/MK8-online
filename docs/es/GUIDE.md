@@ -2,7 +2,7 @@
 
 [Inicio](../../README.es.md) · [English](../en/GUIDE.md) · [Português (Brasil)](../pt-BR/GUIDE.md)
 
-Esta guía corresponde a la [versión 0.9.0](../../README.es.md#descarga). Los manuales completos están en [inglés](../en/GUIDE.md) y [portugués](../pt-BR/GUIDE.md).
+Esta guía corresponde a la [versión 0.9.1](../../README.es.md#descarga). Los manuales completos están en [inglés](../en/GUIDE.md) y [portugués](../pt-BR/GUIDE.md).
 
 - **Empezar** — [Preparar el juego](#preparar-el-juego) · [Mii](#mii) · [Primera carrera](#primera-carrera)
 - **Jugar con amigos** — [Pantalla dividida](#pantalla-dividida) · [Infinity](#infinity) · [Rustendo](#rustendo) · [Steam o LAN](#steam-o-lan)
@@ -17,7 +17,7 @@ Esta guía corresponde a la [versión 0.9.0](../../README.es.md#descarga). Los m
    - **Paquetes del juego** — Selecciona el juego base y la actualización 4.0.1 en formato NSP o NSZ. Si se te pide, selecciona el archivo `prod.keys` de tu consola.
    - **Carpeta ya extraída** — Elige la carpeta que contiene `exefs`, `romfs` y `control.nacp` o `control/control.nacp`. El launcher debe detectar la versión 4.0.1 con la actualización ya aplicada.
 2. Pulsa **Preparar juego**. Si se interrumpe, elige **Reintentar** para aprovechar los pasos completados.
-3. [Prepara tu Mii](#mii). Si importaste el DLC, [actívalo](#booster-course-pass) antes de jugar.
+3. [Prepara tu Mii](#mii). Si importaste el DLC, [comprueba el interruptor](#booster-course-pass) antes de jugar.
 
 ## Mii
 
@@ -59,9 +59,9 @@ El anfitrión elige **En línea → Steam → Crear sala** y luego **Invitar**. 
 
 ## Booster Course Pass
 
-En **Jugar → Contenido adicional → Booster Course Pass**, activa el interruptor. En la versión 0.9.0 el DLC queda desactivado después de importarlo. Si no puedes activarlo, pulsa **Mostrar registro**. El selector de archivos puede estar vacío aunque el DLC esté instalado.
+Comprueba el interruptor en **Jugar → Contenido adicional → Booster Course Pass**. La versión 0.9.1 activa el DLC al verificar la importación o reinstalación. Si lo importaste en la versión 0.9.0 y sigue desactivado, actívalo aquí. Si lo desactivas, seguirá desactivado al actualizar el juego. El selector de archivos puede estar vacío aunque el DLC esté instalado.
 
-Si aún no lo has importado, selecciona tu NSP o NSZ del DLC v65536 y las claves si se solicitan. Pulsa **Importar NSP/NSZ del DLC…** y activa el interruptor después de la verificación.
+Si aún no lo has importado, selecciona tu NSP o NSZ del DLC v65536 y las claves si se solicitan. Pulsa **Importar NSP/NSZ del DLC…** y espera a que termine la verificación. Consulta el resultado en **Mostrar registro**.
 
 ## Mods
 

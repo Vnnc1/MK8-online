@@ -8,7 +8,6 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -167,6 +166,8 @@ class InfinityTests(unittest.TestCase):
         env = dict(os.environ)
         env.update(MK8_INFINITY_ACCOUNTS=self.fake.url, MK8_INFINITY_DIRECTORY=self.fake.url,
                    MK8_INFINITY_STORE=str(self.folder / "store"),
+                   # Keep the default service independent of real server latency.
+                   MK8_LATENCY_INFINITY="127.0.0.1:9", MK8_LATENCY_RUSTENDO="127.0.0.1:9",
                    # What a Steam room leaves in the launcher.
                    SteamAppId="480", SteamGameId="480", ENABLE_VK_LAYER_VALVE_steam_fossilize_1="1")
         process = subprocess.Popen(
@@ -498,8 +499,7 @@ class InfinityTests(unittest.TestCase):
 
     def test_play_page_picks_infinity_or_rustendo(self):
         # Neither server answers the latency check here: Infinity until the player picks.
-        with mock.patch.dict(os.environ, MK8_LATENCY_INFINITY="127.0.0.1:9", MK8_LATENCY_RUSTENDO="127.0.0.1:9"):
-            page = self.launcher()
+        page = self.launcher()
         folder = self.folder / "a"
         self.assertTrue(self.post(page, "/api/mii/create", {"name": "Pilot", "color": 0, "gender": 0})["ok"])
         self.build(folder, infinity=True)

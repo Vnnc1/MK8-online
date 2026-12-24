@@ -3153,8 +3153,7 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
     list.replaceChildren();
     if (view === "copies") {
       if (!report?.deep) {
-        add(list, "button", t("Buscar duplicados"), "ghost").onclick = () => $("storage-deep").click();
-        return;
+        return note(list, "Execute uma busca para ver os arquivos duplicados.");
       }
       if (!report.groups) return note(list, "Nenhuma cópia extra encontrada.");
       add(list, "strong", t("Grupos de duplicados") + " · " + report.groups);

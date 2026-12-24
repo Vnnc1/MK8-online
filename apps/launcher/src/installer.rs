@@ -275,7 +275,7 @@ pub fn free_gib(path: &Path) -> Option<f64> {
     let wide: Vec<u16> = existing.as_os_str().encode_wide().chain(Some(0)).collect();
     let (mut avail, mut total, mut free) = (0u64, 0u64, 0u64);
     let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut avail, &mut total, &mut free) };
-    (ok != 0).then(|| avail as f64 / (1024.0 * 1024.0 * 1024.0))
+    (ok != 0).then_some(avail as f64 / (1024.0 * 1024.0 * 1024.0))
 }
 
 /// Whether the disk that holds `path` is a hard disk (the storage driver reports a seek

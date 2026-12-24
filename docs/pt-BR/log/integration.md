@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/integration.md)
 
+## Idioma automático do jogo no Windows
+
+Na correção de #474, os ajustes preparados e os nomes dos mods nos resultados usam a mesma tabela de idiomas de exibição do Windows. O teste compilado simula os valores de `GetUserDefaultUILanguage` sem mudar o sistema. A Espanha usa `es`, o México usa `es-419` e um idioma sem suporte usa `en-US`. O arquivo mantém `language = auto`. Uma escolha manual prevalece. A seleção de idioma no Linux continua a mesma.
+
 ## Ajustes, controles, mods e apresentação
 
 Ao salvar, o F1 preserva os valores explícitos de `eight_players`, `parallel_record`, `prefetch_thread`, `chunk_submit`, `occlusion_visible` e `occlusion_known`. As mudanças de canais de áudio e filtro anisotrópico valem quando o processo do jogo inicia novamente. Os ajustes e a renderização em tela dividida leem a mesma contagem de jogadores locais. A câmera continua limitada a quatro vistas. O F1 usa o mapeamento da corrida para o par de Joy-Con e mede os dois analógicos na calibração.

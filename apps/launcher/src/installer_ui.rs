@@ -6,7 +6,6 @@ use std::{
 };
 
 use serde_json::{json, Value};
-use tauri::{WebviewUrl, WebviewWindowBuilder};
 use tiny_http::{Method, Server};
 
 #[cfg(windows)]
@@ -58,7 +57,7 @@ pub fn window(uninstall_app: Option<PathBuf>) -> Result<(), Error> {
     let origin = target.origin();
     tauri::Builder::default()
         .setup(move |tauri_app| {
-            let window = WebviewWindowBuilder::new(tauri_app, "main", WebviewUrl::External(target))
+            let window = crate::window_builder(tauri_app, "main", target)
                 .title(if removing {
                     "MK8-online Uninstall"
                 } else {
@@ -66,13 +65,11 @@ pub fn window(uninstall_app: Option<PathBuf>) -> Result<(), Error> {
                 })
                 .inner_size(880.0, 620.0)
                 .theme(Some(tauri::Theme::Dark))
-                .center()
                 .disable_drag_drop_handler()
                 .on_navigation(move |url| {
                     let target = url.origin();
                     target == origin || launcher.get().is_some_and(|page| page.origin() == target)
                 })
-                .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
                 .build()?;
             #[cfg(target_os = "linux")]
             crate::recover_webkit(&window)?;

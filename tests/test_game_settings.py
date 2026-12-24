@@ -64,13 +64,22 @@ class RuntimeSettingsTests(unittest.TestCase):
             (folder/'window_size.inc').write_text(device[start:device.index('    SDL_WindowFlags wflags', start)])
             harness = folder / "main.c"
             harness.write_text(HARNESS)
+            settings = base / "settings.c"
+            if os.name == "nt":
+                # Exercise the real Auto path without changing the user's display language.
+                settings = folder / "test_locale.c"
+                settings.write_text('''#include <windows.h>
+#include <stdlib.h>
+#define GetUserDefaultUILanguage() ((LANGID)strtoul(getenv("TEST_UI_LANG"), NULL, 0))
+#include "settings.c"
+''')
             exe = folder / "settings.exe"
             result = subprocess.run([*cflags(), "-O1",
-                "-I" + str(base), "-I" + str(deps / "include"), harness, base / "settings.c",
+                "-I" + str(base), "-I" + str(deps / "include"), harness, settings,
                 base / "hle/bindings.c", *sdl3_flags(), "-o", exe],
                 capture_output=True, env=compiler_env())
             self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
-            env = dict(os.environ, LARECOMP_SETTINGS=str(folder / "mk8d.ini"),
+            env = dict(os.environ, LARECOMP_SETTINGS=str(folder / "mk8d.ini"), TEST_UI_LANG="0x0409",
                        PATH=str(deps / "bin") + os.pathsep + os.environ.get("PATH", ""))
             env.pop("LARECOMP_WINDOW", None)
             env.pop("LARECOMP_HIDDEN", None)
@@ -100,6 +109,12 @@ class RuntimeSettingsTests(unittest.TestCase):
             env["LARECOMP_WINDOW"] = "1920x1080"
             self.assertIn("window=1920x1080\n", run({"window_scale": "50"}))
             env.pop("LARECOMP_WINDOW")
+            if os.name == "nt":
+                for lang, expected in (("0x080a", "es-419"), ("0x0416", "pt"), ("0x0c04", "zh-TW"),
+                                       ("0x0804", "zh-CN"), ("0x0415", "en-US"), ("0x0c0a", "es")):
+                    env["TEST_UI_LANG"] = lang
+                    self.assertIn(f"language={expected}\n", run({"language": "auto"}))
+                    self.assertIn("language = auto", (folder / "mk8d.ini").read_text().splitlines())
             for code in ("es", "es-419", "pt"):
                 with self.subTest(language=code):
                     self.assertIn(f"language={code}\n", run({"language": code}))

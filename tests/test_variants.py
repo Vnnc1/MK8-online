@@ -116,10 +116,18 @@ class Variants(unittest.TestCase):
         self.assertEqual([row['model'] for row in self.scan('mix')], ['Daisy', 'DK', 'Luigi'])
 
     def test_automatic_result_language_follows_runtime_locale_precedence(self):
+        if WINDOWS:
+            with patch('ctypes.windll.kernel32.GetUserDefaultUILanguage', return_value=0x0c0a) as lang:
+                self.assertEqual(embedded.game_region(self.local), 'EUes')
+                lang.return_value = 0x080a
+                self.assertEqual(embedded.game_region(self.local), 'USes')
+                write(self.local / 'mk8d.ini', b'language = ja\n')
+                self.assertEqual(embedded.game_region(self.local), 'JPja')
+            return
         with patch.dict(os.environ, {'LANG': 'de_DE.UTF-8', 'LC_MESSAGES': 'pt_PT', 'LC_ALL': 'zh_TW.UTF-8'}):
-            self.assertEqual(embedded.game_region(self.local), 'USen' if WINDOWS else 'TWzh')
+            self.assertEqual(embedded.game_region(self.local), 'TWzh')
             os.environ['LC_ALL'] = ''
-            self.assertEqual(embedded.game_region(self.local), 'USen' if WINDOWS else 'EUpt')
+            self.assertEqual(embedded.game_region(self.local), 'EUpt')
             write(self.local / 'mk8d.ini', b'language = fr\nlanguage = ja\n')
             self.assertEqual(embedded.game_region(self.local), 'JPja')
 

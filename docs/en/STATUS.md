@@ -34,6 +34,8 @@ These results include earlier builds. The 0.9.1 package checks did not repeat th
 
 Launcher navigation with automatic and manual Xbox, PlayStation and Switch hints passed a simulated standard gamepad test in Edge on Windows. Physical controllers and Linux still need verification. [Test scope](log/launcher-install.md#controller-navigation)
 
+On Windows, the game and the results screen now use the same display language with **Auto**. The compiled settings test covers Spanish from Spain and Latin America, both Chinese scripts, Portuguese and fallback to English. [Language checks](log/integration.md#automatic-game-language-on-windows)
+
 On Windows, **Performance** debug mode now skips the detailed memory scan. In a 200cc run the six frames after memory reports on Mario Kart Stadium took 16–17 ms, down from 57–72 ms. Course loading still caused pauses. [Frame timing measurements](log/performance.md#windows-frame-times-460)
 
 The launcher and F1 share the starting window size. On Windows, 25% opened at 320×180 and the default stayed at 1280×720. Fullscreen used the entire display. [Graphics log](log/graphics.md#starting-window-size-323)

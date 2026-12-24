@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/integration.md)
 
+## Automatic game language on Windows
+
+For #474, the prepared settings and the result labels for mods share the Windows display language mapping. The compiled test simulates the values returned by `GetUserDefaultUILanguage` without changing the host. Spain selects `es`, Mexico selects `es-419`, and an unsupported language selects `en-US`. The file retains `language = auto`. A manual choice takes priority. Linux keeps its existing locale selection.
+
 ## Settings, controllers, mods and presentation
 
 The F1 writer preserves explicit values for `eight_players`, `parallel_record`, `prefetch_thread`, `chunk_submit`, `occlusion_visible` and `occlusion_known`. Changing audio channels or anisotropic filtering takes effect when the game process starts again. Settings and the split-screen renderer read the same local player count. The camera still supports up to four views. F1 uses the gameplay mapping for paired Joy-Cons, including both sticks during calibration.

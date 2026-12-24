@@ -2781,7 +2781,7 @@ async function refreshStatus() {
   const gameText = diagnosing ? "Verificando quais mods RomFS causaram a falha…"
     : status.game_pid ? "Jogo em execução"
     : status.game_exit && status.game_exit !== "exit code: 0" && status.game_exit !== "exit status: 0"
-      ? refusal || "Processo encerrado: " + status.game_exit : "";
+      ? "Processo encerrado: " + status.game_exit : "";
   $("game-state").hidden = !gameText;
   // (#326) A GPU without Vulkan 1.3 cannot run the game: say so before the long preparation, not after it.
   const gpu = status.gpu_check;

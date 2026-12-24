@@ -2007,6 +2007,29 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual((regular / "userdata.dat").read_bytes(), b"regular progress")
         self.assertEqual(list((local / "save-backups").iterdir()), [backup])
 
+    def test_storage_keeps_duplicate_results_after_folder_scan(self):
+        page = self.page(viewport={"width": 420, "height": 720})
+        with tempfile.TemporaryDirectory(dir=Path(self.temporary.name) / "0") as folder:
+            for index in range(12):
+                (Path(folder) / f"storage-copy-{index}.bin").write_bytes(b"storage fixture" * 100)
+            page.locator('[data-tab="settings"]').click()
+            page.locator("#config-tab-storage").click()
+            page.locator('[data-storage="copies"]').click()
+            expect(page.get_by_role("button", name="Buscar duplicados", exact=True)).to_have_count(1)
+            expect(page.locator("#config-panel-storage #open-data")).to_be_hidden()
+            page.locator("#storage-deep").click()
+            group = page.locator("#storage-list details").filter(has_text="storage-copy-")
+            group.locator("summary").click()
+            expect(group.locator("code")).to_have_count(10)
+            group.get_by_role("button", name="Ver mais").click()
+            expect(group.locator("code")).to_have_count(12)
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            page.locator("#storage-check").click()
+            expect(page.locator("#storage-list progress").first).to_be_visible()
+            page.locator('[data-storage="copies"]').click()
+            expect(group).to_be_visible()
+            expect(page.locator("#storage-list small")).to_be_visible()
+
     def test_portable_storage_and_update_controls(self):
         page = self.page(viewport={"width": 420, "height": 680})
         page.locator('[data-tab="support"]').click()

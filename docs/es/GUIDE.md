@@ -74,6 +74,8 @@ Cierra el juego y abre **Jugar → Contenido adicional → Mods RomFS**.
 
 ## Partidas y copias de seguridad
 
+Usa **Configuración → Almacenamiento → Abrir carpeta de datos** para localizar tus archivos. **Analizar carpetas** muestra cuánto ocupa cada carpeta. **Buscar duplicados** compara el contenido sin borrar archivos. Algunas copias idénticas pueden ser necesarias.
+
 En **Jugar → Partidas guardadas**, elige **Abrir partidas activas** para localizar tu progreso o **Abrir copias de importación** para ver las copias anteriores. Cierra el juego y el launcher antes de copiar los archivos. Para una copia completa, guarda toda la carpeta de datos. Conserva los archivos originales y las claves por separado.
 
 **Importar sustituye la partida del modo elegido.** Con el juego cerrado, elige **Importar partida guardada** y selecciona la carpeta de la cuenta 4.0.1 que contiene directamente `userdata.dat`. Comprueba el destino, **Juego normal** o **CTGP Deluxe**, antes de confirmar. El launcher guarda una copia de la partida anterior.

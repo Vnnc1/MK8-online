@@ -429,7 +429,7 @@ The main menu's **Info** button opens a local **How to Play** window covering co
 
 ## Updating, portable mode and uninstalling
 
-**Data folder.** In the launcher, use **Support → Open data folder**. Installed Windows copies default to `%LOCALAPPDATA%\MK8-online\data`. See also [portable mode](#update-your-copy) and [Linux](LINUX.md#install).
+**Data folder.** In the launcher, use **Settings → Storage → Open data folder**. **Scan folders** shows how much space each folder uses. **Find duplicates** compares file contents without deleting anything. Some identical copies may be required. Installed Windows copies default to `%LOCALAPPDATA%\MK8-online\data`. See also [portable mode](#update-your-copy) and [Linux](LINUX.md#install).
 
 ### Back up first
 

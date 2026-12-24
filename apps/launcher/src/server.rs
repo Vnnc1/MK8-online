@@ -3488,6 +3488,14 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
             }
             continue;
         }
+        if method == Method::Post && path == "/api/storage/more" {
+            let result = storage_cache
+                .try_lock()
+                .map_err(|_| "Análise em andamento.".to_string())
+                .and_then(|cache| cache.more(&body));
+            api_response(req, result);
+            continue;
+        }
         if method == Method::Post && path == "/api/storage/status" {
             api_response(req, Ok(storage_progress.status()));
             continue;

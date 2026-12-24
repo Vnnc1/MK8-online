@@ -3029,7 +3029,8 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
 
 // Keep the last completed inventory while navigating or cancelling a new scan.
 (() => {
-  let report, completed, space, current = "folders", pending, threshold = 30;
+  const expanded = new Set();
+  let duplicates, report, completed, space, current = "folders", pending, threshold = 30;
   let children = new Map(), rows = new Map();
   const list = $("storage-list"), summary = $("storage-summary");
   const t = key => i18n.t(key);
@@ -3069,11 +3070,14 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
     const cards = add(summary, "div", "", "storage-cards");
     for (const [key, bytes] of [
       ["Tamanho único", report?.unique],
-      ["Cópias extras", report?.deep ? report.duplicateBytes : null],
+      ["Cópias extras", duplicates?.duplicateBytes],
       ["Espaço livre", space?.free == null ? null : space.free * 2 ** 30],
     ]) {
       const card = add(cards, "div");
-      add(card, "span", t(key));
+      const label = add(card, "span", t(key));
+      if (key === "Cópias extras" && duplicates && duplicates.time !== completed) {
+        label.textContent += " · " + duplicates.time.toLocaleTimeString(i18n.language);
+      }
       add(card, "strong", size(bytes));
     }
     if (!report) return;
@@ -3130,12 +3134,15 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
         name.setAttribute("aria-expanded", "false");
         name.onclick = () => {
           nested.hidden = !nested.hidden;
+          if (nested.hidden) expanded.delete(path);
+          else expanded.add(path);
           name.setAttribute("aria-expanded", String(!nested.hidden));
           if (nested.childElementCount) return;
           folderRows(nested, sub, bytes);
           const direct = bytes - sub.reduce((sum, child) => sum + child[0], 0);
           if (direct) add(nested, "p", t("Arquivos nesta pasta") + " · " + size(direct), "fine");
         };
+        if (expanded.has(path)) name.click();
       }
       offset += 50;
       if (offset < entries.length) {
@@ -3145,30 +3152,56 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
     }
     more();
   }
+  function duplicateRows() {
+    if (!duplicates) return note(list, "Execute uma busca para ver os arquivos duplicados.");
+    const { revision, groups, copies, time } = duplicates;
+    if (time !== completed) add(list, "small", t("Última busca de duplicados") + " · " + time.toLocaleString(i18n.language));
+    if (!groups) return note(list, "Nenhuma cópia extra encontrada.");
+    add(list, "strong", t("Grupos de duplicados") + " · " + groups);
+    note(list, "Arquivos iguais podem ser necessários.");
+    function more(parent, offset, group, render) {
+      const button = add(parent, "button", t("Ver mais"), "ghost");
+      button.onclick = async () => {
+        if (pending) return;
+        button.disabled = true;
+        try {
+          const page = await api("storage/more", { revision, offset, group });
+          if (!button.isConnected) return;
+          button.remove();
+          render(page, offset);
+        } catch (error) {
+          button.disabled = false;
+          notice(error.message, true);
+        }
+      };
+    }
+    function renderGroups(page, start) {
+      page.forEach(([bytes, count, paths], index) => {
+        const group = add(list, "details");
+        add(group, "summary", size(bytes) + " · " + count + " × " + basename(paths[0]));
+        function renderPaths(items, offset) {
+          for (const path of items) {
+            const row = add(group, "div", "", "storage-path");
+            add(row, "code", path);
+            openButton(row, path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))));
+          }
+          if (offset + items.length < count) more(group, offset + items.length, start + index, renderPaths);
+        }
+        group.ontoggle = () => {
+          if (group.open && group.childElementCount === 1) renderPaths(paths, 0);
+        };
+      });
+      if (start + page.length < groups) more(list, start + page.length, undefined, renderGroups);
+    }
+    renderGroups(copies, 0);
+  }
   function select(view) {
     current = view;
     for (const button of document.querySelectorAll("[data-storage]")) {
       button.setAttribute("aria-pressed", String(button.dataset.storage === view));
     }
     list.replaceChildren();
-    if (view === "copies") {
-      if (!report?.deep) {
-        return note(list, "Execute uma busca para ver os arquivos duplicados.");
-      }
-      if (!report.groups) return note(list, "Nenhuma cópia extra encontrada.");
-      add(list, "strong", t("Grupos de duplicados") + " · " + report.groups);
-      note(list, "Até 50 grupos por tamanho das cópias extras, com até 10 caminhos por grupo. Arquivos iguais podem ser necessários.");
-      for (const [bytes, count, paths] of report.copies) {
-        const group = add(list, "details");
-        add(group, "summary", size(bytes) + " · " + count + " × " + basename(paths[0]));
-        for (const path of paths) {
-          const row = add(group, "div", "", "storage-path");
-          add(row, "code", path);
-          openButton(row, path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))));
-        }
-      }
-      return;
-    }
+    if (view === "copies") return duplicateRows();
     if (view === "versions") {
       add(list, "strong", t("Versão ativa") + " · " + (report?.version || space?.version || "—"));
       if (report && !report.versions.length) return note(list, "A pasta desta versão não foi identificada. O tamanho inclui apenas os dados analisados.");
@@ -3183,7 +3216,7 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
     if (!report.logical) return note(list, "Nenhum arquivo encontrado.");
     const roots = report.folders.filter(row => !rows.has(row[2]));
     folderRows(list, roots, report.logical);
-    list.querySelector(".storage-name[aria-expanded]")?.click();
+
   }
   async function scan(deep) {
     if (pending) return;
@@ -3199,9 +3232,14 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
       try {
         const state = await api("storage/status", {});
         if (pending !== job) return;
-        const label = state.compared ? "Arquivos comparados" : "Arquivos analisados";
-        i18n.text(status, t(label) + " · " + (state.compared || state.files).toLocaleString(i18n.language)
-          + "  " + state.folder);
+        if (state.fileSize) {
+          const percent = Math.floor(100 * state.fileBytes / state.fileSize);
+          i18n.text(status, t("Verificando arquivo") + " · " + percent + "% · " + size(state.fileBytes) + " / " + size(state.fileSize));
+        } else {
+          const label = state.compared ? "Arquivos comparados" : "Arquivos analisados";
+          i18n.text(status, t(label) + " · " + (state.compared || state.files).toLocaleString(i18n.language)
+            + "  " + state.folder);
+        }
       } catch { /* The scan request delivers its own errors. */ }
       if (pending === job) job.timer = setTimeout(poll, 400);
     }
@@ -3209,15 +3247,24 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
     try {
       const result = await api("storage", { deep });
       if (result.cancelled) return i18n.text(status, "Análise cancelada.");
+      const initial = !report;
       report = result;
-      report.deep = deep;
       completed = new Date();
+      if (deep) {
+        const { revision, groups, copies, duplicateBytes } = report;
+        duplicates = { revision, groups, copies, duplicateBytes, time: completed };
+      }
       rows = new Map();
       children = new Map();
       for (const row of report.folders) {
         rows.set(row[1], row);
         if (!children.has(row[2])) children.set(row[2], []);
         children.get(row[2]).push(row);
+      }
+      for (const path of expanded) if (!rows.has(path)) expanded.delete(path);
+      if (initial) {
+        const first = report.folders.find(row => !rows.has(row[2]) && children.has(row[1]));
+        if (first) expanded.add(first[1]);
       }
       updateSpace({ free: report.free, version: report.version });
       overview();

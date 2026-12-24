@@ -70,6 +70,8 @@ pub struct Progress {
     cancelled: AtomicBool,
     files: AtomicU64,
     compared: AtomicU64,
+    file_bytes: AtomicU64,
+    file_size: AtomicU64,
     folder: Mutex<PathBuf>,
 }
 
@@ -79,6 +81,8 @@ impl Progress {
     }
     pub fn status(&self) -> Value {
         json!({"files":self.files.load(Ordering::Relaxed),
+            "fileBytes":self.file_bytes.load(Ordering::Relaxed),
+            "fileSize":self.file_size.load(Ordering::Relaxed),
             "compared":self.compared.load(Ordering::Relaxed),
             "folder":self.folder.lock().unwrap().to_string_lossy()})
     }
@@ -104,6 +108,8 @@ impl Progress {
             hash.update(block);
             return Ok(hash.finalize().into());
         }
+        self.file_bytes.store(0, Ordering::Relaxed);
+        self.file_size.store(size, Ordering::Relaxed);
         let mut total = 0;
         loop {
             if self.stopped() {
@@ -118,6 +124,7 @@ impl Progress {
                 return Err(io::ErrorKind::InvalidData.into());
             }
             hash.update(&buffer[..n]);
+            self.file_bytes.store(total, Ordering::Relaxed);
         }
         if total != size {
             return Err(io::ErrorKind::UnexpectedEof.into());
@@ -142,12 +149,63 @@ struct Stamp {
 
 #[derive(Default, Clone, Copy)]
 struct Digests {
+    keep: bool,
     sample: Option<Hash>,
     full: Option<Hash>,
 }
 
 #[derive(Default)]
-pub struct Cache(HashMap<Stamp, Digests>);
+pub struct Cache {
+    hashes: HashMap<Stamp, Digests>,
+    groups: Vec<(u64, Vec<PathBuf>)>,
+    revision: u64,
+}
+
+impl Cache {
+    fn page(&self, offset: usize) -> Value {
+        Value::Array(
+            self.groups
+                .iter()
+                .skip(offset)
+                .take(50)
+                .map(|(bytes, paths)| {
+                    json!([
+                        bytes,
+                        paths.len(),
+                        paths
+                            .iter()
+                            .take(10)
+                            .map(|p| p.to_string_lossy())
+                            .collect::<Vec<_>>()
+                    ])
+                })
+                .collect(),
+        )
+    }
+
+    pub fn more(&self, body: &str) -> mk8_manifest::Result<Value> {
+        #[derive(serde::Deserialize)]
+        struct Request {
+            revision: u64,
+            offset: usize,
+            group: Option<usize>,
+        }
+        let request: Request = serde_json::from_str(body).map_err(|e| e.to_string())?;
+        if request.revision != self.revision {
+            return Err("Resultado desatualizado.".into());
+        }
+        if let Some(index) = request.group {
+            let (_, paths) = self.groups.get(index).ok_or("Grupo inválido.")?;
+            return Ok(json!(paths
+                .iter()
+                .skip(request.offset)
+                .take(50)
+                .map(|p| p.to_string_lossy())
+                .collect::<Vec<_>>()));
+        }
+        Ok(self.page(request.offset))
+    }
+}
 
 struct Candidate {
     path: PathBuf,
@@ -162,7 +220,7 @@ impl Candidate {
         partial: bool,
         cache: &mut Cache,
     ) -> io::Result<Hash> {
-        let entry = cache.0.entry(self.stamp).or_default();
+        let entry = cache.hashes.entry(self.stamp).or_default();
         let slot = if partial {
             &mut entry.sample
         } else {
@@ -171,7 +229,9 @@ impl Candidate {
         if let Some(hash) = *slot {
             return Ok(hash);
         }
-        let hash = progress.digest(&self.path, self.stamp.size, buffer, partial)?;
+        let result = progress.digest(&self.path, self.stamp.size, buffer, partial);
+        progress.file_size.store(0, Ordering::Relaxed);
+        let hash = result?;
         let meta = fs::symlink_metadata(&self.path)?;
         let (id, change) = identity(&self.path, &meta, true)?;
         if !meta.is_file()
@@ -256,23 +316,28 @@ impl Inventory {
     fn duplicates(&mut self, cache: &mut Cache) -> Vec<(u64, Vec<PathBuf>)> {
         let mut groups = Vec::new();
         let mut buffer = vec![0; 256 * 1024];
-        let mut next = Cache::default();
-        for (&size, files) in &self.candidates {
+        // Mark reusable entries before inserting new stamps, even after cancellation.
+        for file in self.candidates.values().filter(|v| v.len() > 1).flatten() {
+            if file.stamp.change.is_some() {
+                if let Some(entry) = cache.hashes.get_mut(&file.stamp) {
+                    entry.keep = true;
+                }
+            }
+        }
+        cache
+            .hashes
+            .retain(|_, entry| std::mem::take(&mut entry.keep));
+        for (size, files) in self.candidates.drain() {
             if files.len() < 2 {
                 continue;
             }
             let partial = size > SAMPLE_THRESHOLD;
-            let mut buckets: HashMap<Hash, Vec<&Candidate>> = HashMap::new();
+            let mut buckets: HashMap<Hash, Vec<Candidate>> = HashMap::new();
             for file in files {
                 if self.progress.stopped() {
                     return Vec::new();
                 }
-                if file.stamp.change.is_some() {
-                    if let Some(previous) = cache.0.get(&file.stamp) {
-                        next.0.insert(file.stamp, *previous);
-                    }
-                }
-                match file.hash(&self.progress, &mut buffer, partial, &mut next) {
+                match file.hash(&self.progress, &mut buffer, partial, cache) {
                     Ok(hash) => buckets.entry(hash).or_default().push(file),
                     Err(_) => self.skipped += 1,
                 }
@@ -282,7 +347,7 @@ impl Inventory {
                 if !partial {
                     groups.push((
                         size * (bucket.len() - 1) as u64,
-                        bucket.into_iter().map(|f| f.path.clone()).collect(),
+                        bucket.into_iter().map(|f| f.path).collect(),
                     ));
                     continue;
                 }
@@ -291,8 +356,8 @@ impl Inventory {
                     if self.progress.stopped() {
                         return Vec::new();
                     }
-                    match file.hash(&self.progress, &mut buffer, false, &mut next) {
-                        Ok(hash) => hashes.entry(hash).or_default().push(file.path.clone()),
+                    match file.hash(&self.progress, &mut buffer, false, cache) {
+                        Ok(hash) => hashes.entry(hash).or_default().push(file.path),
                         Err(_) => self.skipped += 1,
                     }
                 }
@@ -301,9 +366,7 @@ impl Inventory {
                 }
             }
         }
-        if !self.progress.stopped() {
-            *cache = next;
-        }
+
         groups.sort_unstable_by_key(|item| std::cmp::Reverse(item.0));
         groups
     }
@@ -398,31 +461,43 @@ pub fn scan(
             )
         })
         .collect();
-    let copies: Vec<_> = groups
-        .iter()
-        .take(50)
-        .map(|(bytes, paths)| {
-            (
-                bytes,
-                paths.len(),
-                paths
-                    .iter()
-                    .take(10)
-                    .map(|p| p.to_string_lossy())
-                    .collect::<Vec<_>>(),
-            )
-        })
-        .collect();
+    let count = groups.len();
+    let extra = groups.iter().map(|g| g.0).sum::<u64>();
+    let copies = if deep {
+        cache.groups = groups;
+        cache.revision += 1;
+        cache.page(0)
+    } else {
+        json!([])
+    };
     Ok(
         json!({"logical":logical,"unique":inventory.unique,"skipped":inventory.skipped,
         "local":local.to_string_lossy(),"active":root.to_string_lossy(),"version":env!("MK8_LAUNCHER_VERSION"),
-        "versions":versions,"free":crate::installer::free_gib(local),"folders":folders,"copies":copies,"groups":groups.len(),"duplicateBytes":groups.iter().map(|g|g.0).sum::<u64>()}),
+        "versions":versions,"free":crate::installer::free_gib(local),"folders":folders,"copies":copies,"revision":cache.revision,"groups":count,"duplicateBytes":extra}),
     )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn duplicate_pages_survive_quick_scan_and_expire_on_rescan() {
+        let dir = std::env::temp_dir().join(format!("mk8-pages-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        for i in 0..12 {
+            fs::write(dir.join(i.to_string()), b"same").unwrap();
+        }
+        let mut cache = Cache::default();
+        let deep = scan(&dir, &dir, true, Default::default(), &mut cache).unwrap();
+        assert_eq!(deep["copies"][0][2].as_array().unwrap().len(), 10);
+        let request = json!({"revision":deep["revision"],"group":0,"offset":10}).to_string();
+        scan(&dir, &dir, false, Default::default(), &mut cache).unwrap();
+        assert_eq!(cache.more(&request).unwrap().as_array().unwrap().len(), 2);
+        scan(&dir, &dir, true, Default::default(), &mut cache).unwrap();
+        assert!(cache.more(&request).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn samples_require_full_confirmation_and_edits_invalidate_cache() {
         let dir = std::env::temp_dir().join(format!("mk8-samples-{}", std::process::id()));
@@ -434,7 +509,10 @@ mod tests {
         let mut cache = Cache::default();
         let run = |cache: &mut Cache| scan(&dir, &dir, true, Default::default(), cache).unwrap();
         assert_eq!(run(&mut cache)["groups"], 1);
-        assert_eq!(cache.0.values().filter(|d| d.full.is_some()).count(), 2);
+        assert_eq!(
+            cache.hashes.values().filter(|d| d.full.is_some()).count(),
+            2
+        );
         assert_eq!(run(&mut cache)["groups"], 1);
         std::thread::sleep(std::time::Duration::from_millis(20));
         bytes[BLOCK + 1] = 3;
@@ -443,7 +521,7 @@ mod tests {
         fs::remove_file(dir.join("a")).unwrap();
         fs::write(dir.join("d"), &bytes).unwrap();
         assert_eq!(run(&mut cache)["groups"], 1);
-        assert_eq!(cache.0.len(), 3);
+        assert_eq!(cache.hashes.len(), 3);
         fs::remove_dir_all(dir).unwrap();
     }
 

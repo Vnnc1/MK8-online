@@ -4,16 +4,14 @@
 
 Histórico datado de investigações e validações, dividido por tema. Em cada arquivo, as seções vão da mais recente para a mais antiga. Comentários no código que citam `docs/STATUS.md` com uma data se referem a estes arquivos.
 
-Novas entradas: acrescente no topo do arquivo do tema, uma seção por assunto, não por tentativa.
+- [Versões e distribuição](releases.md) — Pacotes, atualizações e distribuição
+- [Steam e multijogador](steam-multiplayer.md) — Salas, contas e reconexão
+- [Mii](mii.md) — Editor, retratos e recursos do jogo
+- [Controles](controllers.md) — Pareamento, comandos e vibração
+- [CTGP e DLC](ctgp-dlc.md) — Importação e pistas adicionais
+- [Gráficos](graphics.md) — Iluminação, câmeras e resolução
+- [Desempenho e memória](performance.md) — Tempo de quadro e memória de vídeo
+- [Launcher, instalação e ferramentas](launcher-install.md) — Preparação do jogo e falhas de inicialização
+- [Integração de PRs, issues e verificação](integration.md) — Testes de regressão e integração
 
-| Tema | Seções |
-| --- | ---: |
-| [Versões e distribuição](releases.md) | 15 |
-| [Steam e multijogador](steam-multiplayer.md) | 13 |
-| [Mii](mii.md) | 19 |
-| [Controles](controllers.md) | 18 |
-| [CTGP e DLC](ctgp-dlc.md) | 8 |
-| [Gráficos](graphics.md) | 32 |
-| [Desempenho e memória](performance.md) | 12 |
-| [Launcher, instalação e ferramentas](launcher-install.md) | 26 |
-| [Integração de PRs, issues e verificação](integration.md) | 34 |
+Inclua cada investigação no início do arquivo do tema nos dois idiomas. Reúna as tentativas na mesma seção.

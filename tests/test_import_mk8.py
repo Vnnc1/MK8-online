@@ -14,6 +14,7 @@ from zstandard import ZstdCompressor
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "toolchain"))
 from import_mk8 import Entry, HEADER, entries, ncz_chunks
 import import_mk8 as importer
+from repair import filesystem_path
 
 
 def package(contents):
@@ -134,15 +135,18 @@ class PackageTests(unittest.TestCase):
         digests = tuple(hashlib.sha256(payload).hexdigest() for payload in payloads)
         names = tuple(digest[:32].encode() + b".nca" for digest in digests)
         sizes = dict(zip(digests, map(len, payloads)))
-        extracted = {"exefs/main": b"codigo", "control/control.nacp": b"nacp", "romfs/Course/a.szs": b"pista"}
+        ghost = "romfs/Ghost/Fast/" + "g" * 196 + ".dat"
+        extracted = {"exefs/main": b"codigo", "control/control.nacp": b"nacp", "romfs/Course/a.szs": b"pista",
+                     ghost: b"ghost"}
         manifest = "".join(f"{hashlib.sha256(data).hexdigest()} {len(data)} {name}\n"
                            for name, data in sorted(extracted.items()))
         cases = [(index, label, outcome) for index, label in
                  enumerate(("do jogo base", "da atualização 4.0.1", "da atualização 4.0.1"))
                  for outcome in ("same", "changed", "extra")]
         for index, label, outcome in cases:
-            with self.subTest(member=index, outcome=outcome), tempfile.TemporaryDirectory() as folder:
-                root = Path(folder)
+            with self.subTest(member=index, outcome=outcome), \
+                    tempfile.TemporaryDirectory(dir=filesystem_path(tempfile.gettempdir())) as folder:
+                root = importer.compiler_path(folder)
                 tools = root / "tools/mk8-import"
                 tools.mkdir(parents=True)
                 (tools / "mk8-import.dll").touch()
@@ -157,7 +161,7 @@ class PackageTests(unittest.TestCase):
                 local = root / "local"
 
                 def extract(*args):
-                    output = args[6]
+                    output = filesystem_path(args[6])  # The extractor can write beyond MAX_PATH.
                     files = dict(extracted)
                     if outcome == "changed":
                         files["romfs/Course/a.szs"] = b"PISTA"
@@ -186,6 +190,28 @@ class PackageTests(unittest.TestCase):
                     self.assertIn("romfs/Course/a.szs difere" if outcome == "changed" else "sobra romfs/Course/b.szs",
                                   message)
                     self.assertEqual(list((local / "imports").iterdir()), [])
+
+    def test_reuse_counts_long_ghost_files_and_cleans_interrupted_extractions(self):
+        with tempfile.TemporaryDirectory(dir=filesystem_path(tempfile.gettempdir())) as folder:
+            local = importer.compiler_path(folder)
+            profile = local / "games/mk8d/profiles/4.0.1.json"
+            profile.parent.mkdir(parents=True)
+            profile.write_text('{"input_sha256": {}}', encoding="utf-8")
+            output = local / "imports/mk8-4.0.1/extracted"
+            stale = local / "imports/mk8-stage-old"
+            for root in (stale / "output/extracted", output):
+                ghost = filesystem_path(root / "romfs/Ghost/Fast" / ("g" * 196 + ".dat"))
+                ghost.parent.mkdir(parents=True)
+                ghost.write_bytes(b"ghost")
+            for name in ("exefs", "control", "romfs/Course"):
+                (output / name).mkdir()
+            (output / "exefs/main.npdm").write_bytes(bytes(12) + b"\x01")
+            (output / "control/control.nacp").write_bytes(bytes(0x3060) + b"4.0.1")
+            (output / "romfs-size.txt").write_text("1 5", encoding="ascii")
+            with patch.object(importer, "ROOT", local):
+                result = importer.prepare({}, local, lambda path: None)
+            self.assertEqual(result["romfs"], str(output / "romfs"))
+            self.assertFalse(stale.exists())
 
     def test_prepare_still_rejects_a_package_with_another_size(self):
         payloads = (b"base sintetica", b"update sintetico", b"controle sintetico")

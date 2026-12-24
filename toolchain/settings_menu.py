@@ -93,6 +93,7 @@ def shared_video_controls(text, runtime):
     text = replace(text, 'opt_toggle("Fullscreen", &fs, false,',
                    'opt_toggle(mk8_menu_option(MK8_MENU_FULLSCREEN)->label, &fs, mk8_menu_option(MK8_MENU_FULLSCREEN)->default_index != 0,')
     marker = '    opt_section("Rendering");'
+    text = replace(text, marker, '    mk8_video_choice(MK8_MENU_WINDOW_SCALE, mk8_menu_option(MK8_MENU_WINDOW_SCALE)->help.en, false);\n' + marker)
     text = replace(text, marker, '    mk8_video_toggle(MK8_MENU_AUTO_HIDE_CURSOR, mk8_menu_label(mk8_menu_language(),mk8_menu_option(MK8_MENU_AUTO_HIDE_CURSOR)->help));\n' + marker)
     for label, field, option in (('Show FPS','show_fps','SHOW_FPS'), ('Show memory use','show_memory','SHOW_MEMORY'),
                                  ('Skip intro','skip_intro','SKIP_INTRO'), ('Prepare at full speed','ahead_fast','AHEAD_FAST')):
@@ -184,6 +185,13 @@ def prepare(runtime):
     path = runtime / 'nvn/vulkan/device.c'
     if path.is_file():
         text = path.read_text(encoding='utf-8')
+        # Choose the windowed extent before SDL creates the window and the Vulkan swapchain.
+        marker = '    int win_w = 1280, win_h = 720;'
+        text = replace(text, marker, marker + '''
+    if (!getenv("LARECOMP_WINDOW") && !getenv("LARECOMP_HIDDEN")) {
+        win_w = (win_w * g_settings.window_scale + 50) / 100;
+        win_h = (win_h * g_settings.window_scale + 50) / 100;
+    }''')
         text = replace(text, '        while (SDL_WaitEventTimeout(&e, 16)) {',
                        '        // Continuous controller events must not starve window/input requests.\n'
                        '        unsigned events = 0;\n'
@@ -391,7 +399,9 @@ void settings_load(void) {''')
     int monitor, presentation;
     unsigned audio_output;
     int audio_channels;
+    int window_scale;
 } Settings;
+static const int mk8_window_scales[] = {25, 40, 50, 60, 75, 88, 100};
 bool mk8_bloom_enabled(void);
 void mk8_set_bloom(bool enabled);
 enum { MK8_RUMBLE_MAX = 100, MK8_RUMBLE_STEP = 5, MK8_RUMBLE_DEFAULT = 25, MK8_DUALSENSE_DEFAULT = 50 };
@@ -404,7 +414,7 @@ void mk8_set_bloom(bool enabled) {
     __atomic_store_n(&g_settings.bloom, enabled, __ATOMIC_RELAXED);
 }
 void settings_load(void) {''')
-        original = replace(original, '    .volume = MK8_VOLUME_DEFAULT / 100.0f,', '    .bloom = true,\n    .auto_hide_cursor = true,\n    .home_opens_menu = true,\n    .rumble_intensity = MK8_RUMBLE_DEFAULT,\n    .rumble_automatic = true,\n    .volume = MK8_VOLUME_DEFAULT / 100.0f,')
+        original = replace(original, '    .volume = MK8_VOLUME_DEFAULT / 100.0f,', '    .bloom = true,\n    .auto_hide_cursor = true,\n    .window_scale = 100,\n    .home_opens_menu = true,\n    .rumble_intensity = MK8_RUMBLE_DEFAULT,\n    .rumble_automatic = true,\n    .volume = MK8_VOLUME_DEFAULT / 100.0f,')
         original = replace(original, '        else if (!strcmp(key, "volume"))', '''        else if (!strcmp(key, "bloom"))
             mk8_set_bloom(*val != '0' || val[1 + strspn(val + 1, " \t")]);
         else if (!strcmp(key, "auto_hide_cursor"))
@@ -413,6 +423,14 @@ void settings_load(void) {''')
             g_settings.reduce_menu_motion = !strcmp(val,"1");
         else if (!strcmp(key, "audio_channels"))
             g_settings.audio_channels = !strcmp(val,"0") ? 0 : !strcmp(val,"2") ? 2 : 1;
+        else if (!strcmp(key, "window_scale")) {
+            char *end;
+            unsigned long v = strtoul(val,&end,10);
+            g_settings.window_scale = 100;
+            if (*val >= '1' && *val <= '9' && !end[strspn(end, " \t")])
+                for (size_t i=0; i<sizeof mk8_window_scales/sizeof *mk8_window_scales; ++i)
+                    if (v==(unsigned)mk8_window_scales[i]) g_settings.window_scale = mk8_window_scales[i];
+        }
         else if (!strcmp(key, "monitor") || !strcmp(key, "presentation") || !strcmp(key, "audio_output")) {
             char *end;
             unsigned long long v = strtoull(val,&end,10);
@@ -426,7 +444,8 @@ void settings_load(void) {''')
             __atomic_store_n(&g_settings.home_opens_menu, *val != '0' || val[1 + strspn(val + 1, " \t")], __ATOMIC_RELAXED);
         else if (!strcmp(key, "volume"))''')
         original = replace(original, '    fprintf(f, "volume =', '    fprintf(f, "bloom = %d\\n", mk8_bloom_enabled());\n    fprintf(f, "auto_hide_cursor = %d\\n", __atomic_load_n(&g_settings.auto_hide_cursor, __ATOMIC_RELAXED));\n    fprintf(f, "home_opens_menu = %d\\n", __atomic_load_n(&g_settings.home_opens_menu, __ATOMIC_RELAXED));\n    fprintf(f, "volume =')
-        original = replace(original, '    fprintf(f, "volume =', r'''    fprintf(f, "monitor = %d\npresentation = %d\naudio_output = %u\naudio_channels = %d\nreduce_menu_motion = %d\n",
+        original = replace(original, '    fprintf(f, "volume =', r'''    fprintf(f, "window_scale = %d\n", g_settings.window_scale);
+    fprintf(f, "monitor = %d\npresentation = %d\naudio_output = %u\naudio_channels = %d\nreduce_menu_motion = %d\n",
             g_settings.monitor, g_settings.presentation, g_settings.audio_output, g_settings.audio_channels, g_settings.reduce_menu_motion);
     fprintf(f, "volume =''')
         original = replace(original, '    bool tip_key = false, aspect_key = false;',

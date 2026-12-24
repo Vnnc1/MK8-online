@@ -41,6 +41,8 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
       "Adiciona brilho ao redor de luzes.","Añade un halo a objetos luminosos.") \
     T(FULLSCREEN, VIDEO, "Fullscreen", fullscreen, false, ALWAYS, "F11 also toggles fullscreen.", \
       "F11 também alterna a tela cheia.","F11 alterna la pantalla completa.") \
+    C(WINDOW_SCALE, VIDEO, "Window size", window_scale, window_sizes, mk8_window_scales, 6, ON_RELAUNCH, "Close and relaunch to apply.", \
+      "Feche e abra o jogo para aplicar.","Cierra y abre el juego para aplicar.") \
     T(AUTO_HIDE_CURSOR, VIDEO, "Auto-hide cursor", auto_hide_cursor, true, ALWAYS, "Hide pointer when idle in fullscreen.", \
       "Oculta o cursor parado em tela cheia.","Oculta el cursor inactivo en pantalla.") \
     T(FRAME_SKIPPING, ADVANCED, "Frame skipping", frame_skipping, false, ALWAYS, "Reuse views when rendering falls behind.", \
@@ -119,6 +121,8 @@ static inline const Mk8MenuOption *mk8_menu_option(int id) {
     static const char *const themes[]={"Native","Neon","Glacier","Ember"};
     static const int theme_values[]={THEME_NATIVE,THEME_NEON,THEME_GLACIER,THEME_EMBER};
     static const char *const aspects[]={"Stretch","Original 16:9","Ultrawide (experimental)"};
+    static const char *const window_sizes[]={"25% (320x180)","40% (512x288)","50% (640x360)","60% (768x432)",
+                                             "75% (960x540)","88% (1126x634)","100% (1280x720)"};
     static const char *const resolutions[]={"25%","50%","75%","Match display","Dynamic","1x (1080p)","2x","3x","4x"};
     static const int resolution_values[]={RES_Q25,RES_Q50,RES_Q75,RES_MATCH,RES_DYNAMIC,1,2,3,4};
     static const char *const antialias[]={"Off","SMAA"};

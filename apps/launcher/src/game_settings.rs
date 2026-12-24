@@ -191,6 +191,15 @@ pub fn read(local: &Path, _build: MenuBuild) -> Result<Value> {
     if values["resolution"] == "67%" {
         values["resolution"] = json!("75%");
     }
+    if let Some(size) = fields(&schema).find(|f| f["key"] == "window_scale") {
+        if !valid(
+            &schema,
+            size,
+            values["window_scale"].as_str().unwrap_or_default(),
+        ) {
+            values.insert("window_scale".into(), size["default"].clone());
+        }
+    }
     // (#311) The runtime reads only these levels; anything else is the game's own anisotropy.
     if !matches!(
         values["anisotropy"].as_str(),
@@ -510,6 +519,20 @@ mod tests {
         );
         let prefs = crate::debug_options::read(&local).unwrap();
         assert!(prefs.graphics_capture && prefs.legacy_native.is_none());
+        fs::remove_dir_all(local).unwrap();
+    }
+
+    #[test]
+    fn window_size_only_accepts_presets_and_keeps_the_render_scale() {
+        let local = std::env::temp_dir().join(format!("mk8-window-size-{}", std::process::id()));
+        let ini = local.join("user-no-mii/mk8d.ini");
+        write(&local, &json!({"resolution":"75%", "window_scale":"50"})).unwrap();
+        assert!(write(&local, &json!({"window_scale":"0"})).is_err());
+        assert_eq!(read(&local).unwrap()["values"]["window_scale"], "50");
+        fs::write(&ini, "window_scale = 999\nresolution = 75%\n").unwrap();
+        let settings = read(&local).unwrap();
+        assert_eq!(settings["values"]["window_scale"], "100");
+        assert_eq!(settings["values"]["resolution"], "75%");
         fs::remove_dir_all(local).unwrap();
     }
 

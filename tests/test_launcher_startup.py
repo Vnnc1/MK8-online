@@ -49,6 +49,17 @@ class LauncherStartupTests(unittest.TestCase):
                 finally:
                     child.terminate()
                     child.wait(timeout=15)
+            if os.name == 'nt':
+                # The GPU probe runs the same executable and can outlive the headless launcher.
+                deadline = time.monotonic() + 15
+                while True:
+                    try:
+                        exe.unlink()
+                        break
+                    except PermissionError:
+                        if time.monotonic() >= deadline:
+                            raise
+                        time.sleep(.1)
 
 
 if __name__ == '__main__':

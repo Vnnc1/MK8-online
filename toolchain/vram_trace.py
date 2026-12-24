@@ -6,6 +6,7 @@ MK8_TRACE_VRAM=1 logs, every 10 s: per device-local heap the bytes in blocks and
 usage/budget (the allocator does not enable EXT_memory_budget), the vertex/index cache and the live game images; then the listed textures by the
 frame of their last use (this second, this minute, older) with their memory, and the shapes of the older ones. Only
 with the variable set is a texture's last use recorded (one store per lookup).
+MK8_TRACE_VRAM=summary keeps the counters without walking the process address space and heaps on the render thread.
 
 Save files: an automated Grand Prix ended with the game's own abort right after nn::fs::CreateDirectory; the
 filesystem service did not log failures. Every failed IFileSystem command is now logged with its path and errno.
@@ -57,6 +58,8 @@ void mk8_vram_report(void) {
     }
     LOG("[mk8:vram] host: %u programs (%.0f MB of shader source), %u graphics pipelines, process private %.0f MB\\n",
         prog_tab_count, glsl / 1048576.0, pipe_tab_count, mk8_process_private_bytes() / 1048576.0);
+    const char *mode = getenv("MK8_TRACE_VRAM");
+    if (mode && !strcmp(mode, "summary")) return;
     double guest_private, guest_mapped, host_private;
     mk8_process_split(&guest_private, &guest_mapped, &host_private);
     double default_heap, other_heaps;

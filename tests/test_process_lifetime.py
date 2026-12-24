@@ -134,7 +134,13 @@ class LifetimeTests(unittest.TestCase):
         self.assertFalse(post('/api/play')['ok'])  # Missing pilot must not consume the profile.
         self.assertTrue(post('/api/mii/create', {'name':'Pilot','color':0,'gender':0})['ok'])
         state = data/'user-no-mii/navigation.txt'
-        for debug in (True, False):
+        for profile, expected in (
+            ('graphics', {'MK8_TRACE_STALL': '1', 'MK8_TRACE_SHADER_TARGETS': '1', 'MK8_TRACE_VRAM': '1'}),
+            ('performance', {'MK8_TRACE_STALL': '1', 'MK8_TRACE_VRAM': 'summary'}),
+            (None, {}),
+        ):
+            if profile == 'performance':
+                self.assertTrue(post('/api/debug-profile', profile)['ok'])
             state.unlink(missing_ok=True)
             result = post('/api/play')
             self.assertTrue(result['ok'], result)
@@ -142,15 +148,15 @@ class LifetimeTests(unittest.TestCase):
             wait_for(lambda: post('/api/config')['ok'])
             flags = dict(line.split('=', 1) for line in state.read_text().splitlines())
             for key in ('MK8_TRACE_STALL', 'MK8_TRACE_SHADER_TARGETS', 'MK8_TRACE_VRAM'):
-                self.assertEqual(flags[key], '1' if debug else os.getenv(key, ''))
+                self.assertEqual(flags[key], expected.get(key, os.getenv(key, '')), key)
             self.assertEqual(flags['MK8_TRACE_PADS'], os.getenv('MK8_TRACE_PADS', ''))
             report = post('/api/report')
             self.assertTrue(report['ok'], report)
             with zipfile.ZipFile(report['data']['path']) as archive:
                 summary = json.loads(archive.read('report.json'))['launcher']
             self.assertIsNone(summary['next_debug'])
-            if debug:
-                self.assertEqual(summary['debug']['profile'], 'graphics')
+            if profile:
+                self.assertEqual(summary['debug']['profile'], profile)
                 self.assertGreater(summary['debug']['physical_memory_mib'], 0)
             else:
                 self.assertNotIn('debug', summary)

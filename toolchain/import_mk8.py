@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 
-from repair import cleanup_stale, remove_owned
+from repair import cleanup_stale, filesystem_path, remove_owned
 from storage import GIB, io_workers, require_space
 from native import compiler_path
 
@@ -246,7 +246,7 @@ def validate(output, validate_game_identity):
         raise ValueError("Versão ou arquivos do RomFS inválidos.")
     expected_count, expected_bytes = map(int, (output / "romfs-size.txt").read_text(encoding="ascii").split())
     count = size = 0
-    for path in romfs.rglob("*"):
+    for path in filesystem_path(romfs).rglob("*"):
         if path.is_file():
             count += 1
             size += path.stat().st_size
@@ -258,6 +258,7 @@ def validate(output, validate_game_identity):
 def verify_files(output, workers=1):
     """(#144) Every extracted file must match FILE_MANIFEST: same set, size and SHA-256. None when it does."""
     import gzip
+    output = filesystem_path(output)
     expected = {}
     for line in gzip.decompress(FILE_MANIFEST.read_bytes()).decode("utf-8").splitlines():
         digest, size, name = line.split(" ", 2)
@@ -284,7 +285,8 @@ def verify_files(output, workers=1):
 def prepare(config, local, validate_game_identity):
     local = compiler_path(local)
     target = local / "imports/mk8-4.0.1"
-    cleanup_stale(local / "imports", "mk8-stage-*")  # (an import cut off before it finished)
+    imports = filesystem_path(local / "imports")
+    cleanup_stale(imports, "mk8-stage-*")  # (an import cut off before it finished)
     base, patch, keys = (Path(config.get(name) or ".").resolve()
                          for name in ("base_package", "update_package", "prod_keys"))
     packages = all(p.is_file() for p in (base, patch, keys)) and base != patch
@@ -301,7 +303,7 @@ def prepare(config, local, validate_game_identity):
                 raise ValueError(f"A importação anterior está incompleta ({error}). Selecione o jogo base, "
                                  "a atualização e o prod.keys para extrair de novo.") from error
             print(f"Importação anterior incompleta ({error}); extraindo de novo.", flush=True)
-            remove_owned(target, local / "imports")
+            remove_owned(filesystem_path(target), imports)
     if not packages:
         raise ValueError("Selecione os pacotes base e atualização 4.0.1 e o prod.keys.")
     reserve = (4 * GIB + max(SIZES[digest] for digest in BASE_VARIANTS) + SIZES[PATCH] + SIZES[CONTROL]
@@ -322,9 +324,9 @@ def prepare(config, local, validate_game_identity):
     tool = ROOT / "tools/mk8-import"
     if not (tool / "mk8-import.dll").is_file():
         subprocess.run([sys.executable, ROOT / "scripts/setup-import-tool.py"], check=True)
-    local.joinpath("imports").mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="mk8-stage-", dir=local / "imports") as temp, ExitStack() as stack:
-        scratch = Path(temp)
+    imports.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="mk8-stage-", dir=imports) as temp, ExitStack() as stack:
+        scratch = compiler_path(temp)
         staged = scratch / "output"
         output = staged / layout
         output.mkdir(parents=True)

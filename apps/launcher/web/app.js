@@ -1827,7 +1827,7 @@ function renderInstall(status) {
     : setupRunning || buildRunning ? "Aguarde a operação atual terminar."
     : dlc.state === "unsupported" ? "Atualize a build para usar DLC."
     : dlc.state === "unprepared" ? "Prepare o jogo antes de importar DLC."
-    : "A preferência vale ao iniciar o jogo. Desativar mantém os arquivos e os saves.");
+    : "Após a importação, a DLC fica ativa na próxima vez que você abrir o jogo. Desativar mantém os arquivos e os saves.");
   i18n.text($("dlc-detail"), status.dlc_import?.state === "failed" ? status.dlc_import.detail : dlc.detail || "", { translateFields: true });
   $("dlc-detail").classList.toggle("error", status.dlc_import?.state === "failed" || dlc.state === "invalid");
   renderCtgp(status, busyNow, ctgpRunning);

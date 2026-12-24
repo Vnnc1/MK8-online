@@ -205,7 +205,10 @@ class RuntimeStallTests(unittest.TestCase):
             self.assertIn('IFileSystem cmd %u %s -> result', fs)
             objects = (runtime/'nvn/objects.c').read_text(encoding='utf-8')
             self.assertIn('mk8_textures_drain();  //', objects)
-            self.assertIn('void mk8_vram_report(void)', exec_c + (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8'))
+            report = exec_c[exec_c.index('void mk8_vram_report(void) {'):]
+            summary = report.index('if (mode && !strcmp(mode, "summary")) return;')
+            self.assertLess(report.index('[mk8:vram] host:'), summary)
+            self.assertLess(summary, report.index('mk8_process_split('))
             # Automatic LAN room entry (toolchain/auto_lan.py): per-frame step, menu movie, virtual LAN start and the
             # host's room beacon, which is consumed before the game's own delivery.
             input_c = (runtime/'hle/input.c').read_text(encoding='utf-8')

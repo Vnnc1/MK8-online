@@ -30,6 +30,7 @@ static inline const char *mk8_setting_title(Mk8MenuLanguage lang, const char *la
         {"Split-screen 60 FPS","Tela dividida a 60 FPS","Pantalla dividida 60 FPS"},
         {"Bloom","Brilho difuso","Resplandor"},
         {"Fullscreen","Tela cheia","Pantalla completa"},
+        {"Window size","Tamanho da janela","Tamaño de la ventana"},
         {"Auto-hide cursor","Ocultar cursor","Ocultar cursor"},
         {"Frame skipping","Pular quadros","Salto de fotogramas"},
         {"Show FPS","Mostrar FPS","Mostrar FPS"},

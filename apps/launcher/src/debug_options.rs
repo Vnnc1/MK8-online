@@ -86,7 +86,9 @@ impl Profile {
 
     pub fn enable(self) {
         for key in self.flags() {
-            std::env::set_var(key, "1");
+            // Walking Windows process memory on the render thread stalls the frames being measured.
+            let summary = cfg!(windows) && self == Self::Performance && *key == "MK8_TRACE_VRAM";
+            std::env::set_var(key, if summary { "summary" } else { "1" });
         }
     }
 

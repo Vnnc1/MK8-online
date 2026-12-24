@@ -51,6 +51,21 @@
           "kind": "bool"
         },
         {
+          "key": "window_scale",
+          "label": "Tamanho da janela",
+          "default": "100",
+          "kind": "select",
+          "options": [
+            ["25", "25% (320×180)"],
+            ["40", "40% (512×288)"],
+            ["50", "50% (640×360)"],
+            ["60", "60% (768×432)"],
+            ["75", "75% (960×540)"],
+            ["88", "88% (1126×634)"],
+            ["100", "100% (1280×720)"]
+          ]
+        },
+        {
           "key": "auto_hide_cursor",
           "label": "Ocultar cursor automaticamente",
           "default": "1",

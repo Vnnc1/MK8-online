@@ -640,26 +640,33 @@ mod tests {
             super::record_steam_launch();
             let shortcut = super::steam_shortcut().unwrap();
             let original = std::env::var_os("SteamAppId");
+            let game_id = std::env::var("SteamGameId").unwrap();
+            let local = std::env::temp_dir().join(format!("mk8-shortcut-{}", std::process::id()));
+            std::fs::create_dir(&local).unwrap();
+            let setting = local.join("steam-integration.json");
+            std::fs::write(&setting, "false").unwrap();
+            unsafe { crate::startup::configure_steam(&local) };
+            assert_eq!(std::env::var_os("SteamAppId"), original);
+            assert_eq!(std::env::var("SteamGameId").unwrap(), game_id);
+            std::fs::remove_file(setting).unwrap();
+            unsafe { crate::startup::configure_steam(&local) };
+            std::fs::remove_dir(local).unwrap();
             // Model the launcher-to-supervisor request crossing a process boundary.
             let encoded = serde_json::to_vec(&shortcut).unwrap();
             let received: super::SteamShortcut = serde_json::from_slice(&encoded).unwrap();
-            std::env::set_var("SteamAppId", "777");
-            std::env::set_var("SteamGameId", "777");
             received.configure_game(false);
             assert_eq!(std::env::var("SteamAppId").unwrap(), "777");
             assert_eq!(std::env::var("SteamGameId").unwrap(), "777");
             received.configure_game(true);
             assert_eq!(std::env::var_os("SteamAppId"), original);
-            assert_eq!(
-                std::env::var("SteamGameId").unwrap(),
-                "12979583980323618816"
-            );
+            assert_eq!(std::env::var("SteamGameId").unwrap(), game_id);
             return;
         }
         for app_id in [None, Some("0")] {
             let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
             cmd.args(["--exact", "game_session::tests::solo_keeps_the_shortcut_identity_and_rooms_keep_the_configured_id"])
-                .env(PROBE, "1").env("SteamGameId", "12979583980323618816").env_remove("SteamAppId");
+                .env(PROBE, "1").env("MK8_STEAM_APPID", "777")
+                .env("SteamGameId", "12979583980323618816").env_remove("SteamAppId");
             if let Some(id) = app_id {
                 cmd.env("SteamAppId", id);
             }

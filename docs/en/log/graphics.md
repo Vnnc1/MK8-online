@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Starting window size (#323)
+
+The runtime used to start at 1280×720 unless a test supplied explicit dimensions. The launcher and F1 now save `window_scale` in `mk8d.ini`. The next launch scales the initial SDL window before Vulkan creates the swapchain. Missing or invalid values use 100%. Hidden runs and explicit `LARECOMP_WINDOW` overrides retain their existing behavior.
+
+Windows, MK8 4.0.1, GeForce RTX 5070 Ti Laptop, original 16:9, 1× rendering, frame generation off. All seven title screen captures matched their presets, from 320×180 to 1280×720, with a 1920×1080 render target. At 88%, the 1126×634 window contained a 1126×633 viewport. Fullscreen with 50% saved used the 2560×1600 display and a 2560×1440 viewport. These checks cover startup only.
+
 ## Dynamic resolution
 
 `dynres_median.py` uses the final renderer's texture cap and rounding on both axes when choosing the next step. Only a different size starts the 1.5-second cooldown. The median, nominal 50–100% bounds, fixed scales and probes for spare capacity are unchanged.
@@ -27,6 +33,14 @@ A player reported a very pixelated image with FSR 1. The runtime rounded every r
 | 3840×2160 | 2688×1512 | 2880×1620 | 1920×1080 | 1920×1080 |
 
 The game's 1920×1080 image and its 1440×810 scene still scale to whole pixels. Match display, Dynamic and the multiples keep the 0.2 step. The Medium and Light presets use 75% and 50%, so they draw more pixels than before and can be slower on a weak GPU. `tests/test_percent_resolution.py` runs the real scale calculation. Not checked in a race: the image, the frame rate, and seams between layers at the new scales (0.3 showed none in one course on 2026-12-14). The report did not name the screen or the setting, so this is a likely cause, not a confirmed one.
+
+## Two-player internal resolution (#441)
+
+MK8 4.0.1 renders two separate 8:9 views before combining them. The 16:9 filter skipped both scenes even when the final image scaled correctly. The runtime now scales the two views, including their depth copies and lighting, using the same internal resolution setting.
+
+On Windows with an RTX 5070 Ti Laptop, two scripted players raced on Mario Kart Stadium at 3× in a 1920×1080 window with bilinear filtering and frame generation off. At frame 4112 the main passes went from 960×1080 to 2880×3240 per player, and the half-resolution passes from 480×540 to 1440×1620. The final image remained 5760×3240. The capture at frame 4240 showed both views and the HUD. This was a race-start check without a console reference.
+
+The 0.9.1 portable Windows package passed the same race start with its bundled runtime and a retained game library. With fresh caches and the same scripted inputs, frame 4112 used 960×1080 per player at 1× and 2880×3240 at 3×. Both HUDs appeared at frame 4150. The course samples averaged 58.4 and 57.7 FPS respectively, including loading and frame capture. The runtime estimated 97% and 96% game speed. These short traces do not measure sustained race speed.
 
 ## Internal resolution at presentation (#390)
 

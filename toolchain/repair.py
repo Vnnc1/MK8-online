@@ -10,6 +10,15 @@ import os
 from pathlib import Path
 
 
+def filesystem_path(path):
+    """Verbatim absolute path for Windows file I/O only. Manifests keep portable paths."""
+    path = Path(os.path.abspath(path))
+    if os.name != 'nt' or str(path).startswith('\\\\?\\'):
+        return path
+    name = str(path)
+    return Path('\\\\?\\UNC\\' + name[2:] if name.startswith('\\\\') else '\\\\?\\' + name)
+
+
 def is_link(path):
     path = Path(path)
     return path.is_symlink() or bool(getattr(path, "is_junction", lambda: False)())

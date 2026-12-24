@@ -43,16 +43,17 @@ class FileAccessTests(unittest.TestCase):
             self.assertEqual((stage/'unit.c').read_bytes(), b'completed')
 
     def test_long_filename_is_hardlinked_and_reused_without_extra_storage(self):
-        with tempfile.TemporaryDirectory(prefix='mk8-access-') as temporary:
-            root = Path(temporary)
+        with tempfile.TemporaryDirectory(prefix='mk8-access-', dir=build.filesystem_path(tempfile.gettempdir())) as temporary:
+            root = import_mk8.compiler_path(temporary)
             src, dst = root/'imports/romfs/Ghost/Fast', root/'game-data/extracted/romfs/Ghost/Fast'
             src.mkdir(parents=True)
             name = 'fg' + '0' * 230 + '.dat'
-            original = src/name
+            original = build.filesystem_path(src/name)
             original.write_bytes(b'synthetic ghost')
             build.mirror(dst, src)
-            self.assertEqual((dst/name).read_bytes(), b'synthetic ghost')
-            self.assertTrue(os.path.samefile(original, dst/name))
+            copy = build.filesystem_path(dst/name)
+            self.assertEqual(copy.read_bytes(), b'synthetic ghost')
+            self.assertTrue(os.path.samefile(original, copy))
             with patch.object(build.os, 'link', side_effect=AssertionError('Already linked')):
                 build.mirror(dst, src)
             self.assertEqual(list(dst.iterdir()), [dst/name])

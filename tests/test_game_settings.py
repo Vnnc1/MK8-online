@@ -38,6 +38,9 @@ int main(void) {
     printf("language=%s\n", settings_language());
     printf("dualsense_hd=%d\n", g_settings.dualsense_hd);
     printf("rumble_intensity=%d\n", mk8_rumble_slider_percent());
+    // Use the same dimensions passed to SDL_CreateWindow by the prepared host.
+    #include "window_size.inc"
+    printf("window=%dx%d\n", win_w, win_h);
     bind_settings_save(stdout);
     settings_save();
     return 0;
@@ -56,6 +59,9 @@ class RuntimeSettingsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mk8-settings-native-") as temporary:
             folder = Path(temporary)
             base = prepare_host_sources(base.parent, folder / 'prepared')
+            device = (base/'nvn/vulkan/device.c').read_text(encoding='utf-8')
+            start = device.index('    int win_w =', device.index('void ui_window_init(void) {'))
+            (folder/'window_size.inc').write_text(device[start:device.index('    SDL_WindowFlags wflags', start)])
             harness = folder / "main.c"
             harness.write_text(HARNESS)
             exe = folder / "settings.exe"
@@ -66,6 +72,8 @@ class RuntimeSettingsTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
             env = dict(os.environ, LARECOMP_SETTINGS=str(folder / "mk8d.ini"),
                        PATH=str(deps / "bin") + os.pathsep + os.environ.get("PATH", ""))
+            env.pop("LARECOMP_WINDOW", None)
+            env.pop("LARECOMP_HIDDEN", None)
             def run(values, newline='\r\n'):
                 (folder / "mk8d.ini").write_bytes("".join(f"{k} = {v}{newline}" for k,v in values.items()).encode('utf-8'))
                 result = subprocess.run([exe], capture_output=True, text=True, env=env, timeout=20)
@@ -75,6 +83,23 @@ class RuntimeSettingsTests(unittest.TestCase):
             self.assertEqual(baseline, run({}))
             self.assertEqual(baseline.splitlines()[0], "1.00 0 0 0 0 2 0 0")
             self.assertNotIn("bind_", baseline)
+            self.assertIn("window=1280x720\n", baseline)
+            sizes = next(f["options"] for group in schema["groups"] for f in group["fields"]
+                         if f["key"] == "window_scale")
+            for scale, label in sizes:
+                with self.subTest(window_scale=scale):
+                    width, height = ((n * int(scale) + 50) // 100 for n in (1280, 720))
+                    self.assertEqual(label, f"{scale}% ({width}×{height})")
+                    self.assertIn(f"window={width}x{height}\n", run({"window_scale": scale, "resolution": "3"}))
+            self.assertIn("window=960x540\n", run({"window_scale": "75 \t"}))
+            for invalid in ("0", "70", "075", "75junk", "-1", "999999999999"):
+                self.assertIn("window=1280x720\n", run({"window_scale": invalid}))
+            env["LARECOMP_HIDDEN"] = "1"
+            self.assertIn("window=1280x720\n", run({"window_scale": "50"}))
+            env.pop("LARECOMP_HIDDEN")
+            env["LARECOMP_WINDOW"] = "1920x1080"
+            self.assertIn("window=1920x1080\n", run({"window_scale": "50"}))
+            env.pop("LARECOMP_WINDOW")
             for code in ("es", "es-419", "pt"):
                 with self.subTest(language=code):
                     self.assertIn(f"language={code}\n", run({"language": code}))

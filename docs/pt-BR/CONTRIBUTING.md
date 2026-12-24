@@ -28,6 +28,7 @@ Você pode relatar um problema, melhorar uma tradução ou testar a interface do
 Você pode editar arquivos Markdown direto no GitHub. Comece na branch [`fix-chore`](https://github.com/Vnnc1/MK8-online/tree/fix-chore), abra a prévia da página e confira os links. Não é preciso instalar um compilador.
 
 - Atualize o README e o guia de contribuição em inglês, português brasileiro e espanhol na mesma mudança. Mantenha os guias técnicos em [inglês](../en) e [português](.) em dia.
+- Atualize o [guia rápido em espanhol](../es/GUIDE.md) quando mudar um passo do jogador. Confira a prévia em tela estreita e teste os links para arquivos e títulos, inclusive os que apontam para seções renomeadas.
 - Substitua as informações desatualizadas no [estado do projeto](STATUS.md). No [registro técnico](log/README.md), inclua a data das descobertas e use uma seção por assunto, começando pela mais recente. Registre o histórico nas [notas de versão](../releases).
 - Mantenha os redirecionamentos em `docs/STATUS.md` e `docs/THIRD_PARTY.md`. Há comentários no código que apontam para eles.
 

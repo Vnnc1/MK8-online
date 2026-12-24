@@ -2,6 +2,16 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Windows frame times (#460)
+
+MK8 4.0.1, 200cc Mushroom Cup, RTX 5070 Ti Laptop, 1×, 1280×720 window, frame generation and skipping off. We used `scripts/test-race.py` with frame timing enabled and excluded frames within three of each capture. Rates measure presentation. We did not measure the race clock or compare with a console.
+
+With the same warm cache and automatic presentation (Mailbox), the old **Performance** profile scanned Windows memory on the render thread every ten seconds. On Mario Kart Stadium, each of the six reports preceded a 57–72 ms frame. With `MK8_TRACE_VRAM=summary` those frames took 16–17 ms. Frames 3600–6196 went from five over 50 ms to zero. The log retains GPU allocations, live texture counts, shaders, pipelines and private bytes. **Graphics** and `MK8_TRACE_VRAM=1` retain the detailed scans. Restoring them in the same executable reproduced both menu spikes.
+
+Without a debug profile, reusing the game cache reduced the longest frame on entry to Stadium from 411 to 128 ms and Water Park from 324 to 85 ms. A full cup with FIFO and an empty game cache averaged 59.83 FPS over 45,996 frames. The four longest frames came on course entry (375, 297, 255 and 234 ms). A separate 107 ms hitch during Stadium had no pending shader builds. Its cause remains unknown.
+
+We saw no sustained 30 FPS lock on this high-refresh display, even after forcing a 133 ms stall with a capture. The next 120 frames outside the capture window averaged 60 FPS. The report does not say whether debug mode was on. We did not test the reporter’s G-SYNC, RTSS or OBS setup.
+
 ## Graphics worker startup
 
 The serial draw-packet test now checks the actual pipeline handle chosen by the prepared renderer (`mk8_gpl_use`). With the old test repaired, running `MK8_DRAW_PACKET_TSAN=1` on Ubuntu exposed two races in the unsynchronized caches for worker priority and usable cores. These queries run at startup, so workers now read the values directly. The worker limits and `MK8_BUILD_PRIORITY=0` behavior are unchanged.
@@ -773,3 +783,14 @@ What the GPU still does on a skipped tick: 3–4 screen-wide passes (composition
 Experiment, not kept: drawing the solo view one tick in three while behind (alternated runs, frame skipping on, 1x): 41.6 and 40.2 FPS (69% and 67% game speed) against 37.9 and 36.9 (63% and 61%) for one in two, with the scene updating ~15–20 times a second. Skipping the screen-wide passes too would save at most ~5 ms per two ticks. At 1x this GPU cannot hold full game speed.
 
 Medium preset (75% internal, FSR 1) on the same race: frame skipping off 52.8 FPS (88% game speed, 1% low 41); on 58.1 FPS (97%, 1% low 36).
+
+## Earlier RX 580 measurements
+
+The [0.9.0 status page](../STATUS.md#benchmarks) collected these measurements from earlier builds. The Mushroom Cup run used a Xeon E5-2666 v3, 16 GB of RAM and an RX 580 2048SP. Average FPS and 95th percentile frame time exclude capture windows.
+
+- Mario Kart Stadium — 59.99 FPS, 17.46 ms (p95)
+- Water Park — 59.98 FPS, 17.45 ms (p95)
+- Sweet Sweet Canyon — 59.97 FPS, 17.46 ms (p95)
+- Thwomp Ruins — 59.99 FPS, 17.33 ms (p95)
+
+In separate tests on the RX 580 2048SP, Mario Kart Stadium reached 60 FPS with an empty cache. Twisted Mansion at 2× (4K internal) ran three races without exhausting VRAM. Previously, three of four runs ran out. The 32:9 test produced 120 of 120 generated frames. Results depend on the scene, hardware and build.

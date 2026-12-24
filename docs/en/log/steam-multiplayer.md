@@ -1,8 +1,10 @@
 # Technical log — Steam and multiplayer
 
-## Optional Steam integration (#446)
+## Optional Steam integration (#446, #469)
 
-To play without starting Spacewar, turn off **Steam integration** under **Settings → Launcher settings**. Restart the launcher if Steam is already connected. The switch defaults to on. Turning it off blocks automatic connections, friend queries, rooms and invites even when the steam-enabled marker exists.
+To play without starting Spacewar, turn off **Steam integration** under **Settings → Launcher settings**. Restart the launcher after changing this option. The switch defaults to on. Turning it off blocks automatic connections, friend queries, rooms and invites even when the steam-enabled marker exists.
+
+On Linux, v0.9.0 set both Steam IDs to the room ID (normally 480) before reading the preference. The launcher now reads the setting from the selected data folder before starting worker threads. Helpers and direct solo play skip room setup. The shortcut test checks both an absent and a zero `SteamAppId`, then verifies the configured room ID and the return to the original solo IDs. It does not exercise Gamescope.
 
 [Index](README.md) · [Português](../../pt-BR/log/steam-multiplayer.md)
 

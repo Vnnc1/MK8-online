@@ -241,7 +241,7 @@ impl App {
                 let _ = gpu_check.set(crate::graphics::requirement(&local));
             });
         }
-        let steam_integration = load(&local.join("steam-integration.json")).unwrap_or(true);
+        let steam_integration = crate::startup::steam_integration(&local);
         let steam_auto_join = load(&local.join("steam-navigation.json")).unwrap_or(true);
         let username = load(&local.join("username.json"))
             .ok()

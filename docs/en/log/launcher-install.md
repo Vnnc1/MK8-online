@@ -1,5 +1,13 @@
 # Technical log — Launcher, installation and tools
 
+## 0.9.1 package checks
+
+The 0.9.1 candidate includes the fixes through #473 and the [verified DLC import change](ctgp-dlc.md). The [reporter on #455](https://github.com/Vnnc1/MK8-online/issues/455) confirmed that the existing switch worked. A new import now enables the pass. An update alone preserves the previous choice.
+
+On Windows, the setup wizard completed all four screens and showed English, Brazilian Portuguese and Spanish. A clean install and an upgrade from the published 0.9.0 installer both kept the selected language across restarts. The upgrade kept the test save and the disabled DLC setting. Uninstalling the test copy left the data in place. The portable ZIP started with its bundled host. Both manual replacement and the 0.9.0 updater handoff preserved the portable marker, language and test save. The handoff also retained the disabled DLC setting.
+
+On Ubuntu 24.04, the AppImage and tar.gz both started in headless mode and ran the embedded importer without a system .NET SDK or `bsdtar`. The tar.gz updater switched from 0.9.0 to 0.9.1 and restored 0.9.0 on a simulated startup failure. Both runs kept the port, language, disabled DLC setting and test save. The packaged launcher showed all three languages in WebKitGTK 2.52 and retained Spanish after restart. SteamOS Game Mode remains untested.
+
 ## Updating to 0.9.0
 
 In 0.8.1, the optional DLC hint and the failure message still directed players to Install. Both now point to **Play → Additional content → Booster Course Pass** in all three languages. The file field queues one request. The installed state comes from the verified DLC. The browser test checks the directions, the request and the log button. The report in [#455](https://github.com/Vnnc1/MK8-online/issues/455) did not include an import log, so the outcome of that import remains unknown.
@@ -25,6 +33,12 @@ With the native launcher on Xvfb, the window was still blank after five seconds 
 ## Reusing a package import
 
 The launcher resolves the import relative to the current data directory, including the older layout without `extracted`. It selects the folder after a successful build and on restart when the checks pass. Keeping the original package configuration lets the importer validate the files again and recover from the packages when available. The cleanup notice appears after the first successful package build. The launcher never deletes the packages.
+
+## Long paths during package import on Windows (#463)
+
+In the 0.9.0 portable build, the extractor could write a file under `romfs/Ghost/Fast` that Python then missed during verification. Cleanup reported Windows error 145 and a retry reported error 3. A Python 3.12 process with legacy Windows path limits reproduced both errors on synthetic data.
+
+Import verification and cleanup now use the same extended paths as the RomFS mirror. The extractor and saved configuration still receive ordinary paths. Tests cover successful import, rejection of changed and extra files, reuse and cleanup after interruption.
 
 ## Folders outside the Windows code page — 2026-12-20
 

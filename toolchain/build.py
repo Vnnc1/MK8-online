@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 
-from repair import cleanup_stale, remove_owned, unlink_link, unlink_links_on_the_way, is_link
+from repair import cleanup_stale, filesystem_path, remove_owned, unlink_link, unlink_links_on_the_way, is_link
 from build_lock import exclusive_build
 from storage import require_space, describe_io_error
 
@@ -236,15 +236,6 @@ def build(config, local, prefer_runtime_update=False):
         finish(config, local, executable=host.result())
     finished = time.perf_counter()
     print(f"Runtime e ligação: {finished-native_at:.1f} s. Preparação total: {finished-started:.1f} s.", flush=True)
-
-
-def filesystem_path(path):
-    """Verbatim absolute path for Windows file I/O only. Manifests keep portable paths."""
-    path = Path(os.path.abspath(path))
-    if os.name != 'nt' or str(path).startswith('\\\\?\\'):
-        return path
-    name = str(path)
-    return Path('\\\\?\\UNC\\' + name[2:] if name.startswith('\\\\') else '\\\\?\\' + name)
 
 
 def validate_romfs_paths(source, destination):

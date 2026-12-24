@@ -21,7 +21,7 @@
   i18n.html(launcher, '<label class="launcher-color-row" for="launcher-color">Esquema de cores<select id="launcher-color"><option value="classic">Clássico</option><option value="blue">Azul</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label><label class="launcher-color-row" for="launcher-corners">Cantos arredondados<input id="launcher-corners" type="checkbox" role="switch"></label>');
   game.after(launcher);
   const steamRow = document.createElement('div');
-  i18n.html(steamRow, '<label class="launcher-color-row" for="launcher-steam">Integração com a Steam<input id="launcher-steam" type="checkbox" role="switch" aria-describedby="steam-hint" disabled></label><p class="hint" id="steam-hint">Permite salas e convites da Steam. Se Spacewar já estiver em execução, reinicie o launcher após desativar esta opção.</p>');
+  i18n.html(steamRow, '<label class="launcher-color-row" for="launcher-steam">Integração com a Steam<input id="launcher-steam" type="checkbox" role="switch" aria-describedby="steam-hint" disabled></label><p class="hint" id="steam-hint">Permite salas e convites da Steam pelo Spacewar. Reinicie o launcher após alterar esta opção.</p>');
   launcher.append(steamRow);
   const steam = get('launcher-steam');
   api('steam-integration').then(({ enabled }) => {
@@ -150,6 +150,7 @@
     theme: 'Aparência do menu F1, dentro do jogo.',
     aspect: 'Ultrawide amplia a imagem em corridas e batalhas compatíveis com um jogador local.',
     fullscreen: 'Também pode alternar com F11 ou Alt+Enter.',
+    window_scale: 'Define o tamanho inicial no modo janela. A resolução interna é configurada separadamente.',
     camera_distance: 'De 75% a 150% em corridas e batalhas compatíveis com um jogador local. 100% é a distância original.',
     split_screen_60fps: 'Substitui o limite de 30 FPS ao jogar com 3 a 8 jogadores. Recomenda-se uma GPU potente.',
     eight_players: 'Ativa a tela dividida local experimental para 5 a 8 jogadores na próxima abertura do jogo.',

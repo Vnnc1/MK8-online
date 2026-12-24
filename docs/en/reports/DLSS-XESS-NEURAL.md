@@ -384,14 +384,14 @@ the only XeSS feature worth planning.
 ### Implementation status (20/11/2026)
 
 The Windows bridge is implemented in `runtime/mk8/graphics/xess.cpp`/`.h` with a
-hand-written ABI header [XESS-IMPL.md](XESS-IMPL.md). The full Windows runtime links
+hand-written ABI header. The full Windows runtime links
 with it (225 Zig units, `mk8drecomp.exe`, 4,423,680 B). Under Wine 11.22 on this
 RADV RX 9070 XT, the official 3.0.2 `libxess.dll` (77,795,704 B, SHA-256
 `251659dd…e5d5b7`) loads, `xessGetVersion` reports 2.0.2, and
 `xessVKCreateContext`/`xessVKInit` return 0 for 2560x1440 on the DP4a path, and a
 standalone 1280x720 → 2560x1440 `xessVKExecute`/submit/readback completes with 256
 distinct byte values and a changed second frame (`frame0_checksum=8901939667484331069`,
-`frame1_checksum=17835196424027649762`); see [XESS-IMPL.md](XESS-IMPL.md) and
+`frame1_checksum=17835196424027649762`). The local capture was saved as
 `local/qualification/xess-wine/frame0.png`. The probe requires
 `VK_EXT_mutable_descriptor_type`. The runtime still needs the one-line `MK8_XESS`
 dispatch in `fsr.cpp`, which is owned by another agent, and should use
@@ -463,8 +463,8 @@ Dynamic MFG stays out because it is D3D12-only. Do not enable FG by default. See
 **Phase 4 — Windows build.** The same NGX Vulkan path works on Windows; Streamline
 is only needed if a D3D12 backend is ever added. The XeSS SR bridge for non-NVIDIA
 users is implemented (`runtime/mk8/graphics/xess.cpp`); the remaining wiring is the
-`MK8_XESS` dispatch in `fsr.cpp` and the device extension/features, see
-[XESS-IMPL.md](XESS-IMPL.md).
+`MK8_XESS` dispatch in `fsr.cpp` and the device extensions and features.
+For a separate in-game test, see [XeSS on Windows](WINDOWS-INGAME-RTX.md#xess-super-resolution).
 
 **Phase 5 — DLSS 5 NR.** Blocked on NVIDIA granting access to the `dlss_nr`
 plugin/model and on RTX 50 hardware. Revisit only when both exist; do not design

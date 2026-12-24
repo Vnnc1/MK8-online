@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Tamanho inicial da janela (#323)
+
+O runtime abria em 1280×720, salvo quando um teste fornecia dimensões explícitas. O launcher e o F1 agora gravam `window_scale` em `mk8d.ini`. Na próxima abertura, o runtime ajusta a janela SDL antes de criar a swapchain do Vulkan. Valores ausentes ou inválidos usam 100%. Execuções ocultas e dimensões explícitas em `LARECOMP_WINDOW` mantêm o comportamento anterior.
+
+Windows, MK8 4.0.1, GeForce RTX 5070 Ti Laptop, 16:9 original, renderização em 1× e geração de quadros desligada. As capturas da tela de título corresponderam aos sete tamanhos, de 320×180 a 1280×720, com renderização interna em 1920×1080. Em 88%, a janela de 1126×634 exibiu uma área de jogo de 1126×633. Com 50% salvo e tela cheia ativa, a saída ocupou o monitor de 2560×1600 com área de jogo de 2560×1440. Esta verificação cobre apenas a inicialização.
+
 ## Resolução dinâmica
 
 `dynres_median.py` aplica o limite das texturas e o arredondamento do renderizador nos dois eixos ao escolher o próximo passo. Só uma mudança de tamanho inicia a espera de 1,5 segundo. A mediana, os limites nominais de 50–100%, as escalas fixas e os testes de folga continuam iguais.
@@ -27,6 +33,14 @@ Um jogador relatou uma imagem muito pixelada com o FSR 1. O runtime arredondava 
 | 3840×2160 | 2688×1512 | 2880×1620 | 1920×1080 | 1920×1080 |
 
 A imagem de 1920×1080 do jogo e a cena de 1440×810 continuam em pixels inteiros. Igual à tela, Dinâmica e os múltiplos mantêm o passo de 0,2. Os presets Médio e Leve usam 75% e 50%, então desenham mais pixels do que antes e podem ficar mais lentos em uma GPU fraca. `tests/test_percent_resolution.py` executa o cálculo real da escala. Não verificado em corrida: a imagem, a taxa de quadros e emendas entre camadas nas novas escalas (0,3 não mostrou nenhuma em uma pista em 14/12/2026). O relato não informou a tela nem a opção usada, então esta é uma causa provável, não confirmada.
+
+## Resolução interna com dois jogadores (#441)
+
+O MK8 4.0.1 desenha duas vistas separadas em 8:9 antes de combiná-las. O filtro de 16:9 ignorava as duas cenas mesmo quando a imagem final já usava a escala correta. O runtime agora aplica a resolução interna às duas vistas, incluindo as cópias de profundidade e a iluminação.
+
+No Windows com uma RTX 5070 Ti Laptop, dois jogadores com comandos programados correram no Mario Kart Stadium a 3× em uma janela de 1920×1080 com filtro bilinear e geração de quadros desligada. No quadro 4112, os passes principais passaram de 960×1080 para 2880×3240 por jogador e os de meia resolução de 480×540 para 1440×1620. A imagem final permaneceu em 5760×3240. A captura do quadro 4240 mostrou as duas vistas e o HUD. O teste cobriu o início da corrida, sem referência do console.
+
+O pacote portátil da 0.9.1 para Windows passou pelo mesmo início de corrida com o runtime incluído e a biblioteca do jogo reaproveitada. Com caches vazios e os mesmos comandos, no quadro 4112 cada jogador usou 960×1080 em 1× e 2880×3240 em 3×. Os dois HUDs apareceram no quadro 4150. As amostras da pista, incluindo carregamento e captura, tiveram médias de 58,4 e 57,7 FPS, respectivamente. O runtime estimou a velocidade do jogo em 97% e 96%. Os trechos são curtos demais para medir a velocidade durante toda a corrida.
 
 ## Resolução interna na apresentação (#390)
 

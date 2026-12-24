@@ -1,6 +1,19 @@
 //! Explicit startup modes; the portable marker never migrates an existing installation.
 use std::path::{Path, PathBuf};
 
+pub fn steam_integration(local: &Path) -> bool {
+    mk8_manifest::load(&local.join("steam-integration.json")).unwrap_or(true)
+}
+
+/// # Safety
+/// Call only during single-threaded launcher startup, before WebKit or the GPU probe.
+#[cfg(target_os = "linux")]
+pub unsafe fn configure_steam(local: &Path) {
+    if steam_integration(local) {
+        mk8_session::steam::configure_process();
+    }
+}
+
 pub fn portable_home(exe: &Path) -> Result<Option<PathBuf>, crate::Error> {
     let marker = exe.with_file_name("portable.txt");
     if !marker.try_exists()? {

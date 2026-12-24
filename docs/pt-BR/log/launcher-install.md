@@ -1,5 +1,13 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Verificações dos pacotes da 0.9.1
+
+A candidata à versão 0.9.1 reúne as correções até a #473 e a [mudança na importação verificada do DLC](ctgp-dlc.md). Quem abriu a [#455](https://github.com/Vnnc1/MK8-online/issues/455) confirmou que o interruptor já funcionava. Uma nova importação agora ativa o pacote. A atualização por si só preserva a escolha anterior.
+
+No Windows, o assistente passou pelas quatro telas e exibiu os textos em inglês, português brasileiro e espanhol. Tanto a instalação limpa quanto a atualização a partir do instalador publicado da 0.9.0 mantiveram o idioma após reiniciar. A atualização preservou o save de teste e a opção de manter o DLC desativado. A desinstalação da cópia de teste manteve os dados. O ZIP portátil iniciou com o runtime incluído. Tanto a troca manual do executável quanto a atualização pelo launcher da 0.9.0 preservaram o marcador do modo portátil, o idioma e o save de teste. O atualizador também manteve o DLC desativado.
+
+No Ubuntu 24.04, o AppImage e o tar.gz abriram sem interface gráfica e executaram o importador incluído sem o SDK do .NET do sistema nem o `bsdtar`. O atualizador do tar.gz passou da 0.9.0 para a 0.9.1 e restaurou a 0.9.0 após uma falha simulada na inicialização. Nos dois casos, manteve a porta, o idioma, o DLC desativado e o save de teste. O launcher empacotado exibiu os três idiomas no WebKitGTK 2.52 e manteve o espanhol ao reiniciar. Falta verificar o Modo Jogo do SteamOS.
+
 ## Atualização para 0.9.0
 
 Na versão 0.8.1, a dica da DLC opcional e a mensagem de falha ainda indicavam a aba Instalar. As duas agora indicam **Jogar → Conteúdo adicional → Booster Course Pass** nos três idiomas. O campo de arquivo agenda uma importação. A verificação da DLC determina o estado da instalação. O teste de navegador confere as instruções, a solicitação e o botão do log. O relato na [#455](https://github.com/Vnnc1/MK8-online/issues/455) não trouxe o log da importação, portanto o resultado daquela operação continua desconhecido.
@@ -25,6 +33,12 @@ Com o launcher nativo no Xvfb, a janela ainda estava em branco após cinco segun
 ## Reutilização de uma importação por pacotes
 
 O launcher localiza a importação na pasta de dados atual, inclusive na estrutura antiga sem `extracted`. Ele seleciona a pasta após uma compilação bem-sucedida e ao reiniciar se as verificações passarem. Manter a configuração original dos pacotes permite validar os arquivos de novo e recuperar a importação com os pacotes quando disponíveis. O aviso para liberar espaço aparece após a primeira compilação bem-sucedida com pacotes. O launcher nunca exclui os pacotes.
+
+## Caminhos longos na importação de pacotes no Windows (#463)
+
+Na edição portátil 0.9.0, o extrator conseguia gravar um arquivo em `romfs/Ghost/Fast` que o Python não encontrava na verificação. A limpeza falhava com o erro 145 do Windows e a tentativa seguinte mostrava o erro 3. Um processo do Python 3.12 com o limite antigo de caminhos do Windows reproduziu os dois erros com dados sintéticos.
+
+A verificação e a limpeza da importação agora usam os mesmos caminhos estendidos do espelho do RomFS. O extrator e a configuração salva continuam recebendo caminhos comuns. Os testes cobrem importação bem-sucedida, rejeição de arquivos alterados e extras, reutilização e limpeza após interrupção.
 
 ## Pastas fora da página de código do Windows — 2026-12-20
 

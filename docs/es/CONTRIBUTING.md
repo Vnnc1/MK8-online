@@ -21,13 +21,14 @@ Puedes informar de un error, mejorar una traducción o probar la interfaz del la
 2. Describe los pasos, qué esperabas y qué ocurrió. Incluye el modo de juego, el circuito, el número de jugadores y los mods activos.
 3. **Si el juego se bloquea, déjalo abierto.** Elige **Soporte → Crear informe**. Revisa los datos personales y las capturas de pantalla del ZIP antes de adjuntarlo. En partidas entre varios equipos, genera un informe en cada uno.
 
-[Registrar un problema recurrente con F10](../en/GUIDE.md#reporting-a-problem) · [Abrir un informe en GitHub](https://github.com/Vnnc1/MK8-online/issues/new)
+[Registrar un problema recurrente con F10](GUIDE.md#enviar-un-informe) · [Abrir un informe en GitHub](https://github.com/Vnnc1/MK8-online/issues/new)
 
 ## Editar la documentación
 
 Puedes editar Markdown directamente en GitHub. Empieza en la rama [`fix-chore`](https://github.com/Vnnc1/MK8-online/tree/fix-chore), abre la vista previa de la página y comprueba los enlaces. No necesitas un compilador.
 
 - Actualiza el README y la guía de contribución en inglés, portugués de Brasil y español en el mismo cambio. Mantén al día las guías técnicas en [inglés](../en) y [portugués](../pt-BR).
+- Actualiza la [guía rápida en español](GUIDE.md) cuando cambien los pasos para jugar. Revisa la vista previa en una pantalla estrecha y comprueba los enlaces a archivos y títulos, incluidos los que apuntan a secciones renombradas.
 - Sustituye la información obsoleta en el [estado del proyecto](../en/STATUS.md). En el [registro técnico](../en/log/README.md), anota la fecha de cada hallazgo y usa una sección por tema, empezando por el más reciente. Guarda el historial en las [notas de cada versión](../releases).
 - Conserva las redirecciones de `docs/STATUS.md` y `docs/THIRD_PARTY.md`. Hay comentarios en el código que apuntan a ellas.
 

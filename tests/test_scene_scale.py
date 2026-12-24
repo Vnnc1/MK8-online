@@ -37,10 +37,15 @@ int main(int argc, char **argv) {
     NvnTexture scene={1,0,8,1920,1080,1,1,0x34};
     NvnTexture copy={1,0,0,1920,1080,1,1,0x05};
     NvnTexture light={4,0,8,1920,1080,2,1,0x3f};
-    if(argc>1) return tex_scalable(&scene)||tex_scalable(&copy)||tex_scalable(&light);
+    if(argc>1) {
+        if(tex_scalable(&scene)||tex_scalable(&copy)||tex_scalable(&light)) return 1;
+        scene.width=copy.width=light.width=960;
+        return tex_scalable(&scene)||tex_scalable(&copy)||tex_scalable(&light);
+    }
     assert(tex_scalable(&scene));
     if(!tex_scalable(&copy)||!tex_scalable(&light)) return 1;
-    const unsigned sizes[][2]={{720,405},{953,536},{960,540},{1440,810},{1746,982},{1499,843},{1546,870}};
+    const unsigned sizes[][2]={{720,405},{953,536},{960,540},{1440,810},{1746,982},{1499,843},{1546,870},
+                               {960,1080},{480,540},{800,900},{477,536}};
     for(unsigned i=0;i<sizeof sizes/sizeof sizes[0];i++) {
         NvnTexture s=scene, c=copy, l=light;
         s.width=c.width=l.width=sizes[i][0];
@@ -62,8 +67,12 @@ int main(int argc, char **argv) {
     t=copy; t.format=0x25; assert(!tex_scalable(&t));
     t=copy; t.levels=2; assert(!tex_scalable(&t));
     t=copy; t.samples=4; assert(!tex_scalable(&t));
-    t=copy; t.width=960; assert(!tex_scalable(&t));
-    t=scene; t.width=960; t.height=1080; assert(!tex_scalable(&t));
+    t=copy; t.width=960; t.format=0x25; assert(!tex_scalable(&t));
+    t=scene; t.width=960; t.height=1070; assert(!tex_scalable(&t));
+    t=scene; t.width=960; t.levels=2; assert(!tex_scalable(&t));
+    t=scene; t.width=960; t.samples=4; assert(!tex_scalable(&t));
+    t=scene; t.width=240; t.height=270; assert(!tex_scalable(&t));
+    t=light; t.width=960; t.depth=6; assert(!tex_scalable(&t));
     return 0;
 }
 '''

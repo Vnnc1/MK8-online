@@ -899,6 +899,20 @@ class SettingsModulesTests(unittest.TestCase):
         expect(cursor).not_to_be_checked()
         self.assertIn('auto_hide_cursor = 0', (self.local/'user-no-mii/mk8d.ini').read_text())
 
+    def test_window_size_persists_independently_of_rendering_and_fullscreen(self):
+        page = self.page
+        size = page.locator('#config-field-window_scale')
+        expect(size).to_have_value('100')
+        size.select_option('75')
+        expect(size.locator('option:checked')).to_contain_text('960×540')
+        page.locator('#graphics-preset').select_option('light')
+        page.locator('#config-field-fullscreen').check()
+        self.save_settings()
+        page.reload()
+        expect(size).to_have_value('75')
+        expect(page.locator('#config-field-fullscreen')).to_be_checked()
+        expect(page.locator('#config-field-resolution')).to_have_value('50%')
+
     def test_visual_settings_previews_drafts_and_real_save(self):
         page = self.page
         page.locator('#config-field-theme').select_option('Neon')

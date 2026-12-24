@@ -1,8 +1,10 @@
 # Registro técnico — Steam e multijogador
 
-## Integração opcional com a Steam (#446)
+## Integração opcional com a Steam (#446, #469)
 
-Em **Configurações → Configurações do launcher**, desative **Integração com a Steam** para jogar sem abrir o Spacewar. Se a Steam já estiver conectada, reinicie o launcher. A opção vem ativada. Desativá-la bloqueia conexões automáticas, consultas de amigos, salas e convites, mesmo com o marcador steam-enabled.
+Em **Configurações → Configurações do launcher**, desative **Integração com a Steam** para jogar sem abrir o Spacewar. Reinicie o launcher após alterar essa opção. A opção vem ativada. Desativá-la bloqueia conexões automáticas, consultas de amigos, salas e convites, mesmo com o marcador steam-enabled.
+
+No Linux, a v0.9.0 trocava os dois IDs da Steam pelo da sala (normalmente 480) antes de ler a preferência. O launcher agora lê a opção da pasta de dados selecionada antes de iniciar as threads de trabalho. Processos auxiliares e partidas solo diretas pulam a configuração das salas. O teste do atalho verifica `SteamAppId` ausente ou igual a zero, o ID configurado para salas e a restauração dos IDs originais no modo solo. Não cobre o Gamescope.
 
 [Índice](README.md) · [English](../../en/log/steam-multiplayer.md)
 

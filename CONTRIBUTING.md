@@ -28,6 +28,7 @@ You can report a bug, improve a translation or test the launcher interface witho
 You can edit Markdown directly on GitHub. Start on [`fix-chore`](https://github.com/Vnnc1/MK8-online/tree/fix-chore), preview the page and check its links. No compiler needed.
 
 - Update the README and contribution guides in English, Brazilian Portuguese and Spanish together. Keep [English](docs/en) and [Portuguese](docs/pt-BR) technical guides in sync.
+- Keep the [Spanish quick guide](docs/es/GUIDE.md) current when a player step changes. Preview on a narrow screen and follow links to files and headings, including links into renamed sections.
 - Replace outdated information in [STATUS](docs/en/STATUS.md). Put dated findings in the [technical log](docs/en/log/README.md), one section per topic, newest first. Use [release notes](docs/releases) for version history.
 - Keep `docs/STATUS.md` and `docs/THIRD_PARTY.md` as redirects. Code comments link to them.
 

@@ -180,10 +180,8 @@ mod webview_tests {
 
 fn main() {
     #[cfg(target_os = "linux")]
-    unsafe {
+    {
         game_session::record_steam_launch();
-        // Steam reads its application ID from the process environment.
-        mk8_session::steam::configure_process();
         // (#258) WebKitGTK's DMA-BUF renderer leaves the window gray on some drivers (GBM "permission
         // denied", seen on Intel Xe/X11). Shared-memory buffers draw everywhere and the launcher UI is
         // light; setting either variable keeps the player's own choice.
@@ -360,6 +358,10 @@ fn main() {
     }
     #[cfg(all(target_os = "linux", mk8_portable))]
     if !headless && installer::should_setup(&args) {
+        // The setup window can become the launcher without a process restart.
+        if let Ok(local) = installer::data_root() {
+            unsafe { startup::configure_steam(&local) };
+        }
         if let Err(error) = installer_ui::window(None) {
             fatal(&format!("A instalação não pôde continuar: {error}"));
             std::process::exit(1);
@@ -628,6 +630,10 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
     let needs_editor = direct
         && (local.join("active.json").is_file() || local.join("candidate.json").is_file())
         && mk8_installer::mii::read(&local)?.is_none();
+    #[cfg(target_os = "linux")]
+    if !direct || needs_editor {
+        unsafe { startup::configure_steam(&local) };
+    }
     let parent = (!headless || needs_editor).then(|| Arc::new(OnceLock::new()));
     let mut app = launcher_app(root, &local, parent.clone())?;
     app.portable_home = portable_home;

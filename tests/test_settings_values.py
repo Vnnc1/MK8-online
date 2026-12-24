@@ -134,6 +134,10 @@ int main(int argc,char **argv) {
         if(!strcmp(argv[3],"pc:set")) {
             assert(!g_settings.monitor && !g_settings.presentation && !g_settings.audio_output && !mk8_reduce_menu_motion());
             assert(!mk8_present_request(NULL));
+            Mk8Setting size=find(0,"Window size");
+            assert(strstr(size.value,"1280x720") && strstr(size.help,"relaunch"));
+            request(SETTINGS_STEP,size.id,-1);
+            assert(strstr(find(0,"Window size").value,"1126x634"));
             request(SETTINGS_STEP,find(0,"Monitor").id,1);
             request(SETTINGS_STEP,find(0,"Presentation").id,1);
             assert(find(1,"Audio Output").current==1);
@@ -204,6 +208,7 @@ int main(int argc,char **argv) {
             SDL_DestroyAudioStream(stream);
         }
         assert(g_settings.monitor==1 && g_settings.presentation==1 && g_settings.audio_output && mk8_reduce_menu_motion());
+        assert(strstr(find(0,"Window size").value,"1126x634"));
         SDL_CloseGamepad(pad); SDL_DetachVirtualJoystick(id); SDL_DestroyWindow(window); SDL_Quit();
         return 0;
     }
@@ -280,7 +285,7 @@ int main(int argc,char **argv) {
 #else
     enum { EXTRA_USB_ROW=0 };
 #endif
-    assert(mk8_settings_values_count(0)==5 && mk8_settings_values_count(1)==7 && mk8_settings_values_count(2)==24+EXTRA_USB_ROW);
+    assert(mk8_settings_values_count(0)==6 && mk8_settings_values_count(1)==7 && mk8_settings_values_count(2)==24+EXTRA_USB_ROW);
     Mk8Setting video_row;
     assert(mk8_settings_values_row(MK8_MENU_INTERFACE,0,&video_row) && video_row.id==MK8_MENU_THEME);
     assert(mk8_settings_values_row(MK8_MENU_VIDEO,0,&video_row) && video_row.id==MK8_MENU_ASPECT);

@@ -205,17 +205,23 @@ pub fn acquire_operation(root: &Path, local: &Path) -> Result<Vec<ResourceGuard>
 pub fn acquire_game(root: &Path, local: &Path) -> Result<Vec<ResourceGuard>> {
     let mut guards = acquire_resources(root, local, true)?;
     // Same file as the Python CLI's byte lock: refuse direct rebuilds while saves/game data are in use.
+    guards.push(
+        acquire_pipeline(local)
+            .map_err(|e| lock_message(e, "Preparação em andamento nesta pasta"))?,
+    );
+    Ok(guards)
+}
+
+pub fn acquire_pipeline(local: &Path) -> std::result::Result<ResourceGuard, fs::TryLockError> {
     let file = fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .read(true)
         .write(true)
         .open(local.join(".build.lock"))
-        .map_err(|e| e.to_string())?;
-    file.try_lock()
-        .map_err(|e| lock_message(e, "Preparação em andamento nesta pasta"))?;
-    guards.push(ResourceGuard(file));
-    Ok(guards)
+        .map_err(fs::TryLockError::Error)?;
+    file.try_lock()?;
+    Ok(ResourceGuard(file))
 }
 
 fn acquire_resources(root: &Path, local: &Path, game: bool) -> Result<Vec<ResourceGuard>> {
@@ -609,6 +615,21 @@ mod tests {
         let duplicate = guard[0].0.try_clone().unwrap();
         drop(guard);
         assert!(super::acquire_operation(&root, &local).is_ok());
+        drop(duplicate);
+    }
+
+    #[test]
+    fn pipeline_unlocks_even_with_a_duplicate_handle() {
+        let local = std::env::temp_dir().join(format!("mk8-pipeline-{}", std::process::id()));
+        std::fs::create_dir_all(&local).unwrap();
+        let guard = super::acquire_pipeline(&local).unwrap();
+        let duplicate = guard.0.try_clone().unwrap();
+        assert!(matches!(
+            super::acquire_pipeline(&local),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        drop(guard);
+        let _next = super::acquire_pipeline(&local).unwrap();
         drop(duplicate);
     }
 

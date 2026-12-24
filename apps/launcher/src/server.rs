@@ -1504,16 +1504,13 @@ impl App {
                     return Err("Feche o jogo ou aguarde a operação atual.".into());
                 }
                 let guards = mk8_build_manager::acquire_operation(&self.root, &self.local)?;
-                let pipeline = fs::OpenOptions::new()
-                    .create(true)
-                    .truncate(false)
-                    .read(true)
-                    .write(true)
-                    .open(self.local.join(".build.lock"))
-                    .map_err(|e| e.to_string())?;
-                pipeline
-                    .try_lock()
-                    .map_err(|_| "Já existe uma preparação usando esta pasta de dados.")?;
+                let pipeline =
+                    mk8_build_manager::acquire_pipeline(&self.local).map_err(|e| match e {
+                        fs::TryLockError::WouldBlock => {
+                            "Já existe uma preparação usando esta pasta de dados.".to_string()
+                        }
+                        fs::TryLockError::Error(e) => e.to_string(),
+                    })?;
                 if path == "/api/save/import" {
                     #[derive(serde::Deserialize)]
                     struct SaveImport {

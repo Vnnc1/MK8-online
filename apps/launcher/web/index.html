@@ -512,10 +512,12 @@
               <p>As pastas incluem subpastas e links físicos. Expanda uma pasta para ver os detalhes.</p>
               <p id="storage-total"></p>
             </details>
+            <progress id="storage-progress" aria-labelledby="storage-status" hidden></progress>
             <p role="status" id="storage-status"></p>
             <div id="storage-results">
               <div class="storage-switch" role="group" aria-label="Armazenamento">
                 <button class="ghost" data-storage="folders" aria-pressed="true">Pastas</button>
+                <button class="ghost" data-storage="largest" aria-pressed="false">Maiores arquivos</button>
                 <button class="ghost" data-storage="versions" aria-pressed="false">Versões</button>
                 <button class="ghost" data-storage="copies" aria-pressed="false">Duplicados</button>
               </div>

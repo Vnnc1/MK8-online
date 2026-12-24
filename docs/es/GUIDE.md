@@ -74,7 +74,7 @@ Cierra el juego y abre **Jugar → Contenido adicional → Mods RomFS**.
 
 ## Partidas y copias de seguridad
 
-Usa **Configuración → Almacenamiento → Abrir carpeta de datos** para localizar tus archivos. **Analizar carpetas** muestra cuánto ocupa cada carpeta. **Buscar duplicados** compara el contenido sin borrar archivos. Algunas copias idénticas pueden ser necesarias.
+Usa **Configuración → Almacenamiento → Abrir carpeta de datos** para localizar tus archivos. **Analizar carpetas** muestra cuánto ocupa cada carpeta. **Archivos más grandes** muestra hasta 20 archivos no vacíos por tamaño y cuenta los enlaces físicos una sola vez. **Buscar duplicados** compara el contenido sin borrar archivos. Algunas copias idénticas pueden ser necesarias.
 
 En **Jugar → Partidas guardadas**, elige **Abrir partidas activas** para localizar tu progreso o **Abrir copias de importación** para ver las copias anteriores. Cierra el juego y el launcher antes de copiar los archivos. Para una copia completa, guarda toda la carpeta de datos. Conserva los archivos originales y las claves por separado.
 

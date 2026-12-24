@@ -56,7 +56,7 @@ Si el launcher te lo pide, elige **Instalar → Actualizar compilación** antes 
 
 - Una GPU y un controlador compatibles con **Vulkan 1.3 o posterior**. En Windows también necesitas WebView2.
 - Unos **28 GiB libres**, además del espacio para las herramientas y la caché.
-  - En **Configuración → Almacenamiento** puedes abrir la carpeta de datos, consultar el espacio por carpeta y versión o buscar duplicados. El análisis es de solo lectura. El launcher reutiliza los hashes de los archivos sin cambios hasta que lo cierras. El total único cuenta una sola vez los archivos con enlaces físicos.
+  - En **Configuración → Almacenamiento** puedes abrir la carpeta de datos, consultar el espacio por carpeta y versión, ver los 20 archivos más grandes o buscar duplicados. El análisis es de solo lectura. El launcher reutiliza los hashes de los archivos sin cambios hasta que lo cierras. El total único cuenta una sola vez los archivos con enlaces físicos.
 - Conexión a internet para las descargas iniciales.
 
 ### Compilar el juego

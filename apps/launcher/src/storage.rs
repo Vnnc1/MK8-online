@@ -2,7 +2,8 @@
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{HashMap, HashSet},
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap, HashSet},
     fs, io,
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
@@ -70,8 +71,8 @@ pub struct Progress {
     cancelled: AtomicBool,
     files: AtomicU64,
     compared: AtomicU64,
-    file_bytes: AtomicU64,
-    file_size: AtomicU64,
+    processed: AtomicU64,
+    candidate_bytes: AtomicU64,
     folder: Mutex<PathBuf>,
 }
 
@@ -81,8 +82,8 @@ impl Progress {
     }
     pub fn status(&self) -> Value {
         json!({"files":self.files.load(Ordering::Relaxed),
-            "fileBytes":self.file_bytes.load(Ordering::Relaxed),
-            "fileSize":self.file_size.load(Ordering::Relaxed),
+            "processed":self.processed.load(Ordering::Relaxed),
+            "candidateBytes":self.candidate_bytes.load(Ordering::Relaxed),
             "compared":self.compared.load(Ordering::Relaxed),
             "folder":self.folder.lock().unwrap().to_string_lossy()})
     }
@@ -108,8 +109,7 @@ impl Progress {
             hash.update(block);
             return Ok(hash.finalize().into());
         }
-        self.file_bytes.store(0, Ordering::Relaxed);
-        self.file_size.store(size, Ordering::Relaxed);
+
         let mut total = 0;
         loop {
             if self.stopped() {
@@ -124,7 +124,7 @@ impl Progress {
                 return Err(io::ErrorKind::InvalidData.into());
             }
             hash.update(&buffer[..n]);
-            self.file_bytes.store(total, Ordering::Relaxed);
+            self.processed.fetch_add(n as u64, Ordering::Relaxed);
         }
         if total != size {
             return Err(io::ErrorKind::UnexpectedEof.into());
@@ -226,11 +226,20 @@ impl Candidate {
         } else {
             &mut entry.full
         };
-        if let Some(hash) = *slot {
-            return Ok(hash);
+        // Account for the whole candidate once, including cache hits and skipped files.
+        let start = progress.processed.load(Ordering::Relaxed);
+        let result = match *slot {
+            Some(hash) => Ok(hash),
+            None => progress.digest(&self.path, self.stamp.size, buffer, partial),
+        };
+        if !partial {
+            progress
+                .processed
+                .store(start + self.stamp.size, Ordering::Relaxed);
         }
-        let result = progress.digest(&self.path, self.stamp.size, buffer, partial);
-        progress.file_size.store(0, Ordering::Relaxed);
+        if slot.is_some() {
+            return result;
+        }
         let hash = result?;
         let meta = fs::symlink_metadata(&self.path)?;
         let (id, change) = identity(&self.path, &meta, true)?;
@@ -250,6 +259,7 @@ impl Candidate {
 #[derive(Default)]
 struct Inventory {
     progress: Arc<Progress>,
+    largest: BinaryHeap<Reverse<(u64, PathBuf)>>,
     seen: HashSet<(u64, u64)>,
     candidates: HashMap<u64, Vec<Candidate>>,
     folders: Vec<(u64, PathBuf)>,
@@ -271,9 +281,11 @@ impl Inventory {
             }
         }
         if meta.is_dir() {
+            let entries = fs::read_dir(path)?;
             *self.progress.folder.lock().unwrap() = path.to_owned();
+            let before = self.progress.files.load(Ordering::Relaxed);
             let mut size = 0;
-            for entry in fs::read_dir(path)? {
+            for entry in entries {
                 if self.progress.stopped() {
                     break;
                 }
@@ -282,8 +294,11 @@ impl Inventory {
                     Err(_) => self.skipped += 1,
                 }
             }
-            if size > 0 {
+            if self.progress.files.load(Ordering::Relaxed) > before {
                 self.folders.push((size, path.to_owned()));
+            }
+            if depth > 0 {
+                self.progress.folder.lock().unwrap().pop();
             }
             return Ok(size);
         }
@@ -298,6 +313,18 @@ impl Inventory {
                 return Ok(size);
             }
             self.unique += size;
+            const LIMIT: usize = 20;
+            if self.largest.len() < LIMIT
+                || self
+                    .largest
+                    .peek()
+                    .is_some_and(|Reverse((min, _))| size > *min)
+            {
+                self.largest.push(Reverse((size, path.to_owned())));
+                if self.largest.len() > LIMIT {
+                    self.largest.pop();
+                }
+            }
             if deep {
                 self.candidates.entry(size).or_default().push(Candidate {
                     path: path.to_owned(),
@@ -316,8 +343,17 @@ impl Inventory {
     fn duplicates(&mut self, cache: &mut Cache) -> Vec<(u64, Vec<PathBuf>)> {
         let mut groups = Vec::new();
         let mut buffer = vec![0; 256 * 1024];
+        self.candidates.retain(|_, files| files.len() > 1);
+        let total = self
+            .candidates
+            .iter()
+            .map(|(size, files)| size * files.len() as u64)
+            .sum();
+        self.progress
+            .candidate_bytes
+            .store(total, Ordering::Relaxed);
         // Mark reusable entries before inserting new stamps, even after cancellation.
-        for file in self.candidates.values().filter(|v| v.len() > 1).flatten() {
+        for file in self.candidates.values().flatten() {
             if file.stamp.change.is_some() {
                 if let Some(entry) = cache.hashes.get_mut(&file.stamp) {
                     entry.keep = true;
@@ -327,10 +363,7 @@ impl Inventory {
         cache
             .hashes
             .retain(|_, entry| std::mem::take(&mut entry.keep));
-        for (size, files) in self.candidates.drain() {
-            if files.len() < 2 {
-                continue;
-            }
+        for (size, files) in std::mem::take(&mut self.candidates) {
             let partial = size > SAMPLE_THRESHOLD;
             let mut buckets: HashMap<Hash, Vec<Candidate>> = HashMap::new();
             for file in files {
@@ -339,11 +372,22 @@ impl Inventory {
                 }
                 match file.hash(&self.progress, &mut buffer, partial, cache) {
                     Ok(hash) => buckets.entry(hash).or_default().push(file),
-                    Err(_) => self.skipped += 1,
+                    Err(_) => {
+                        if partial {
+                            self.progress.processed.fetch_add(size, Ordering::Relaxed);
+                        }
+                        self.skipped += 1;
+                    }
                 }
                 self.progress.compared.fetch_add(1, Ordering::Relaxed);
             }
-            for bucket in buckets.into_values().filter(|v| v.len() > 1) {
+            for bucket in buckets.into_values() {
+                if bucket.len() == 1 {
+                    if partial {
+                        self.progress.processed.fetch_add(size, Ordering::Relaxed);
+                    }
+                    continue;
+                }
                 if !partial {
                     groups.push((
                         size * (bucket.len() - 1) as u64,
@@ -439,6 +483,7 @@ pub fn scan(
     if progress.stopped() {
         return Ok(json!({"cancelled":true}));
     }
+    inventory.seen = HashSet::new();
     let groups = if deep {
         inventory.duplicates(cache)
     } else {
@@ -461,6 +506,12 @@ pub fn scan(
             )
         })
         .collect();
+    let largest: Vec<_> = inventory
+        .largest
+        .into_sorted_vec()
+        .into_iter()
+        .map(|Reverse((size, path))| (size, path.to_string_lossy().into_owned()))
+        .collect();
     let count = groups.len();
     let extra = groups.iter().map(|g| g.0).sum::<u64>();
     let copies = if deep {
@@ -471,7 +522,7 @@ pub fn scan(
         json!([])
     };
     Ok(
-        json!({"logical":logical,"unique":inventory.unique,"skipped":inventory.skipped,
+        json!({"largest":largest,"logical":logical,"unique":inventory.unique,"skipped":inventory.skipped,
         "local":local.to_string_lossy(),"active":root.to_string_lossy(),"version":env!("MK8_LAUNCHER_VERSION"),
         "versions":versions,"free":crate::installer::free_gib(local),"folders":folders,"copies":copies,"revision":cache.revision,"groups":count,"duplicateBytes":extra}),
     )
@@ -593,6 +644,56 @@ mod tests {
     }
 
     #[test]
+    fn skipped_sample_counts_toward_progress() {
+        let mut inventory = Inventory::default();
+        let size = SAMPLE_THRESHOLD + 1;
+        let files = (0..2)
+            .map(|n| Candidate {
+                path: PathBuf::new(),
+                stamp: Stamp {
+                    id: (0, n),
+                    size,
+                    modified: std::time::UNIX_EPOCH,
+                    change: None,
+                },
+            })
+            .collect();
+        inventory.candidates.insert(size, files);
+        assert!(inventory.duplicates(&mut Cache::default()).is_empty());
+        assert_eq!(inventory.skipped, 2);
+        assert_eq!(inventory.progress.status()["processed"], size * 2);
+    }
+
+    #[test]
+    fn bounded_largest_and_overall_progress() {
+        let dir = std::env::temp_dir().join(format!("mk8-ranking-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("empty"), []).unwrap();
+        let progress = Arc::new(Progress::default());
+        let mut cache = Cache::default();
+        let empty = scan(&dir, &dir, false, progress.clone(), &mut cache).unwrap();
+        assert_eq!(empty["folders"][0][0], 0);
+        for n in 1..=25 {
+            fs::write(dir.join(n.to_string()), vec![0; n]).unwrap();
+        }
+        let size = SAMPLE_THRESHOLD as usize + 1;
+        for n in [1, 2, 3] {
+            fs::write(dir.join(format!("large{n}")), vec![n % 2; size]).unwrap();
+        }
+        for _ in 0..2 {
+            let progress = Arc::new(Progress::default());
+            let report = scan(&dir, &dir, true, progress.clone(), &mut cache).unwrap();
+            let status = progress.status();
+            assert_eq!(status["candidateBytes"], size * 3);
+            assert_eq!(status["processed"], size * 3);
+            assert_eq!(report["largest"].as_array().unwrap().len(), 20);
+            assert_eq!(report["largest"][0][0], size);
+            assert_eq!(report["largest"][19][0], 9);
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn distinguishes_links_copies_and_equal_sizes() {
         let dir = std::env::temp_dir().join(format!("mk8-storage-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
@@ -616,6 +717,7 @@ mod tests {
         assert!(checked_folder(&dir, &dir, &dir.join("..")).is_err());
         assert!(checked_folder(&dir, &dir, dir.parent().unwrap()).is_err());
         fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(quick["largest"].as_array().unwrap().len(), 3);
         assert_eq!(quick["logical"], 12);
         assert_eq!(quick["unique"], 9);
         assert_eq!(quick["groups"], 0);

@@ -2007,9 +2007,32 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual((regular / "userdata.dat").read_bytes(), b"regular progress")
         self.assertEqual(list((local / "save-backups").iterdir()), [backup])
 
+    def test_storage_progress_and_incomplete_results(self):
+        page = self.page()
+        page.locator('[data-tab="settings"]').click()
+        page.locator("#config-tab-storage").click()
+        requests = []
+        page.route("**/api/storage", lambda route: requests.append(route))
+        page.route("**/api/storage/status", lambda route: route.fulfill(
+            json={"ok": True, "data": {"processed": 300, "candidateBytes": 400}}))
+        page.locator("#storage-deep").click()
+        expect(page.locator("#storage-status")).to_contain_text("75%")
+        expect(page.locator("#storage-progress")).to_be_visible()
+        report = dict(folders=[], versions=[], largest=[], logical=0, unique=0,
+                      groups=0, copies=[], duplicateBytes=0, skipped=2)
+        requests.pop().fulfill(json={"ok": True, "data": report})
+        expect(page.locator("#storage-progress")).to_be_hidden()
+        expect(page.locator("#storage-list")).to_contain_text("arquivos verificados")
+        page.unroute("**/api/storage")
+        page.locator("#storage-check").click()
+        expect(page.locator("#storage-check")).to_be_visible()
+        page.locator('[data-storage="copies"]').click()
+        expect(page.locator("#storage-list")).to_contain_text("Itens ignorados · 2")
+
     def test_storage_keeps_duplicate_results_after_folder_scan(self):
         page = self.page(viewport={"width": 420, "height": 720})
         with tempfile.TemporaryDirectory(dir=Path(self.temporary.name) / "0") as folder:
+            (Path(folder) / "storage-largest.bin").write_bytes(bytes(1024 * 1024))
             for index in range(12):
                 (Path(folder) / f"storage-copy-{index}.bin").write_bytes(b"storage fixture" * 100)
             page.locator('[data-tab="settings"]').click()
@@ -2029,6 +2052,9 @@ class LauncherTests(unittest.TestCase):
             page.locator('[data-storage="copies"]').click()
             expect(group).to_be_visible()
             expect(page.locator("#storage-list small")).to_be_visible()
+            page.locator('[data-storage="largest"]').click()
+            expect(page.locator("#storage-list code").filter(has_text="storage-largest.bin")).to_be_visible()
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
     def test_portable_storage_and_update_controls(self):
         page = self.page(viewport={"width": 420, "height": 680})

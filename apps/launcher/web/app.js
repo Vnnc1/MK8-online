@@ -3113,6 +3113,9 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
     button.setAttribute("aria-label", button.title + " · " + folder);
     button.onclick = () => action(() => api("open", { what: "storage", folder }));
   }
+  function openParent(row, path) {
+    openButton(row, path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))));
+  }
   function folderRows(parent, entries, total) {
     let offset = 0;
     function more() {
@@ -3125,7 +3128,7 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
         add(row, "strong", size(bytes));
         openButton(row, path);
         const bar = add(row, "progress");
-        bar.max = total;
+        bar.max = total || 1;
         bar.value = bytes;
         bar.setAttribute("aria-label", path);
         if (!sub.length) continue;
@@ -3156,7 +3159,8 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
     if (!duplicates) return note(list, "Execute uma busca para ver os arquivos duplicados.");
     const { revision, groups, copies, time } = duplicates;
     if (time !== completed) add(list, "small", t("Última busca de duplicados") + " · " + time.toLocaleString(i18n.language));
-    if (!groups) return note(list, "Nenhuma cópia extra encontrada.");
+    if (time !== completed && duplicates.skipped) add(list, "small", t("Itens ignorados") + " · " + duplicates.skipped);
+    if (!groups) return note(list, duplicates.skipped ? "Nenhuma cópia entre os arquivos verificados." : "Nenhuma cópia extra encontrada.");
     add(list, "strong", t("Grupos de duplicados") + " · " + groups);
     note(list, "Arquivos iguais podem ser necessários.");
     function more(parent, offset, group, render) {
@@ -3183,7 +3187,7 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
           for (const path of items) {
             const row = add(group, "div", "", "storage-path");
             add(row, "code", path);
-            openButton(row, path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))));
+            openParent(row, path);
           }
           if (offset + items.length < count) more(group, offset + items.length, start + index, renderPaths);
         }
@@ -3213,13 +3217,24 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
       folderRows(list, report.folders.filter(row => versions.has(row[1])), report.logical);
       return;
     }
-    if (!report.logical) return note(list, "Nenhum arquivo encontrado.");
+    if (view === "largest") {
+      if (!report.largest.length) return note(list, "Nenhum arquivo com conteúdo.");
+      for (const [bytes, path] of report.largest) {
+        const row = add(list, "div", "", "storage-row");
+        add(row, "code", path);
+        add(row, "strong", size(bytes));
+        openParent(row, path);
+      }
+      return;
+    }
+    if (!report.folders.length) return note(list, "Nenhum arquivo encontrado.");
     const roots = report.folders.filter(row => !rows.has(row[2]));
     folderRows(list, roots, report.logical);
 
   }
   async function scan(deep) {
     if (pending) return;
+    const progress = $("storage-progress");
     const status = $("storage-status"), cancel = $("storage-cancel");
     const job = {};
     pending = job;
@@ -3232,9 +3247,12 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
       try {
         const state = await api("storage/status", {});
         if (pending !== job) return;
-        if (state.fileSize) {
-          const percent = Math.floor(100 * state.fileBytes / state.fileSize);
-          i18n.text(status, t("Verificando arquivo") + " · " + percent + "% · " + size(state.fileBytes) + " / " + size(state.fileSize));
+        if (state.candidateBytes) {
+          progress.max = state.candidateBytes;
+          progress.value = state.processed;
+          progress.hidden = false;
+          const percent = Math.floor(100 * progress.position);
+          i18n.text(status, t("Verificando duplicados") + " · " + percent + "% · " + size(state.processed) + " / " + size(state.candidateBytes));
         } else {
           const label = state.compared ? "Arquivos comparados" : "Arquivos analisados";
           i18n.text(status, t(label) + " · " + (state.compared || state.files).toLocaleString(i18n.language)
@@ -3251,8 +3269,8 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
       report = result;
       completed = new Date();
       if (deep) {
-        const { revision, groups, copies, duplicateBytes } = report;
-        duplicates = { revision, groups, copies, duplicateBytes, time: completed };
+        const { revision, groups, copies, duplicateBytes, skipped } = report;
+        duplicates = { revision, groups, copies, duplicateBytes, skipped, time: completed };
       }
       rows = new Map();
       children = new Map();
@@ -3268,12 +3286,13 @@ window.addEventListener("languagechange", () => refresh().catch((error) => notic
       }
       updateSpace({ free: report.free, version: report.version });
       overview();
-      select(deep ? "copies" : current === "versions" ? "versions" : "folders");
+      select(deep ? "copies" : current === "copies" ? "folders" : current);
       i18n.text(status, "");
     } catch (error) {
       i18n.text(status, error.message);
     } finally {
       clearTimeout(job.timer);
+      progress.hidden = true;
       pending = null;
       cancel.hidden = true;
       $("storage-check").hidden = $("storage-deep").hidden = false;

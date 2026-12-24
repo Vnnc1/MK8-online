@@ -429,7 +429,7 @@ O botão **Info** do menu principal abre a janela local **How to Play**, com con
 
 ## Atualização, modo portátil e desinstalação
 
-**Pasta de dados.** No launcher, abra **Configurações → Armazenamento → Abrir pasta de dados**. **Analisar pastas** mostra quanto espaço cada pasta ocupa. **Buscar duplicados** compara o conteúdo sem apagar arquivos. Algumas cópias idênticas podem ser necessárias. O padrão do Windows é `%LOCALAPPDATA%\MK8-online\data`. Consulte também o [modo portátil](#atualize-sua-cópia) e o [Linux](LINUX.md#instalação).
+**Pasta de dados.** No launcher, abra **Configurações → Armazenamento → Abrir pasta de dados**. **Analisar pastas** mostra quanto espaço cada pasta ocupa. **Maiores arquivos** lista até 20 arquivos não vazios por tamanho e conta links físicos uma só vez. **Buscar duplicados** compara o conteúdo sem apagar arquivos. Algumas cópias idênticas podem ser necessárias. O padrão do Windows é `%LOCALAPPDATA%\MK8-online\data`. Consulte também o [modo portátil](#atualize-sua-cópia) e o [Linux](LINUX.md#instalação).
 
 ### Faça um backup
 

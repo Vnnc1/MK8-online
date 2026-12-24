@@ -2,7 +2,7 @@
 
 [English](../en/STATUS.md) · **Português (Brasil)** · 23/12/2026 · [Notas da versão 0.9.1](../releases/0.9.1.md)
 
-Use **Configurações → Armazenamento** para abrir a pasta de dados, explorar pastas e versões ou comparar arquivos duplicados. A análise é somente leitura. O total único conta cada arquivo com links físicos uma vez.
+Use **Configurações → Armazenamento** para abrir a pasta de dados, explorar pastas e versões ou comparar arquivos duplicados. A análise é somente leitura. A comparação reutiliza hashes de arquivos inalterados até fechar o launcher. O total único conta cada arquivo com links físicos uma vez.
 
 ## Pendências
 

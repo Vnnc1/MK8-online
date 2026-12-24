@@ -3003,6 +3003,8 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     let mut update_check: Option<std::thread::JoinHandle<()>> = None;
     #[cfg(windows)]
     let mut wii_pair: Option<std::thread::JoinHandle<()>> = None;
+    let storage_cache =
+        std::sync::Arc::new(std::sync::Mutex::new(crate::storage::Cache::default()));
     let mut storage_progress = std::sync::Arc::new(crate::storage::Progress::default());
     let mut storage_scan: Option<std::thread::JoinHandle<()>> = None;
     let mut mod_scan: Option<std::thread::JoinHandle<()>> = None;
@@ -3512,8 +3514,18 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
                 let deep = serde_json::from_str::<Value>(&body).is_ok_and(|v| v["deep"] == true);
                 storage_progress = Default::default();
                 let progress = storage_progress.clone();
+                let cache = storage_cache.clone();
                 storage_scan = Some(std::thread::spawn(move || {
-                    api_response(req, crate::storage::scan(&root, &local, deep, progress))
+                    api_response(
+                        req,
+                        crate::storage::scan(
+                            &root,
+                            &local,
+                            deep,
+                            progress,
+                            &mut cache.lock().unwrap(),
+                        ),
+                    )
                 }));
             }
             continue;

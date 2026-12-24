@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
     fs, io,
-    io::Read,
+    io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -13,7 +13,7 @@ use std::{
 };
 
 #[cfg(windows)]
-fn identity(path: &Path, _: &fs::Metadata) -> io::Result<(u64, u64)> {
+fn identity(path: &Path, _: &fs::Metadata, deep: bool) -> io::Result<(Id, Option<i128>)> {
     use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
     use windows_sys::Win32::Storage::FileSystem::{
         GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OPEN_REPARSE_POINT,
@@ -27,16 +27,42 @@ fn identity(path: &Path, _: &fs::Metadata) -> io::Result<(u64, u64)> {
     if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
         return Err(io::Error::last_os_error());
     }
+    use windows_sys::Win32::Storage::FileSystem::{
+        FileBasicInfo, GetFileInformationByHandleEx, FILE_BASIC_INFO,
+    };
+    let mut basic = FILE_BASIC_INFO::default();
+    // SAFETY: basic is the output structure for FileBasicInfo and file is still open.
+    let change = if deep
+        && unsafe {
+            GetFileInformationByHandleEx(
+                file.as_raw_handle(),
+                FileBasicInfo,
+                (&raw mut basic).cast(),
+                std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+            )
+        } != 0
+        && basic.ChangeTime != 0
+    {
+        Some(i128::from(basic.ChangeTime))
+    } else {
+        None
+    };
     Ok((
-        info.dwVolumeSerialNumber.into(),
-        (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
+        (
+            info.dwVolumeSerialNumber.into(),
+            (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
+        ),
+        change,
     ))
 }
 
 #[cfg(unix)]
-fn identity(_: &Path, meta: &fs::Metadata) -> io::Result<(u64, u64)> {
+fn identity(_: &Path, meta: &fs::Metadata, _: bool) -> io::Result<(Id, Option<i128>)> {
     use std::os::unix::fs::MetadataExt;
-    Ok((meta.dev(), meta.ino()))
+    Ok((
+        (meta.dev(), meta.ino()),
+        Some(i128::from(meta.ctime()) * 1_000_000_000 + i128::from(meta.ctime_nsec())),
+    ))
 }
 
 #[derive(Default)]
@@ -59,10 +85,25 @@ impl Progress {
     fn stopped(&self) -> bool {
         self.cancelled.load(Ordering::Relaxed)
     }
-    fn digest(&self, path: &Path, size: u64, buffer: &mut [u8]) -> io::Result<[u8; 32]> {
+    fn digest(
+        &self,
+        path: &Path,
+        size: u64,
+        buffer: &mut [u8],
+        partial: bool,
+    ) -> io::Result<[u8; 32]> {
         *self.folder.lock().unwrap() = path.parent().unwrap_or(path).to_owned();
         let mut file = fs::File::open(path)?;
         let mut hash = Sha256::new();
+        if partial {
+            let block = &mut buffer[..BLOCK];
+            file.read_exact(block)?;
+            hash.update(&*block);
+            file.seek(SeekFrom::End(-(BLOCK as i64)))?;
+            file.read_exact(block)?;
+            hash.update(block);
+            return Ok(hash.finalize().into());
+        }
         let mut total = 0;
         loop {
             if self.stopped() {
@@ -81,8 +122,68 @@ impl Progress {
         if total != size {
             return Err(io::ErrorKind::UnexpectedEof.into());
         }
-        self.compared.fetch_add(1, Ordering::Relaxed);
+
         Ok(hash.finalize().into())
+    }
+}
+
+type Id = (u64, u64);
+type Hash = [u8; 32];
+const BLOCK: usize = 16 * 1024;
+const SAMPLE_THRESHOLD: u64 = 256 * 1024;
+
+#[derive(Clone, Copy, Eq, PartialEq, Hash)]
+struct Stamp {
+    id: Id,
+    size: u64,
+    modified: std::time::SystemTime,
+    change: Option<i128>,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Digests {
+    sample: Option<Hash>,
+    full: Option<Hash>,
+}
+
+#[derive(Default)]
+pub struct Cache(HashMap<Stamp, Digests>);
+
+struct Candidate {
+    path: PathBuf,
+    stamp: Stamp,
+}
+
+impl Candidate {
+    fn hash(
+        &self,
+        progress: &Progress,
+        buffer: &mut [u8],
+        partial: bool,
+        cache: &mut Cache,
+    ) -> io::Result<Hash> {
+        let entry = cache.0.entry(self.stamp).or_default();
+        let slot = if partial {
+            &mut entry.sample
+        } else {
+            &mut entry.full
+        };
+        if let Some(hash) = *slot {
+            return Ok(hash);
+        }
+        let hash = progress.digest(&self.path, self.stamp.size, buffer, partial)?;
+        let meta = fs::symlink_metadata(&self.path)?;
+        let (id, change) = identity(&self.path, &meta, true)?;
+        if !meta.is_file()
+            || id != self.stamp.id
+            || meta.len() != self.stamp.size
+            || meta.modified()? != self.stamp.modified
+            || change != self.stamp.change
+        {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        *slot = Some(hash);
+        Ok(hash)
     }
 }
 
@@ -90,7 +191,7 @@ impl Progress {
 struct Inventory {
     progress: Arc<Progress>,
     seen: HashSet<(u64, u64)>,
-    candidates: HashMap<u64, Vec<PathBuf>>,
+    candidates: HashMap<u64, Vec<Candidate>>,
     folders: Vec<(u64, PathBuf)>,
     unique: u64,
     skipped: usize,
@@ -131,42 +232,77 @@ impl Inventory {
         }
         self.progress.files.fetch_add(1, Ordering::Relaxed);
         let size = meta.len();
-        if size > 0 && self.seen.insert(identity(path, &meta)?) {
+        if size > 0 {
+            let (id, change) = identity(path, &meta, deep)?;
+            if !self.seen.insert(id) {
+                return Ok(size);
+            }
             self.unique += size;
             if deep {
-                self.candidates
-                    .entry(size)
-                    .or_default()
-                    .push(path.to_owned());
+                self.candidates.entry(size).or_default().push(Candidate {
+                    path: path.to_owned(),
+                    stamp: Stamp {
+                        id,
+                        change,
+                        size,
+                        modified: meta.modified()?,
+                    },
+                });
             }
         }
         Ok(size)
     }
 
-    fn duplicates(&mut self) -> Vec<(u64, Vec<PathBuf>)> {
+    fn duplicates(&mut self, cache: &mut Cache) -> Vec<(u64, Vec<PathBuf>)> {
         let mut groups = Vec::new();
         let mut buffer = vec![0; 256 * 1024];
-        for (&size, paths) in &self.candidates {
-            if paths.len() < 2 {
+        let mut next = Cache::default();
+        for (&size, files) in &self.candidates {
+            if files.len() < 2 {
                 continue;
             }
-            let mut hashes = HashMap::new();
-            for path in paths {
+            let partial = size > SAMPLE_THRESHOLD;
+            let mut buckets: HashMap<Hash, Vec<&Candidate>> = HashMap::new();
+            for file in files {
                 if self.progress.stopped() {
                     return Vec::new();
                 }
-                if let Ok(hash) = self.progress.digest(path, size, &mut buffer) {
-                    hashes
-                        .entry(hash)
-                        .or_insert_with(Vec::new)
-                        .push(path.clone());
-                } else {
-                    self.skipped += 1;
+                if file.stamp.change.is_some() {
+                    if let Some(previous) = cache.0.get(&file.stamp) {
+                        next.0.insert(file.stamp, *previous);
+                    }
+                }
+                match file.hash(&self.progress, &mut buffer, partial, &mut next) {
+                    Ok(hash) => buckets.entry(hash).or_default().push(file),
+                    Err(_) => self.skipped += 1,
+                }
+                self.progress.compared.fetch_add(1, Ordering::Relaxed);
+            }
+            for bucket in buckets.into_values().filter(|v| v.len() > 1) {
+                if !partial {
+                    groups.push((
+                        size * (bucket.len() - 1) as u64,
+                        bucket.into_iter().map(|f| f.path.clone()).collect(),
+                    ));
+                    continue;
+                }
+                let mut hashes: HashMap<Hash, Vec<PathBuf>> = HashMap::new();
+                for file in bucket {
+                    if self.progress.stopped() {
+                        return Vec::new();
+                    }
+                    match file.hash(&self.progress, &mut buffer, false, &mut next) {
+                        Ok(hash) => hashes.entry(hash).or_default().push(file.path.clone()),
+                        Err(_) => self.skipped += 1,
+                    }
+                }
+                for copies in hashes.into_values().filter(|v| v.len() > 1) {
+                    groups.push((size * (copies.len() - 1) as u64, copies));
                 }
             }
-            for copies in hashes.into_values().filter(|v| v.len() > 1) {
-                groups.push((size * (copies.len() - 1) as u64, copies));
-            }
+        }
+        if !self.progress.stopped() {
+            *cache = next;
         }
         groups.sort_unstable_by_key(|item| std::cmp::Reverse(item.0));
         groups
@@ -217,6 +353,7 @@ pub fn scan(
     local: &Path,
     deep: bool,
     progress: Arc<Progress>,
+    cache: &mut Cache,
 ) -> mk8_manifest::Result<Value> {
     let roots = roots(root, local)?;
     let versions: Vec<_> = roots.iter().filter(|p| p.as_path() != local).collect();
@@ -239,7 +376,11 @@ pub fn scan(
     if progress.stopped() {
         return Ok(json!({"cancelled":true}));
     }
-    let groups = inventory.duplicates();
+    let groups = if deep {
+        inventory.duplicates(cache)
+    } else {
+        Vec::new()
+    };
     if progress.stopped() {
         return Ok(json!({"cancelled":true}));
     }
@@ -282,6 +423,56 @@ pub fn scan(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn samples_require_full_confirmation_and_edits_invalidate_cache() {
+        let dir = std::env::temp_dir().join(format!("mk8-samples-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let mut bytes = vec![1; 512 * 1024];
+        fs::write(dir.join("a"), &bytes).unwrap();
+        fs::write(dir.join("b"), &bytes).unwrap();
+        fs::write(dir.join("c"), vec![2; bytes.len()]).unwrap();
+        let mut cache = Cache::default();
+        let run = |cache: &mut Cache| scan(&dir, &dir, true, Default::default(), cache).unwrap();
+        assert_eq!(run(&mut cache)["groups"], 1);
+        assert_eq!(cache.0.values().filter(|d| d.full.is_some()).count(), 2);
+        assert_eq!(run(&mut cache)["groups"], 1);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        bytes[BLOCK + 1] = 3;
+        fs::write(dir.join("b"), &bytes).unwrap();
+        assert_eq!(run(&mut cache)["groups"], 0);
+        fs::remove_file(dir.join("a")).unwrap();
+        fs::write(dir.join("d"), &bytes).unwrap();
+        assert_eq!(run(&mut cache)["groups"], 1);
+        assert_eq!(cache.0.len(), 3);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    #[ignore = "manual release benchmark, writes 256 MiB"]
+    fn benchmark_storage() {
+        let dir = std::env::temp_dir().join(format!("mk8-bench-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        for i in 0..32u8 {
+            fs::write(dir.join(i.to_string()), vec![i.min(30); 8 << 20]).unwrap();
+        }
+        for trial in 1..=5 {
+            let mut cache = Cache::default();
+            let mut run = |label: &str, expected: u64| {
+                let start = std::time::Instant::now();
+                let report = scan(&dir, &dir, true, Default::default(), &mut cache).unwrap();
+                println!("{trial} {label} {:?}", start.elapsed());
+                assert_eq!(report["duplicateBytes"], expected);
+                assert_eq!(report["skipped"], 0);
+            };
+            run("first", 8 << 20);
+            run("repeat", 8 << 20);
+            fs::write(dir.join("31"), vec![31; 8 << 20]).unwrap();
+            run("changed", 0);
+            fs::write(dir.join("31"), vec![30; 8 << 20]).unwrap();
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     #[cfg(windows)]
     #[test]
     fn managed_versions_share_one_inventory() {
@@ -303,7 +494,14 @@ mod tests {
         fs::create_dir(&unrelated).unwrap();
         fs::write(unrelated.join("file"), b"ignored").unwrap();
         let progress = Arc::new(Progress::default());
-        let report = scan(&active, &data, true, progress.clone()).unwrap();
+        let report = scan(
+            &active,
+            &data,
+            true,
+            progress.clone(),
+            &mut Cache::default(),
+        )
+        .unwrap();
         assert_eq!(report["active"], json!(active));
         assert_eq!(report["versions"], json!([active, older]));
         assert_eq!(report["logical"], 10);
@@ -328,11 +526,14 @@ mod tests {
         fs::write(sub.join("different"), b"xyz").unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink(&dir, sub.join("loop")).unwrap();
-        let quick = scan(&dir, &dir, false, Default::default()).unwrap();
-        let deep = scan(&dir, &dir, true, Default::default()).unwrap();
+        let quick = scan(&dir, &dir, false, Default::default(), &mut Cache::default()).unwrap();
+        let deep = scan(&dir, &dir, true, Default::default(), &mut Cache::default()).unwrap();
         let progress = Arc::new(Progress::default());
         progress.cancel();
-        assert_eq!(scan(&dir, &dir, true, progress).unwrap()["cancelled"], true);
+        assert_eq!(
+            scan(&dir, &dir, true, progress, &mut Cache::default()).unwrap()["cancelled"],
+            true
+        );
         assert!(checked_folder(&dir, &dir, &sub).is_ok());
         assert!(checked_folder(&dir, &dir, &dir.join("..")).is_err());
         assert!(checked_folder(&dir, &dir, dir.parent().unwrap()).is_err());

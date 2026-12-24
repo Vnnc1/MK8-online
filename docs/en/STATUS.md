@@ -2,6 +2,8 @@
 
 **English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-23 · [0.9.1 release notes](../releases/0.9.1.md)
 
+Use **Support → Storage usage** to rank folders or check for duplicate files. The scan is read-only and counts hard-linked files once in the unique total.
+
 ## Open items
 
 - **The first lap stutters.** Preparing water effects for the first time can pause Dolphin Shoals for 2–5 seconds. Try the course again. If it still runs slowly, try the [Medium preset](GUIDE.md#graphics) and note game speed and per-player FPS.

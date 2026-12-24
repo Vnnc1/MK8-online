@@ -2,6 +2,8 @@
 
 [English](../en/STATUS.md) · **Português (Brasil)** · 23/12/2026 · [Notas da versão 0.9.1](../releases/0.9.1.md)
 
+Use **Suporte → Uso de espaço** para listar as maiores pastas ou buscar arquivos duplicados. A análise é somente leitura e conta cada arquivo com links físicos uma vez no total sem repetições.
+
 ## Pendências
 
 - **A corrida engasga na primeira volta.** O jogo pode parar por 2 a 5 segundos ao preparar os efeitos de água de Dolphin Shoals pela primeira vez. Repita a pista. Se a lentidão continuar, experimente o perfil [Médio](GUIDE.md#gráficos) e anote a velocidade do jogo e os FPS por jogador.

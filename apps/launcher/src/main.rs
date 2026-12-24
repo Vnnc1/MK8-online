@@ -43,6 +43,7 @@ mod server;
 mod server_latency;
 mod setup;
 mod startup;
+mod storage;
 mod title_art;
 mod update;
 mod vulkan;

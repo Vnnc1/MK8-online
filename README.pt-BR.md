@@ -56,6 +56,7 @@ Se o launcher pedir, escolha **Instalar → Atualizar a build** antes de jogar. 
 
 - Placa de vídeo e driver compatíveis com **Vulkan 1.3 ou superior**. No Windows, também é preciso ter o WebView2.
 - Cerca de **28 GiB livres**, além do espaço para ferramentas e cache.
+  - Use **Suporte → Uso de espaço** para listar as maiores pastas ou buscar arquivos duplicados. A análise é somente leitura e conta cada arquivo com links físicos uma vez no total sem repetições.
 - Acesso à internet para os downloads iniciais.
 
 ### Compilar o jogo

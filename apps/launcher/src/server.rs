@@ -2996,6 +2996,7 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     let mut update_check: Option<std::thread::JoinHandle<()>> = None;
     #[cfg(windows)]
     let mut wii_pair: Option<std::thread::JoinHandle<()>> = None;
+    let mut storage_scan: Option<std::thread::JoinHandle<()>> = None;
     let mut mod_scan: Option<std::thread::JoinHandle<()>> = None;
     let mut gamebanana = crate::gamebanana::Browser::default();
     loop {
@@ -3473,6 +3474,18 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
                             .map(Value::from)
                             .map_err(String::from),
                     );
+                }));
+            }
+            continue;
+        }
+        if method == Method::Post && path == "/api/storage" {
+            if storage_scan.as_ref().is_some_and(|job| !job.is_finished()) {
+                api_response(req, Err("Análise em andamento.".into()));
+            } else {
+                let (root, local) = (app.root.clone(), app.local.clone());
+                let deep = serde_json::from_str::<Value>(&body).is_ok_and(|v| v["deep"] == true);
+                storage_scan = Some(std::thread::spawn(move || {
+                    api_response(req, crate::storage::scan(&root, &local, deep))
                 }));
             }
             continue;

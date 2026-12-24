@@ -56,6 +56,7 @@ If prompted, choose **Install → Update build** before playing. The launcher re
 
 - A GPU and driver that support **Vulkan 1.3 or newer**. Windows also needs WebView2.
 - About **28 GiB of free space**, plus room for tools and caches.
+  - Use **Support → Storage usage** to rank folders or check for duplicate files. The scan is read-only and counts hard-linked files once in the unique total.
 - Internet access for the initial downloads.
 
 ### Build the game

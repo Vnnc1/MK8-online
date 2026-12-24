@@ -1,5 +1,9 @@
 # Technical log — Launcher, installation and tools
 
+## Storage usage
+
+The launcher scans its data directory and, on managed Windows installs, recognized sibling payloads. Folder sizes include descendants and every path. The overall file size counts each volume and file ID pair once. Neither measure represents allocated blocks. The optional background comparison hashes nonempty, same-size files with SHA-256 after excluding hard links. Results show up to 50 folders and 50 groups with ten sample paths each. Links to other paths, reparse points, inaccessible entries and paths beyond 128 levels are skipped. A scan during an update can be incomplete.
+
 ## 0.9.1 package checks
 
 The 0.9.1 candidate includes the fixes through #473 and the [verified DLC import change](ctgp-dlc.md). The [reporter on #455](https://github.com/Vnnc1/MK8-online/issues/455) confirmed that the existing switch worked. A new import now enables the pass. An update alone preserves the previous choice.

@@ -3024,3 +3024,70 @@ async function onlineAtStartup() {
 })();
 
 window.addEventListener("languagechange", () => refresh().catch((error) => notice(error.message, true)));
+
+// Storage scans run independently of the launcher's regular status polling.
+function renderStorage(report, deep) {
+  const results = $("storage-results");
+  results.replaceChildren();
+  function add(parent, tag, text) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+  function size(bytes) {
+    const unit = Math.min(4, Math.floor(Math.log2(bytes || 1) / 10));
+    return (bytes / 1024 ** unit).toLocaleString(i18n.language, { maximumFractionDigits: 2 })
+      + " " + ["B", "KiB", "MiB", "GiB", "TiB"][unit];
+  }
+  function metric(label, value) {
+    const row = add(results, "div", "");
+    row.className = "storage-row";
+    add(row, "span", i18n.t(label));
+    add(row, "strong", value);
+  }
+  metric("Tamanho sem contar links repetidos", size(report.unique));
+  metric("Total por caminho", size(report.logical));
+  if (report.skipped) metric("Itens ignorados", report.skipped);
+  if (deep) {
+    metric("Conteúdo duplicado", size(report.duplicateBytes));
+    metric("Grupos de duplicados", report.groups);
+    if (report.groups) {
+      add(results, "p", i18n.t("Até 50 grupos por tamanho das cópias extras, com até 10 caminhos por grupo. Arquivos iguais podem ser necessários.")).className = "fine";
+      for (const [bytes, count, paths] of report.copies) {
+        const group = add(results, "details", "");
+        add(group, "summary", size(bytes) + " · " + count + " × " + paths[0].split(/[\\/]/).pop());
+        for (const path of paths) add(group, "code", path);
+      }
+    }
+  }
+  add(results, "h3", i18n.t("Maiores pastas"));
+  add(results, "p", i18n.t("Os tamanhos incluem subpastas e links físicos. Não some as linhas. O espaço ocupado em disco pode variar.")).className = "fine";
+  for (const [bytes, path] of report.folders) {
+    const row = add(results, "div", "");
+    row.className = "storage-row";
+    add(row, "code", path);
+    add(row, "strong", size(bytes));
+    const bar = add(results, "progress", "");
+    bar.max = report.logical;
+    bar.value = bytes;
+    bar.setAttribute("aria-label", path);
+  }
+}
+
+async function scanStorage(deep) {
+  const status = $("storage-status");
+  $("storage-deep").disabled = $("storage-check").disabled = true;
+  $("storage-results").replaceChildren();
+  i18n.text(status, deep ? "Comparando arquivos…" : "Analisando pastas…");
+  try {
+    renderStorage(await api("storage", { deep }), deep);
+    i18n.text(status, "");
+  } catch (error) {
+    i18n.text(status, error.message);
+  } finally {
+    $("storage-deep").disabled = $("storage-check").disabled = false;
+  }
+}
+$("storage-check").onclick = () => scanStorage(false);
+$("storage-deep").onclick = () => scanStorage(true);

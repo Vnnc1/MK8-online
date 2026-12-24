@@ -992,6 +992,17 @@
             <h2>Pasta de dados</h2>
             <button id="open-data" class="ghost" hidden>Abrir pasta de dados</button>
           </div>
+          <details class="drawer" id="storage">
+            <summary>Uso de espaço</summary>
+            <p class="fine">Analise os dados do launcher e as versões reconhecidas no Windows. Nenhum arquivo será apagado.</p>
+            <div class="row">
+              <button id="storage-check">Analisar pastas</button>
+              <button class="ghost" id="storage-deep">Buscar duplicados</button>
+            </div>
+            <p class="fine">A busca compara o conteúdo de arquivos do mesmo tamanho e pode levar vários minutos.</p>
+            <p role="status" id="storage-status"></p>
+            <div id="storage-results"></div>
+          </details>
           <details class="drawer">
             <summary>Log do jogo</summary>
             <pre id="game-log" aria-label="Log do jogo">Nenhum teste iniciado.</pre>

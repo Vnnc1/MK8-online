@@ -1,5 +1,9 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Uso de espaço
+
+O launcher analisa sua pasta de dados e, nas instalações gerenciadas do Windows, as pastas de versões reconhecidas no mesmo diretório. O tamanho das pastas inclui subpastas e todos os caminhos. O total sem repetições conta cada par de volume e identificador de arquivo uma vez. As medidas não representam blocos alocados. A comparação opcional em segundo plano calcula SHA-256 de arquivos não vazios de mesmo tamanho após excluir links físicos repetidos. São exibidas até 50 pastas e 50 grupos com dez caminhos de exemplo cada. A análise ignora links simbólicos, pontos de nova análise, entradas inacessíveis e caminhos além de 128 níveis. Uma atualização simultânea pode afetar o resultado.
+
 ## Verificações dos pacotes da 0.9.1
 
 A candidata à versão 0.9.1 reúne as correções até a #473 e a [mudança na importação verificada do DLC](ctgp-dlc.md). Quem abriu a [#455](https://github.com/Vnnc1/MK8-online/issues/455) confirmou que o interruptor já funcionava. Uma nova importação agora ativa o pacote. A atualização por si só preserva a escolha anterior.

@@ -2,7 +2,7 @@
 .config-modular { gap: 1rem; }
 .config-modular #settings-hint { font-size: .78rem; margin-top: .4rem; }
 .config-modules, .config-module-panel { width: min(100%, 64rem); margin-inline: auto; }
-.config-modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.config-modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .config-subnav { display: flex; margin-bottom: 1.1rem; }
 .config-subnav button { flex: 1; }
 @media (max-width: 32rem) {
@@ -238,15 +238,47 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
   .support-share { border-inline-start: 1px solid var(--line); padding-inline-start: 1.5rem; }
 }
 
-#storage .row { display: flex; flex-wrap: wrap; gap: .6rem; }
-#storage-results { overflow-wrap: anywhere; }
-#storage-results code { display: block; font-size: .85rem; }
-#storage-results details { padding: .4rem 0; }
-#storage-results h3 { margin-top: 1.2rem; }
-.storage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem 1rem; padding: .45rem 0; }
+#config-panel-storage { padding-block: 1rem; overflow-wrap: anywhere; }
+.storage-tools, .storage-switch, .storage-legend, .storage-path {
+  display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+}
+#open-data { margin-inline-start: auto; }
+.storage-tools button, .storage-switch button { font-size: .9rem; padding: .45rem .8rem; min-height: 2.25rem; }
+.storage-cards { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .45rem 1rem; margin-block: 1rem .5rem; }
+.storage-cards > div { display: flex; align-items: baseline; gap: .5rem; }
+.storage-cards span, .storage-legend, .storage-info { font-size: .8rem; }
+.storage-cards strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.storage-info { margin-top: .7rem; }
+.storage-info summary { cursor: pointer; }
+#storage-time { float: right; }
+.storage-bar { display: flex; height: .45rem; gap: 2px; overflow: hidden; border-radius: var(--control-radius); margin-block: .8rem .45rem; }
+.storage-legend span::before { content: ""; display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-inline-end: .35rem; }
+.storage-bar span, .storage-legend span::before { background: var(--accent); }
+.storage-bar span:nth-child(2), .storage-legend span:nth-child(2)::before { background: #27ae91; }
+.storage-bar span:nth-child(3), .storage-legend span:nth-child(3)::before { background: #d89c3f; }
+.storage-bar span:nth-child(4), .storage-legend span:nth-child(4)::before { background: #9083d9; }
+#storage-status { font-size: .9rem; }
+#storage-status:empty { display: none; }
+.storage-switch { margin-block: 1rem; border-bottom: 1px solid var(--line); gap: 0; }
+.storage-switch button { border: 0; border-radius: 0; background: transparent; }
+.storage-switch [aria-pressed=true] { box-shadow: inset 0 -2px var(--accent); color: var(--accent); }
+.storage-path { flex-wrap: nowrap; justify-content: space-between; padding: .4rem; font-size: .85rem; }
+#storage-list details { padding: .85rem 0; border-bottom: 1px solid var(--line); }
+#storage-list summary { cursor: pointer; }
+.storage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .2rem .65rem; padding: .55rem 0; }
 .storage-row strong { font-variant-numeric: tabular-nums; }
 .storage-row progress { grid-column: 1 / -1; width: 100%; height: .35rem; accent-color: var(--accent); }
-
+.storage-nested { margin-inline-start: min(2vw, 1.1rem); padding-inline-start: .6rem; border-left: 1px solid var(--line); }
+.storage-row .storage-name { text-align: start; padding: .2rem 0; background: none; border: 0; color: inherit; white-space: normal; justify-content: start; }
+.storage-name[aria-expanded]::before { content: "▸ "; }
+.storage-name[aria-expanded=true]::before { content: "▾ "; }
+#storage-list .storage-open { background: none; border: 0; padding: .15rem .55rem; min-height: 1.8rem; }
+@media (max-width: 750px) {
+  .storage-cards { gap: .3rem; }
+  .storage-cards > div { display: grid; gap: .1rem; }
+  .storage-switch button { padding-inline: .25rem; }
+  #open-data { margin-inline-start: 0; }
+}
 #storage-status:has(+ #storage-results[aria-busy="true"])::before {
   content: "";
   display: inline-block;

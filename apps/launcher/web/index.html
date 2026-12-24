@@ -308,6 +308,7 @@
             </div>
           </div>
 
+          <button id="storage-warning" class="ghost" hidden>Espaço livre abaixo do recomendado. Ver armazenamento</button>
           <ol class="stepper" aria-label="Etapas">
             <li id="stage-tools" data-state="pending" data-step="step-tools"><b>1</b><span>Ferramentas<em id="tools-state">Pendente</em></span></li>
             <li id="stage-files" data-state="pending" data-step="step-files"><b>2</b><span>Arquivos do jogo<em id="files-state">Pendente</em></span></li>
@@ -496,6 +497,31 @@
             <button type="button" class="tab ghost" data-tab="fsr" aria-selected="false" hidden>FSR</button>
           </div>
           <p id="settings-hint" class="hint">As alterações valem ao iniciar o jogo. Feche o jogo para salvar.</p>
+          <section id="config-panel-storage" class="config-module-panel" aria-labelledby="config-tab-storage" role="tabpanel" hidden>
+            <div class="storage-tools">
+              <button id="storage-check" class="primary">Analisar pastas</button>
+              <button id="storage-deep" class="ghost">Buscar duplicados</button>
+              <button id="storage-cancel" class="ghost" hidden>Cancelar</button>
+              <button id="open-data" class="ghost" hidden>Abrir pasta de dados</button>
+            </div>
+            <div id="storage-summary"></div>
+            <details class="storage-info fine">
+              <summary><span>Sobre a análise</span><span id="storage-time"></span></summary>
+              <p>Esta análise é somente leitura. A comparação pode levar vários minutos.</p>
+              <p>Os links físicos contam uma vez no total único. O espaço em disco pode variar.</p>
+              <p>As pastas incluem subpastas e links físicos. Expanda uma pasta para ver os detalhes.</p>
+              <p id="storage-total"></p>
+            </details>
+            <p role="status" id="storage-status"></p>
+            <div id="storage-results">
+              <div class="storage-switch" role="group" aria-label="Armazenamento">
+                <button class="ghost" data-storage="folders" aria-pressed="true">Pastas</button>
+                <button class="ghost" data-storage="versions" aria-pressed="false">Versões</button>
+                <button class="ghost" data-storage="copies" aria-pressed="false">Duplicados</button>
+              </div>
+              <div id="storage-list"></div>
+            </div>
+          </section>
           <form id="game-settings">
             <fieldset id="settings-fields" disabled><div id="settings-groups"></div></fieldset>
           </form>
@@ -988,21 +1014,6 @@
               <p id="debug-scope" class="fine"></p>
             </div>
           </div>
-          <div class="card statusbar">
-            <h2>Pasta de dados</h2>
-            <button id="open-data" class="ghost" hidden>Abrir pasta de dados</button>
-          </div>
-          <details class="drawer" id="storage">
-            <summary>Uso de espaço</summary>
-            <p class="fine">Analise os dados do launcher e as versões reconhecidas no Windows. Nenhum arquivo será apagado.</p>
-            <div class="row">
-              <button id="storage-check">Analisar pastas</button>
-              <button class="ghost" id="storage-deep">Buscar duplicados</button>
-            </div>
-            <p class="fine">A busca compara o conteúdo de arquivos do mesmo tamanho e pode levar vários minutos.</p>
-            <p role="status" id="storage-status"></p>
-            <div id="storage-results"></div>
-          </details>
           <details class="drawer">
             <summary>Log do jogo</summary>
             <pre id="game-log" aria-label="Log do jogo">Nenhum teste iniciado.</pre>

@@ -2,7 +2,7 @@
 
 **English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-23 · [0.9.1 release notes](../releases/0.9.1.md)
 
-Use **Support → Storage usage** to rank folders or check for duplicate files. The scan is read-only and counts hard-linked files once in the unique total.
+Use **Settings → Storage** to open the data folder, explore folders and versions, or compare duplicate files. Scans are read-only. The unique total counts hard-linked files once.
 
 ## Open items
 

@@ -162,11 +162,13 @@ async function saveGameFileConfig() {
   return result;
 }
 // After a launcher update the game must be rebuilt before it can be used: only these tabs stay open meanwhile.
-const OUTDATED_BUILD_TABS = new Set(["install", "support"]);
+const OUTDATED_BUILD_TABS = new Set(["install", "support", "settings"]);
 let buildOutdated = false;
 function setBuildOutdated(outdated) {
   if (outdated === buildOutdated) return;
   buildOutdated = outdated;
+  $("config-tab-video").disabled = $("config-tab-launcher").disabled = outdated;
+  if (outdated) $("config-tab-storage").click();
   document.querySelectorAll("[data-tab]").forEach((button) => {
     const blocked = outdated && !OUTDATED_BUILD_TABS.has(button.dataset.tab);
     button.disabled = blocked;
@@ -192,7 +194,7 @@ function showTab(name) {
     playBanner.classList.remove("revealing");
   }
   window.dispatchEvent(new CustomEvent('launchertabchange', {detail:name}));
-  if (name === "settings") return Promise.all([loadGameSettings(), loadGraphics()])
+  if (name === "settings" && !buildOutdated) return Promise.all([loadGameSettings(), loadGraphics()])
     .catch((error) => notice(error.message, true));
 }
 document.querySelectorAll("#play .play-shortcuts button").forEach(button => {
@@ -3025,71 +3027,236 @@ async function onlineAtStartup() {
 
 window.addEventListener("languagechange", () => refresh().catch((error) => notice(error.message, true)));
 
-// Storage scans run independently of the launcher's regular status polling.
-function renderStorage(report, deep) {
-  const results = $("storage-results");
-  results.replaceChildren();
-  function add(parent, tag, text) {
-    const element = document.createElement(tag);
-    element.textContent = text;
-    parent.append(element);
-    return element;
-  }
+// Keep the last completed inventory while navigating or cancelling a new scan.
+(() => {
+  let report, completed, space, current = "folders", pending, threshold = 30;
+  let children = new Map(), rows = new Map();
+  const list = $("storage-list"), summary = $("storage-summary");
+  const t = key => i18n.t(key);
+  const basename = path => path.split(/[\\/]/).pop();
+  const names = {
+    "game-data": "Dados do jogo", imports: "Importações", builds: "Compilações",
+    "native-tools": "Ferramentas", "shader-cache": "Cache de shaders", updates: "Atualizações",
+  };
   function size(bytes) {
-    const unit = Math.min(4, Math.floor(Math.log2(bytes || 1) / 10));
+    if (bytes == null) return "—";
+    const unit = Math.max(0, Math.min(4, Math.floor(Math.log2(bytes || 1) / 10)));
     return (bytes / 1024 ** unit).toLocaleString(i18n.language, { maximumFractionDigits: 2 })
       + " " + ["B", "KiB", "MiB", "GiB", "TiB"][unit];
   }
-  function metric(label, value) {
-    const row = add(results, "div", "");
-    row.className = "storage-row";
-    add(row, "span", i18n.t(label));
-    add(row, "strong", value);
+  function add(parent, tag, text = "", style = "") {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    if (style) el.className = style;
+    parent.append(el);
+    return el;
   }
-  metric("Tamanho sem contar links repetidos", size(report.unique));
-  metric("Total por caminho", size(report.logical));
-  if (report.skipped) metric("Itens ignorados", report.skipped);
-  if (deep) {
-    metric("Conteúdo duplicado", size(report.duplicateBytes));
-    metric("Grupos de duplicados", report.groups);
-    if (report.groups) {
-      add(results, "p", i18n.t("Até 50 grupos por tamanho das cópias extras, com até 10 caminhos por grupo. Arquivos iguais podem ser necessários.")).className = "fine";
-      for (const [bytes, count, paths] of report.copies) {
-        const group = add(results, "details", "");
-        add(group, "summary", size(bytes) + " · " + count + " × " + paths[0].split(/[\\/]/).pop());
-        for (const path of paths) add(group, "code", path);
-      }
+  function note(parent, key) {
+    return add(parent, "p", t(key), "fine");
+  }
+  function updateSpace(value) {
+    space = value;
+    $("storage-warning").hidden = value.free == null || value.free >= threshold;
+  }
+  async function refreshSpace() {
+    try {
+      updateSpace(await api("storage/space", {}));
+      overview();
+    } catch { /* A scan also reports available space. */ }
+  }
+  function overview() {
+    summary.replaceChildren();
+    const cards = add(summary, "div", "", "storage-cards");
+    for (const [key, bytes] of [
+      ["Tamanho único", report?.unique],
+      ["Cópias extras", report?.deep ? report.duplicateBytes : null],
+      ["Espaço livre", space?.free == null ? null : space.free * 2 ** 30],
+    ]) {
+      const card = add(cards, "div");
+      add(card, "span", t(key));
+      add(card, "strong", size(bytes));
+    }
+    if (!report) return;
+    $("storage-time").textContent = t("Última análise") + " · " + completed.toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" });
+    $("storage-time").title = completed.toLocaleString(i18n.language);
+    $("storage-total").textContent = t("Espaço por caminho") + " · " + size(report.logical);
+    if (report.skipped) add(summary, "small", t("Itens ignorados") + " · " + report.skipped);
+    if (!report.logical) return;
+    const bar = add(summary, "div", "", "storage-bar");
+    const legend = add(summary, "div", "", "storage-legend");
+    const parts = report.folders.filter(row => row[2] === report.local ||
+      (!rows.has(row[2]) && row[1] !== report.local)).slice(0, 3);
+    const other = report.logical - parts.reduce((sum, row) => sum + row[0], 0);
+    if (other) parts.push([other, null]);
+    for (const [bytes, path] of parts) {
+      const label = (path ? folderName(path) : t("Outros arquivos")) + " · " + size(bytes);
+      const segment = add(bar, "span");
+      segment.style.width = (100 * bytes / report.logical) + "%";
+      segment.title = label;
+      add(legend, "span", label);
     }
   }
-  add(results, "h3", i18n.t("Maiores pastas"));
-  add(results, "p", i18n.t("Os tamanhos incluem subpastas e links físicos. Não some as linhas. O espaço ocupado em disco pode variar.")).className = "fine";
-  for (const [bytes, path] of report.folders) {
-    const row = add(results, "div", "");
-    row.className = "storage-row";
-    add(row, "code", path);
-    add(row, "strong", size(bytes));
-    const bar = add(results, "progress", "");
-    bar.max = report.logical;
-    bar.value = bytes;
-    bar.setAttribute("aria-label", path);
+  function folderName(path) {
+    if (path === report.local) return t("Pasta de dados");
+    if (path === report.active) return t("Versão ativa") + " · " + report.version;
+    const name = basename(path);
+    return Object.hasOwn(names, name) ? t(names[name]) : name;
   }
-}
-
-async function scanStorage(deep) {
-  const status = $("storage-status");
-  $("storage-deep").disabled = $("storage-check").disabled = true;
-  $("storage-results").setAttribute("aria-busy", "true");
-  $("storage-results").replaceChildren();
-  i18n.text(status, deep ? "Comparando arquivos…" : "Analisando pastas…");
-  try {
-    renderStorage(await api("storage", { deep }), deep);
-    i18n.text(status, "");
-  } catch (error) {
-    i18n.text(status, error.message);
-  } finally {
-    $("storage-results").removeAttribute("aria-busy");
-    $("storage-deep").disabled = $("storage-check").disabled = false;
+  function openButton(parent, folder) {
+    if ($("open-data").hidden) return;
+    const button = add(parent, "button", "↗", "ghost storage-open");
+    button.title = t("Abrir pasta");
+    button.setAttribute("aria-label", button.title + " · " + folder);
+    button.onclick = () => action(() => api("open", { what: "storage", folder }));
   }
-}
-$("storage-check").onclick = () => scanStorage(false);
-$("storage-deep").onclick = () => scanStorage(true);
+  function folderRows(parent, entries, total) {
+    let offset = 0;
+    function more() {
+      for (const [bytes, path] of entries.slice(offset, offset + 50)) {
+        const sub = children.get(path) || [];
+        const block = add(parent, "div", "", "storage-folder");
+        const row = add(block, "div", "", "storage-row");
+        const name = add(row, sub.length ? "button" : "span", folderName(path), "storage-name");
+        name.title = path;
+        add(row, "strong", size(bytes));
+        openButton(row, path);
+        const bar = add(row, "progress");
+        bar.max = total;
+        bar.value = bytes;
+        bar.setAttribute("aria-label", path);
+        if (!sub.length) continue;
+        const nested = add(block, "div", "", "storage-nested");
+        nested.hidden = true;
+        name.setAttribute("aria-expanded", "false");
+        name.onclick = () => {
+          nested.hidden = !nested.hidden;
+          name.setAttribute("aria-expanded", String(!nested.hidden));
+          if (nested.childElementCount) return;
+          folderRows(nested, sub, bytes);
+          const direct = bytes - sub.reduce((sum, child) => sum + child[0], 0);
+          if (direct) add(nested, "p", t("Arquivos nesta pasta") + " · " + size(direct), "fine");
+        };
+      }
+      offset += 50;
+      if (offset < entries.length) {
+        const next = add(parent, "button", t("Ver mais"), "ghost");
+        next.onclick = () => { next.remove(); more(); };
+      }
+    }
+    more();
+  }
+  function select(view) {
+    current = view;
+    for (const button of document.querySelectorAll("[data-storage]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.storage === view));
+    }
+    list.replaceChildren();
+    if (view === "copies") {
+      if (!report?.deep) {
+        add(list, "button", t("Buscar duplicados"), "ghost").onclick = () => $("storage-deep").click();
+        return;
+      }
+      if (!report.groups) return note(list, "Nenhuma cópia extra encontrada.");
+      add(list, "strong", t("Grupos de duplicados") + " · " + report.groups);
+      note(list, "Até 50 grupos por tamanho das cópias extras, com até 10 caminhos por grupo. Arquivos iguais podem ser necessários.");
+      for (const [bytes, count, paths] of report.copies) {
+        const group = add(list, "details");
+        add(group, "summary", size(bytes) + " · " + count + " × " + basename(paths[0]));
+        for (const path of paths) {
+          const row = add(group, "div", "", "storage-path");
+          add(row, "code", path);
+          openButton(row, path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))));
+        }
+      }
+      return;
+    }
+    if (view === "versions") {
+      add(list, "strong", t("Versão ativa") + " · " + (report?.version || space?.version || "—"));
+      if (report && !report.versions.length) return note(list, "A pasta desta versão não foi identificada. O tamanho inclui apenas os dados analisados.");
+    }
+    if (!report) return note(list, "Analisar pastas para ver o uso por pasta e versão.");
+    if (view === "versions") {
+      note(list, "Versões antigas sem número de versão são identificadas pela pasta.");
+      const versions = new Set(report.versions);
+      folderRows(list, report.folders.filter(row => versions.has(row[1])), report.logical);
+      return;
+    }
+    if (!report.logical) return note(list, "Nenhum arquivo encontrado.");
+    const roots = report.folders.filter(row => !rows.has(row[2]));
+    folderRows(list, roots, report.logical);
+    list.querySelector(".storage-name[aria-expanded]")?.click();
+  }
+  async function scan(deep) {
+    if (pending) return;
+    const status = $("storage-status"), cancel = $("storage-cancel");
+    const job = {};
+    pending = job;
+    $("storage-deep").disabled = $("storage-check").disabled = true;
+    $("storage-deep").hidden = $("storage-check").hidden = true;
+    cancel.hidden = cancel.disabled = false;
+    $("storage-results").setAttribute("aria-busy", "true");
+    i18n.text(status, "Analisando pastas…");
+    async function poll() {
+      try {
+        const state = await api("storage/status", {});
+        if (pending !== job) return;
+        const label = state.compared ? "Arquivos comparados" : "Arquivos analisados";
+        i18n.text(status, t(label) + " · " + (state.compared || state.files).toLocaleString(i18n.language)
+          + "  " + state.folder);
+      } catch { /* The scan request delivers its own errors. */ }
+      if (pending === job) job.timer = setTimeout(poll, 400);
+    }
+    job.timer = setTimeout(poll, 250);
+    try {
+      const result = await api("storage", { deep });
+      if (result.cancelled) return i18n.text(status, "Análise cancelada.");
+      report = result;
+      report.deep = deep;
+      completed = new Date();
+      rows = new Map();
+      children = new Map();
+      for (const row of report.folders) {
+        rows.set(row[1], row);
+        if (!children.has(row[2])) children.set(row[2], []);
+        children.get(row[2]).push(row);
+      }
+      updateSpace({ free: report.free, version: report.version });
+      overview();
+      select(deep ? "copies" : current === "versions" ? "versions" : "folders");
+      i18n.text(status, "");
+    } catch (error) {
+      i18n.text(status, error.message);
+    } finally {
+      clearTimeout(job.timer);
+      pending = null;
+      cancel.hidden = true;
+      $("storage-check").hidden = $("storage-deep").hidden = false;
+      $("storage-results").removeAttribute("aria-busy");
+      $("storage-deep").disabled = $("storage-check").disabled = false;
+    }
+  }
+  $("storage-cancel").onclick = async () => {
+    $("storage-cancel").disabled = true;
+    try { await api("storage/cancel", {}); }
+    catch (error) { $("storage-cancel").disabled = false; notice(error.message, true); }
+  };
+  $("storage-check").onclick = () => scan(false);
+  $("storage-deep").onclick = () => scan(true);
+  for (const button of document.querySelectorAll("[data-storage]")) {
+    button.onclick = () => select(button.dataset.storage);
+  }
+  $("storage-warning").onclick = () => {
+    showTab("settings");
+    $("config-tab-storage").click();
+    $("config-tab-storage").focus();
+  };
+  window.addEventListener("installationstatus", ({ detail }) => {
+    threshold = detail.installed || detail.candidate ? 4 : 30;
+    if (space) updateSpace(space);
+  });
+  window.addEventListener("launchertabchange", ({ detail }) => {
+    if (detail === "install" || detail === "settings") refreshSpace();
+  });
+  window.addEventListener("languagechange", () => { overview(); select(current); });
+  i18n.ready.then(() => { overview(); select(current); refreshSpace(); });
+})();

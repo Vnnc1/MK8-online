@@ -2673,6 +2673,11 @@ impl App {
                     Some("reports") => report::folder(&self.local),
                     Some("logs") => self.local.join("logs"),
                     Some("data") => self.local.clone(),
+                    Some("storage") => crate::storage::checked_folder(
+                        &self.root,
+                        &self.local,
+                        std::path::Path::new(value["folder"].as_str().unwrap_or_default()),
+                    )?,
                     Some("saves") => self.local.join("user-no-mii"),
                     Some("save-backups") => self.local.join("save-backups"),
                     Some("mods") => crate::romfs_mods::folder(&self.local),
@@ -2691,7 +2696,9 @@ impl App {
                 if self.window.is_none() {
                     return Err("Disponível apenas na janela do Launcher.".into());
                 }
-                fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+                if value["what"] != "storage" {
+                    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+                }
                 // Explorer can open Documents instead when the argument contains slash-separated joins.
                 #[cfg(windows)]
                 let folder = crate::canonical(&folder).map_err(|e| e.to_string())?;
@@ -2996,6 +3003,7 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
     let mut update_check: Option<std::thread::JoinHandle<()>> = None;
     #[cfg(windows)]
     let mut wii_pair: Option<std::thread::JoinHandle<()>> = None;
+    let mut storage_progress = std::sync::Arc::new(crate::storage::Progress::default());
     let mut storage_scan: Option<std::thread::JoinHandle<()>> = None;
     let mut mod_scan: Option<std::thread::JoinHandle<()>> = None;
     let mut gamebanana = crate::gamebanana::Browser::default();
@@ -3478,14 +3486,34 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
             }
             continue;
         }
+        if method == Method::Post && path == "/api/storage/status" {
+            api_response(req, Ok(storage_progress.status()));
+            continue;
+        }
+        if method == Method::Post && path == "/api/storage/cancel" {
+            storage_progress.cancel();
+            api_response(req, Ok(Value::Null));
+            continue;
+        }
+        if method == Method::Post && path == "/api/storage/space" {
+            api_response(
+                req,
+                Ok(
+                    json!({"free":crate::installer::free_gib(&app.local),"version":env!("MK8_LAUNCHER_VERSION")}),
+                ),
+            );
+            continue;
+        }
         if method == Method::Post && path == "/api/storage" {
             if storage_scan.as_ref().is_some_and(|job| !job.is_finished()) {
                 api_response(req, Err("Análise em andamento.".into()));
             } else {
                 let (root, local) = (app.root.clone(), app.local.clone());
                 let deep = serde_json::from_str::<Value>(&body).is_ok_and(|v| v["deep"] == true);
+                storage_progress = Default::default();
+                let progress = storage_progress.clone();
                 storage_scan = Some(std::thread::spawn(move || {
-                    api_response(req, crate::storage::scan(&root, &local, deep))
+                    api_response(req, crate::storage::scan(&root, &local, deep, progress))
                 }));
             }
             continue;

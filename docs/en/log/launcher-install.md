@@ -2,7 +2,7 @@
 
 ## Storage usage
 
-The launcher scans its data directory and, on managed Windows installs, recognized sibling payloads. Folder sizes include descendants and every path. The overall file size counts each volume and file ID pair once. Neither measure represents allocated blocks. The optional background comparison hashes nonempty, same-size files with SHA-256 after excluding hard links. Results show up to 50 folders and 50 groups with ten sample paths each. Links to other paths, reparse points, inaccessible entries and paths beyond 128 levels are skipped. A scan during an update can be incomplete.
+The launcher scans its data directory and, on managed Windows installs, recognized sibling payloads. Folder sizes include descendants and every path. The overall file size counts each volume and file ID pair once. Neither measure represents allocated blocks. The optional background comparison hashes nonempty, same-size files with SHA-256 after excluding hard links. Settings → Storage lists folders in batches of 50 per level and shows up to 50 duplicate groups with ten sample paths each. The active launcher reports its version. Older Windows installations use folder IDs when release metadata is unavailable. Cancelling keeps the last completed scan in memory. Install links to Storage below 30 GiB for initial setup or 4 GiB with an existing build. An outdated build leaves Storage accessible while game and launcher settings stay locked. Links to other paths, reparse points, inaccessible entries and paths beyond 128 levels are skipped. A scan during an update can be incomplete.
 
 ## 0.9.1 package checks
 

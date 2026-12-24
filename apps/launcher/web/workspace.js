@@ -9,7 +9,7 @@
   nav.className = 'config-modules';
   nav.setAttribute('role', 'tablist');
   nav.setAttribute('aria-label', i18n.t('Módulos de configuração'));
-  i18n.html(nav, '<button type="button" id="config-tab-video" role="tab" data-config-module="video" aria-controls="config-panel-video">Configurações do jogo</button><button type="button" id="config-tab-launcher" role="tab" data-config-module="launcher" aria-controls="config-panel-launcher">Configurações do launcher</button>');
+  i18n.html(nav, '<button type="button" id="config-tab-video" role="tab" data-config-module="video" aria-controls="config-panel-video">Configurações do jogo</button><button type="button" id="config-tab-launcher" role="tab" data-config-module="launcher" aria-controls="config-panel-launcher">Configurações do launcher</button><button type="button" id="config-tab-storage" role="tab" data-config-module="storage" aria-controls="config-panel-storage">Armazenamento</button>');
   form.before(nav);
   const game = document.createElement('section');
   game.id = 'config-panel-video';
@@ -19,7 +19,7 @@
   launcher.id = 'config-panel-launcher';
   launcher.className = 'config-module-panel';
   i18n.html(launcher, '<label class="launcher-color-row" for="launcher-color">Esquema de cores<select id="launcher-color"><option value="classic">Clássico</option><option value="blue">Azul</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label><label class="launcher-color-row" for="launcher-corners">Cantos arredondados<input id="launcher-corners" type="checkbox" role="switch"></label>');
-  game.after(launcher);
+  game.after(launcher, get('config-panel-storage'));
   const steamRow = document.createElement('div');
   i18n.html(steamRow, '<label class="launcher-color-row" for="launcher-steam">Integração com a Steam<input id="launcher-steam" type="checkbox" role="switch" aria-describedby="steam-hint" disabled></label><p class="hint" id="steam-hint">Permite salas e convites da Steam pelo Spacewar. Reinicie o launcher após alterar esta opção.</p>');
   launcher.append(steamRow);
@@ -366,13 +366,14 @@
   }
 
   function tabs(container, name, select) {
-    const items = [...container.querySelectorAll('button')];
+    const buttons = () => [...container.querySelectorAll('button:not(:disabled)')];
     container.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (button) select(button.dataset[name]);
     });
     container.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      const items = buttons();
       const current = items.indexOf(event.target);
       if (current < 0) return;
       event.preventDefault();
@@ -383,6 +384,7 @@
   }
   function applySections() {
     game.hidden = module !== 'video'; launcher.hidden = module !== 'launcher';
+    get('config-panel-storage').hidden = module !== 'storage';
     actions.hidden = panel.hidden || game.hidden;
     get('settings-hint').hidden = game.hidden;
     workspace.classList.toggle('config-image', sub === 'image');

@@ -20,6 +20,9 @@
   launcher.className = 'config-module-panel';
   i18n.html(launcher, '<label class="launcher-color-row" for="launcher-color">Esquema de cores<select id="launcher-color"><option value="classic">Clássico</option><option value="blue">Azul</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label><label class="launcher-color-row" for="launcher-corners">Cantos arredondados<input id="launcher-corners" type="checkbox" role="switch"></label>');
   game.after(launcher);
+  const navigation = document.createElement('div');
+  i18n.html(navigation, '<label class="launcher-color-row" for="launcher-navigation">Navegação com controle<input id="launcher-navigation" type="checkbox" role="switch"></label><label class="launcher-color-row" for="launcher-indicators">Indicadores dos botões<select id="launcher-indicators"><option value="auto">Auto</option><option value="xbox">Xbox</option><option value="playstation">PlayStation</option><option value="switch">Switch</option></select></label>');
+  launcher.append(navigation);
   const steamRow = document.createElement('div');
   i18n.html(steamRow, '<label class="launcher-color-row" for="launcher-steam">Integração com a Steam<input id="launcher-steam" type="checkbox" role="switch" aria-describedby="steam-hint" disabled></label><p class="hint" id="steam-hint">Permite salas e convites da Steam pelo Spacewar. Reinicie o launcher após alterar esta opção.</p>');
   launcher.append(steamRow);
@@ -270,6 +273,8 @@
     const labels = playStation ? ['△', '○', '×', '□'] : nintendo ? ['X', 'A', 'B', 'Y'] : ['Y', 'B', 'A', 'X'];
     controller.querySelector('[data-pad-shoulder="left"]').textContent = playStation ? 'L1' : nintendo ? 'L' : 'LB';
     controller.querySelector('[data-pad-shoulder="right"]').textContent = playStation ? 'R1' : nintendo ? 'R' : 'RB';
+    controller.querySelector('[data-pad-trigger="left"]').textContent = playStation ? 'L2' : nintendo ? 'ZL' : 'LT';
+    controller.querySelector('[data-pad-trigger="right"]').textContent = playStation ? 'R2' : nintendo ? 'ZR' : 'RT';
     for (const node of controller.querySelectorAll('.config-pad-touchpad, .config-pad-sym')) node.toggleAttribute('hidden', !playStation);
     for (const node of controller.querySelectorAll('.config-pad-guide, .config-pad-light, .config-pad-asym')) node.toggleAttribute('hidden', playStation);
     ['north', 'east', 'south', 'west'].forEach((position, index) => {
@@ -698,4 +703,228 @@
     }
   }, true);
   sync();
+})();
+
+// Launcher navigation uses the same standard mapping as controller binding.
+(() => {
+  const hints = document.getElementById('pad-hints');
+  const tabs = '[data-config-module], #mii-step-name, #mii-step-customize, [data-flow-step], #play .play-shortcuts button, .online-services button';
+  const controls = 'button, a[href], input, select, textarea, summary';
+  const subtabs = '[data-config-sub], .mii-area-tabs button, [data-play-addon]';
+  const selected = '[aria-selected=true], [aria-pressed=true], [aria-current=step], [aria-expanded=true]';
+  const available = el => !el.matches(':disabled, [aria-disabled=true]') &&
+    !el.closest('[hidden], [inert]') && el.getClientRects().length && getComputedStyle(el).visibility === 'visible';
+  const list = (root, selector) => [...root.querySelectorAll(selector)].filter(available);
+  let editing = null;
+
+  function reset() {
+    editing = null;
+    document.body.classList.remove('pad-active', 'pad-edit');
+  }
+  document.addEventListener('pointerdown', reset, true);
+  document.addEventListener('keydown', reset, true);
+  document.addEventListener('focusin', event => {
+    if (editing && editing !== event.target) reset();
+  });
+
+  function focus(el) {
+    if (!el) return;
+    el.focus({preventScroll: true});
+    document.body.classList.add('pad-active');
+    el.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  }
+
+  // Prefer controls in the same row or column, including those below the fold.
+  function neighbor(items, current, direction) {
+    const horizontal = direction === 'left' || direction === 'right';
+    const sign = direction === 'left' || direction === 'up' ? -1 : 1;
+    const origin = current.getBoundingClientRect();
+    let best = Infinity, target;
+    for (const item of items) {
+      const rect = item.getBoundingClientRect();
+      const x = rect.left - origin.left + (rect.width - origin.width) / 2;
+      const y = rect.top - origin.top + (rect.height - origin.height) / 2;
+      const distance = sign * (horizontal ? x : y);
+      if (distance < 2) continue;
+      // Ignore small alignment differences between controls on the same line.
+      if (!horizontal && Math.abs(y) < Math.min(rect.height, origin.height) / 2) continue;
+      if (horizontal && Math.abs(x) < Math.min(rect.width, origin.width) / 2) continue;
+      const offset = Math.abs(horizontal ? y : x);
+      const gap = horizontal ? Math.max(rect.top - origin.bottom, origin.top - rect.bottom)
+                             : Math.max(rect.left - origin.right, origin.left - rect.right);
+      const score = distance + offset * .5 + Math.max(0, gap) * 4;
+      if (score < best) { best = score; target = item; }
+    }
+    return target;
+  }
+
+  function adjust(el, step) {
+    const before = el.value;
+    if (el.tagName === 'SELECT') {
+      const options = [...el.options].filter(option => !option.matches(':disabled, [hidden]'));
+      const next = options[options.indexOf(el.selectedOptions[0]) + step];
+      if (next) el.selectedIndex = next.index;
+    } else if (el.step !== 'any') {
+      el.stepUp(step);
+    } else {
+      el.valueAsNumber += step;
+    }
+    if (el.value !== before) {
+      el.dispatchEvent(new Event('input', {bubbles: true}));
+      el.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+  }
+
+  function navigate(key, dialog) {
+    const root = dialog || document;
+    const current = document.activeElement;
+    const home = document.querySelector('.nav .active');
+    if (editing && (editing !== current || !available(editing))) reset();
+    const trigger = key === 'lt' || key === 'rt';
+    if (trigger || key === 'lb' || key === 'rb') {
+      const group = list(root, trigger ? subtabs : tabs);
+      if (group.length < 2) return;
+      const index = group.findIndex(el => el.matches(selected));
+      // Play starts with every shortcut collapsed. Enter from either end.
+      const offset = key === 'rb' || key === 'rt' ? 1 : -1;
+      const start = index < 0 && offset < 0 ? 0 : index;
+      const next = group[(start + offset + group.length) % group.length];
+      reset();
+      next.click();
+      focus(next);
+      return;
+    }
+    if (editing) {
+      if (key === 'a' || key === 'b') { reset(); focus(current); }
+      else {
+        const forward = current.tagName === 'SELECT' ? 'down' : 'up';
+        adjust(current, key === 'right' || key === forward ? 1 : -1);
+      }
+      return;
+    }
+    if (key === 'b') {
+      if (dialog) {
+        if (dialog.requestClose) dialog.requestClose();
+        else if (dialog.dispatchEvent(new Event('cancel', {cancelable: true}))) dialog.close();
+      } else focus(home);
+      return;
+    }
+    const items = list(root, controls);
+    if (!items.includes(current)) {
+      focus(dialog ? items[0] : home);
+      return;
+    }
+    if (key === 'a') {
+      focus(current);
+      if (current.matches('select, input[type=range], input[type=number]:not([readonly])')) {
+        editing = current;
+        document.body.classList.add('pad-edit');
+      } else current.click();
+      return;
+    }
+    const sidebar = current.closest('.nav');
+    const vertical = key === 'up' || key === 'down';
+    if (sidebar && key === 'right' && getComputedStyle(sidebar).flexDirection === 'column') {
+      focus(items.find(el => el.closest('main')));
+      return;
+    }
+    const candidates = vertical && sidebar ? items.filter(el => sidebar.contains(el)) : items;
+    focus(neighbor(candidates, current, key));
+  }
+
+  function action(pad) {
+    const pressed = i => pad.buttons[i]?.pressed;
+    for (const [i, key] of [[0,'a'], [1,'b'], [4,'lb'], [5,'rb'], [6,'lt'], [7,'rt'], [12,'up'], [13,'down'], [14,'left'], [15,'right']])
+      if (pressed(i)) return key;
+    const [x, y] = pad.axes;
+    if (Math.abs(x) > .55 && Math.abs(x) >= Math.abs(y)) return x < 0 ? 'left' : 'right';
+    if (Math.abs(y) > .55) return y < 0 ? 'up' : 'down';
+    return '';
+  }
+
+  // Standard Gamepad buttons 0 and 1 are south and east on every layout.
+  const legends = {
+    xbox: {a:'A', b:'B', lb:'LB', rb:'RB', lt:'LT', rt:'RT'},
+    playstation: {a:'×', b:'○', lb:'L1', rb:'R1', lt:'L2', rt:'R2'},
+    switch: {a:'B', b:'A', lb:'L', rb:'R', lt:'ZL', rt:'ZR'},
+  };
+  const icons = hints.querySelectorAll('[data-hint]');
+  let activeIndex = null, activeId = null;
+  function showController(pad) {
+    if (activeIndex === pad.index && activeId === pad.id) return;
+    activeIndex = pad.index;
+    activeId = pad.id;
+    const id = pad.id || '';
+    let labels = legends.xbox;
+    if (/\b054c\b|dual[ -]?(sense|shock)|playstation|\bps[345]\b|sony.*controller/i.test(id))
+      labels = legends.playstation;
+    else if (/\b057e\b|nintendo|switch.*pro|joy[ -]?con/i.test(id))
+      labels = legends.switch;
+    if (layout.value !== 'auto') labels = legends[layout.value];
+    for (const icon of icons) icon.textContent = labels[icon.dataset.hint];
+  }
+
+  let previous = null, repeatAt = 0;
+  const enabled = document.getElementById('launcher-navigation');
+  const layout = document.getElementById('launcher-indicators');
+  let saved = {enabled: hints.dataset.enabled !== 'false', layout: hints.dataset.layout};
+  let revision = 0;
+  let saving = Promise.resolve();
+  function applyPreferences() {
+    hints.hidden = !enabled.checked;
+    layout.disabled = !enabled.checked;
+    activeId = null;
+    if (!enabled.checked) {
+      reset();
+      previous = null;
+    }
+  }
+  function restore() {
+    enabled.checked = saved.enabled;
+    layout.value = Object.hasOwn(legends, saved.layout) ? saved.layout : 'auto';
+    applyPreferences();
+  }
+  restore();
+  enabled.onchange = layout.onchange = () => {
+    applyPreferences();
+    const prefs = {enabled: enabled.checked, layout: layout.value};
+    const request = ++revision;
+    saving = saving.then(async () => {
+      try {
+        await api('launcher-controller', prefs);
+        saved = prefs;
+      } catch (error) {
+        if (request === revision) restore();
+        notice(error.message, true);
+      }
+    });
+  };
+
+  function poll(now) {
+    requestAnimationFrame(poll);
+    if (!enabled.checked) return;
+    const pads = Array.from(navigator.getGamepads?.() ?? []).filter(p => p?.connected && p.mapping === 'standard');
+    let key = '';
+    let active = pads.find(pad => pad.index === activeIndex) || pads[0];
+    for (const pad of pads) {
+      key = action(pad);
+      if (key) { active = pad; break; }
+    }
+    showController(active || {index: -1, id: ''});
+    const dialog = document.querySelector('dialog[open]');
+    const blocked = !pads.length || gamePid || launchPending || dialog?.id === 'binding-dialog';
+    if (blocked || !document.hasFocus()) {
+      if (previous !== null) reset();
+      previous = null;
+      return;
+    }
+    // Require neutral input after connecting, returning from gameplay or binding.
+    if (!key) { previous = ''; return; }
+    if (previous === null) return;
+    if (key === previous && (now < repeatAt || ['a','b','lb','rb','lt','rt'].includes(key))) return;
+    repeatAt = now + (key === previous ? 120 : 420);
+    previous = key;
+    navigate(key, dialog);
+  }
+  requestAnimationFrame(poll);
 })();

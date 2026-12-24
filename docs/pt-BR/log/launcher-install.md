@@ -1,5 +1,9 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Navegação com controle
+
+Execute `node tests/launcher-gamepad.cjs` com Playwright instalado e `MK8_LAUNCHER_EXE` apontando para o launcher compilado. O teste usa uma pasta temporária e simula a API Gamepad do navegador. Verifica as dicas, a navegação direcional, a seleção de cor e a troca com LB/RB entre as configurações do jogo e do launcher, Nome do Mii e Personalizar Mii, Arquivos do jogo e Preparar jogo, os três atalhos de Jogar e os serviços online. Com os atalhos fechados, RB abre Saves e LB abre Conteúdo adicional. LT/RT alternam as subabas em Configurações do jogo, Personalizar Mii e Conteúdo adicional. Todas as dicas permanecem visíveis ao trocar de painel ou desconectar o controle. As configurações do launcher salvam a opção de navegação e o estilo dos botões em launcher-controller.json. Desativar a navegação oculta a barra e interrompe a entrada pelo controle no launcher. O teste também alterna entre controles simulados de PlayStation e Nintendo e verifica a desconexão. As dicas usam o nome ou o identificador do fabricante informado pelo navegador. Dispositivos desconhecidos e controles virtuais de Xbox usam os símbolos do Xbox. A entrada de texto ainda exige teclado. O launcher ignora a navegação pelo controle na abertura do jogo, durante a partida e ao mapear botões.
+
 ## Atualização para 0.9.0
 
 Na versão 0.8.1, a dica da DLC opcional e a mensagem de falha ainda indicavam a aba Instalar. As duas agora indicam **Jogar → Conteúdo adicional → Booster Course Pass** nos três idiomas. O campo de arquivo agenda uma importação. A verificação da DLC determina o estado da instalação. O teste de navegador confere as instruções, a solicitação e o botão do log. O relato na [#455](https://github.com/Vnnc1/MK8-online/issues/455) não trouxe o log da importação, portanto o resultado daquela operação continua desconhecido.

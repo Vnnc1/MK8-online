@@ -27,6 +27,8 @@ When upgrading from 0.8.1, keep your data folder and choose **Install → Update
 
 ## Latest local validation
 
+Launcher navigation with automatic and manual Xbox, PlayStation and Switch hints passed a simulated standard gamepad test in Edge on Windows. Physical controllers and Linux still need verification. [Test scope](log/launcher-install.md#controller-navigation)
+
 On Windows, **Performance** debug mode now skips the detailed memory scan. In a 200cc run the six frames after memory reports on Mario Kart Stadium took 16–17 ms, down from 57–72 ms. Course loading still caused pauses. [Frame timing measurements](log/performance.md#windows-frame-times-460)
 
 The launcher and F1 share the starting window size. On Windows, 25% opened at 320×180 and the default stayed at 1280×720. Fullscreen used the entire display. [Graphics log](log/graphics.md#starting-window-size-323)

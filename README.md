@@ -41,6 +41,8 @@ If prompted, choose **Install → Update build** before playing. The launcher re
 
 ## Features
 
+- In the launcher, use the D-pad or left stick to move, **A** to select or adjust, **B** to go back, **LB/RB** to switch tabs and **LT/RT** to switch subtabs. Hints follow the last controller used. On PlayStation, × selects and ○ goes back. On Switch, B selects and A goes back. Launcher Settings lets you override Auto with Xbox, PlayStation or Switch. Controller navigation is on by default. Turn it off to hide the entire hint bar.
+
 - From the main menu, open settings with **F1** on a keyboard or **Home/Guide** on a controller.
 - Create a Mii, import a save or add the Booster Course Pass.
 - Play online with Infinity, Rustendo or friends on Steam.

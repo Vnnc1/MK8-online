@@ -836,3 +836,27 @@ dialog#online-notice.online-notice { width:min(40rem, 94vw); max-height:92vh; ov
 .graphics-preset span { font-weight: 700; }
 .graphics-preset select { width: 100%; max-width: 22rem; background: var(--bg); color: var(--text); border: 1px solid var(--line-2); border-radius: var(--control-radius); padding: .6rem; font: inherit; }
 .graphics-preset .hint { margin: 0; }
+
+#pad-hints:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .4rem 1.4rem;
+  padding: .55rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .8rem;
+}
+#pad-hints kbd {
+  display: inline-block;
+  min-width: 1.5rem;
+  padding: .1rem .35rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  font: 700 .75rem system-ui;
+  text-align: center;
+}
+body:not(.pad-edit) .pad-adjust, .pad-edit .pad-move { display: none; }
+body.pad-active :focus { outline: 3px solid var(--accent) !important; outline-offset: 2px; }
+body.pad-edit :focus { outline-style: double !important; outline-width: 5px !important; }

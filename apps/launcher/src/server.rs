@@ -2545,6 +2545,15 @@ impl App {
                 romfs_mods::edit(&self.local, edit)?;
                 romfs_mods::variants::listing(&self.local, install.as_ref())
             }
+            ("POST", "/api/launcher-controller") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                let (enabled, layout) = controller_preferences(&value).ok_or("Opção inválida.")?;
+                save(
+                    &self.local.join("launcher-controller.json"),
+                    &json!({"enabled": enabled, "layout": layout}),
+                )?;
+                Ok(json!({}))
+            }
             ("POST", "/api/launcher-color") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
                 let color = value["color"]
@@ -2981,9 +2990,20 @@ fn launcher_color(local: &Path) -> String {
         .unwrap_or_else(|| "classic".into())
 }
 
+fn controller_preferences(value: &Value) -> Option<(bool, &str)> {
+    let enabled = value["enabled"].as_bool()?;
+    let layout = value["layout"].as_str()?;
+    matches!(layout, "auto" | "xbox" | "playstation" | "switch").then_some((enabled, layout))
+}
+
 fn launcher_appearance(html: &str, local: &Path) -> String {
     let rounded = mk8_manifest::load::<bool>(&local.join("launcher-corners.json")).unwrap_or(true);
+    let controller =
+        mk8_manifest::load::<Value>(&local.join("launcher-controller.json")).unwrap_or_default();
+    let (enabled, layout) = controller_preferences(&controller).unwrap_or((true, "auto"));
     html.replace("__LAUNCHER_COLOR__", &launcher_color(local))
+        .replace("__PAD_ENABLED__", if enabled { "true" } else { "false" })
+        .replace("__PAD_LAYOUT__", layout)
         .replace(
             "__LAUNCHER_CORNERS__",
             if rounded { "rounded" } else { "square" },

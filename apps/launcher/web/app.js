@@ -3078,6 +3078,7 @@ function renderStorage(report, deep) {
 async function scanStorage(deep) {
   const status = $("storage-status");
   $("storage-deep").disabled = $("storage-check").disabled = true;
+  $("storage-results").setAttribute("aria-busy", "true");
   $("storage-results").replaceChildren();
   i18n.text(status, deep ? "Comparando arquivos…" : "Analisando pastas…");
   try {
@@ -3086,6 +3087,7 @@ async function scanStorage(deep) {
   } catch (error) {
     i18n.text(status, error.message);
   } finally {
+    $("storage-results").removeAttribute("aria-busy");
     $("storage-deep").disabled = $("storage-check").disabled = false;
   }
 }

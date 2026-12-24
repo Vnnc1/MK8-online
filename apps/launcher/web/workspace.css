@@ -246,3 +246,20 @@ input:is([role=switch],.settings-switch):focus-visible { outline: 2px solid var(
 .storage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem 1rem; padding: .45rem 0; }
 .storage-row strong { font-variant-numeric: tabular-nums; }
 .storage-row progress { grid-column: 1 / -1; width: 100%; height: .35rem; accent-color: var(--accent); }
+
+#storage-status:has(+ #storage-results[aria-busy="true"])::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: .6em;
+  vertical-align: -.2em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: storage-spin .8s linear infinite;
+}
+@keyframes storage-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #storage-status::before { animation: none !important; }
+}

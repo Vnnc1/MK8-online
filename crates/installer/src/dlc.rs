@@ -181,6 +181,7 @@ mod tests {
             dlc_supported: true,
             pack_supported: false,
             cups_supported: false,
+            custom_tracks_supported: false,
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
             infinity_supported: false,

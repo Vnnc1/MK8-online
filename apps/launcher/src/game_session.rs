@@ -144,6 +144,15 @@ pub fn run() -> Result<i32> {
     }
     let _guards = acquire_game(&request.root, &request.local)
         .map_err(|e| format!("acquire game locks: {e}"))?;
+    let (variants, courses) =
+        if request.skip_romfs_mods || std::env::var_os("RECOMP_MOD_DIR").is_some() {
+            Default::default()
+        } else {
+            crate::romfs_mods::variants::enabled_packs(&request.local)?
+        };
+    if !courses.is_empty() && (request.network.is_some() || seat.is_some() || rustendo.is_some()) {
+        return Err(crate::romfs_mods::variants::OFFLINE.into());
+    }
     if request.candidate {
         mk8_installer::validate_candidate(&request.install, &request.local)
     } else {
@@ -181,7 +190,17 @@ pub fn run() -> Result<i32> {
     std::env::remove_var("MK8_SETTINGS_ROMFS");
     std::env::remove_var("MK8_VARIANT_CATALOG");
     std::env::remove_var("MK8_VARIANT_PREFS");
-    if wrench_layout {
+    let ctgp = mk8_installer::ctgp::enabled(&request.local)?;
+    if wrench_layout
+        && (!ctgp || !courses.is_empty())
+        && !request.skip_romfs_mods
+        && std::env::var_os("MK8_EIGHT_PLAYERS").is_none()
+        && std::env::var_os("RECOMP_MOD_DIR").is_none()
+    {
+        prepare_variants(&request, &overlay_language, &variants)?;
+    }
+    let tracks = prepare_tracks(&request, &overlay_language, &courses, wrench_layout, ctgp)?;
+    if wrench_layout && ctgp && tracks.is_none() {
         if let Some(pack) = mk8_installer::ctgp::launch_overlay(&request.local, &request.install)
             .map_err(|e| format!("locate CTGP overlay: {e}"))?
         {
@@ -190,11 +209,6 @@ pub fn run() -> Result<i32> {
             {
                 std::env::set_var("MK8_SETTINGS_ROMFS", output);
             }
-        } else if !request.skip_romfs_mods
-            && std::env::var_os("MK8_EIGHT_PLAYERS").is_none()
-            && std::env::var_os("RECOMP_MOD_DIR").is_none()
-        {
-            prepare_variants(&request, &overlay_language)?;
         }
     }
     let signal = request.local.join("open-rooms");
@@ -308,12 +322,22 @@ pub fn run() -> Result<i32> {
             }
         }
     }
-    let mut game = launch(
-        &request.install,
-        &request.local,
-        request.network,
-        &request.username,
-    )
+    let mut game = if let Some(pack) = tracks {
+        mk8_installer::launch_tracks(
+            &request.install,
+            &request.local,
+            &request.username,
+            request.candidate,
+            &pack,
+        )
+    } else {
+        launch(
+            &request.install,
+            &request.local,
+            request.network,
+            &request.username,
+        )
+    }
     .map_err(|e| format!("start game: {e}"))?;
     // Once the game exists, a closed UI pipe must not kill it or release its locks.
     let _ = supervisor::game_ready(game.id());
@@ -324,12 +348,81 @@ pub fn run() -> Result<i32> {
     Ok(exit.code().unwrap_or(1))
 }
 
-fn prepare_variants(request: &Request, language: &str) -> Result<()> {
+fn prepare_tracks(
+    request: &Request,
+    language: &str,
+    names: &[String],
+    wrench: bool,
+    ctgp: bool,
+) -> Result<Option<mk8_installer::TrackPack>> {
+    if names.is_empty() {
+        return Ok(None);
+    }
+    if !request.install.custom_tracks_supported {
+        return Err("Prepare o jogo novamente para usar pistas extras.".into());
+    }
+    if ctgp && mk8_installer::ctgp::launch_cups(&request.local, &request.install)?.is_empty() {
+        return Err(
+            "Para combinar pistas extras com o CTGP Deluxe, importe o CTGP em copas novas.".into(),
+        );
+    }
+    let rom = request.install.data_root.join("extracted/romfs");
+    let menu = if wrench {
+        let base = std::env::var_os("MK8_SETTINGS_ROMFS")
+            .map(PathBuf::from)
+            .or_else(|| {
+                request
+                    .install
+                    .files
+                    .get("settings-layout")?
+                    .path
+                    .ancestors()
+                    .nth(3)
+                    .map(PathBuf::from)
+            })
+            .ok_or("Caminho do layout do menu inválido.")?;
+        std::env::set_var("MK8_SETTINGS_ROMFS", &base);
+        base.join("UI/cmn/menu.sarc")
+    } else {
+        rom.join("UI/cmn/menu.sarc")
+    };
+    let dlc = mk8_installer::dlc::launch_root(&request.local, &request.install)?.is_some();
+    let result = crate::romfs_mods::variants::command(&request.root)
+        .arg("--tracks")
+        .arg(&request.local)
+        .arg(&rom)
+        .arg(menu)
+        .arg(language)
+        .arg(if dlc { "1" } else { "0" })
+        .arg(if ctgp { "1" } else { "0" })
+        .args(names)
+        .output()
+        .map_err(|e| format!("prepare extra courses: {e}"))?;
+    if !result.status.success() {
+        let error = String::from_utf8_lossy(&result.stderr);
+        let message = crate::language::pick(
+            language,
+            "Não foi possível preparar as pistas extras. Confira ou desative os mods.",
+            "Could not prepare extra courses. Check or disable the selected mods.",
+            "No se pudieron preparar las pistas adicionales. Revisa o desactiva los mods.",
+        );
+        return Err(format!(
+            "{message} {}",
+            error.lines().last().unwrap_or_default()
+        ));
+    }
+    let pack: Option<_> = serde_json::from_slice(&result.stdout).map_err(|e| e.to_string())?;
+    if pack.is_some() {
+        crate::romfs_mods::variants::check_track_replacements(&request.local, language)?;
+    }
+    Ok(pack)
+}
+
+fn prepare_variants(request: &Request, language: &str, names: &[String]) -> Result<()> {
     // Older game libraries may share a new host. Only a compatible preparation has this file.
     let Some(codec) = request.install.files.get("variant-codec") else {
         return Ok(());
     };
-    let names = crate::romfs_mods::enabled_variants(&request.local).map_err(|e| e.to_string())?;
     if names.is_empty() {
         return Ok(());
     }

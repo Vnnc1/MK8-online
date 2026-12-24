@@ -1,5 +1,4 @@
 """Exercise the adapted split-view branch with synthetic race rules and no game data."""
-import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -11,6 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 import split_race_cadence as cadence
+import cup_relocation
 import experimental
 import variant_hooks
 from host import DEPS, LINUX_SDK, prepare_host_sources
@@ -262,33 +262,39 @@ class SplitRaceCadenceTests(unittest.TestCase):
     @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
     def test_compiler_keeps_mii_and_split_view_adaptations_together(self):
         if __package__:
-            from .test_native_cache import compile_build, make_build
+            from .test_native_cache import compile_build, make_build, sha
         else:
-            from test_native_cache import compile_build, make_build
+            from test_native_cache import compile_build, make_build, sha
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             job = make_build(base, 'job')
             (job / 'runtime/runtime/kernel.h').write_text(KERNEL, encoding='utf-8')
             original = job / 'generated/main' / cadence.UNIT
             mii_entry = 'void f_70003e0ea0(Cpu *c) {'
-            contents = SOURCE + mii_entry + '\n    c->x[0] = 7;\n}\n'
+            contents = SOURCE + '''void f_70003d6938(Cpu *c) {
+    c->x[8] = (uint32_t)(0x12000000ull);
+}
+''' + mii_entry + '\n    c->x[0] = 7;\n}\n'
             original.write_bytes(contents.replace('\n', '\r\n').encode())
-            fixture_hash = hashlib.sha256(original.read_bytes()).hexdigest()
+            fixture_hash = sha(original)
             bloom = original.with_name(cadence.BLOOM_UNIT)
             bloom.write_text(HEADER + BLOOM_SOURCE, encoding='utf-8')
-            bloom_hash = hashlib.sha256(bloom.read_bytes()).hexdigest()
             with patch.object(experimental, 'MII_HEAP_SHA256', fixture_hash), patch.object(cadence, 'SHA256', fixture_hash), \
-                    patch.object(cadence, 'BLOOM_SHA256', bloom_hash), patch.dict(variant_hooks.ORIGINAL):
+                    patch.object(cadence, 'BLOOM_SHA256', sha(bloom)), patch.dict(variant_hooks.ORIGINAL), \
+                    patch.dict(cup_relocation.AFTER_EXPERIMENTAL):
+                # The course menu heap hook verifies the output of the Mii adapter.
+                cup_relocation.AFTER_EXPERIMENTAL[cadence.UNIT] = sha(experimental.patch_no_mii_unit(original, base))
                 # This synthetic unit has no variant sites. test_optional_guest_patches covers the full chain.
                 del variant_hooks.ORIGINAL[78]
                 stamps, _ = compile_build(job, base / 'cache')
             adapted = job / 'native-optimized/split_race_cadence' / cadence.UNIT
-            self.assertEqual(stamps[original.stem]['input']['source'], hashlib.sha256(adapted.read_bytes()).hexdigest())
+            self.assertEqual(stamps[original.stem]['input']['source'], sha(adapted))
             code = adapted.read_text(encoding='utf-8')
             self.assertIn(mii_entry + '\n    if (mk8_no_mii_renderer()) return;', code)
+            self.assertIn('c->x[8] += mk8_course_menu_heap() + mk8_course_picture_heap();', code)
             self.assertIn(cadence.HOOK, code)
             bloom_adapted = adapted.with_name(cadence.BLOOM_UNIT)
-            self.assertEqual(stamps[bloom.stem]['input']['source'], hashlib.sha256(bloom_adapted.read_bytes()).hexdigest())
+            self.assertEqual(stamps[bloom.stem]['input']['source'], sha(bloom_adapted))
 
     def test_rejects_wrong_revision_and_moved_branch(self):
         with tempfile.TemporaryDirectory() as folder:

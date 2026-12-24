@@ -115,6 +115,7 @@ pub struct App {
     mod_import: setup::Setup,
     mod_diagnosis: Option<mod_diagnosis::Job>,
     mod_crash_notice: Option<mod_diagnosis::Notice>,
+    track_hint: Option<bool>,
     graphics: crate::graphics::Components,
     /// The child running the terms-gated FSR SDK download/build.
     fsr_job: Option<crate::fsr::install::Job>,
@@ -299,6 +300,7 @@ impl App {
             mod_import: Default::default(),
             mod_diagnosis: None,
             mod_crash_notice: None,
+            track_hint: None,
             graphics: Default::default(),
             fsr_job: None,
             steam_invites: Vec::new(),
@@ -456,6 +458,9 @@ impl App {
     }
 
     fn check_room_preparation(&mut self) -> Result<()> {
+        if crate::romfs_mods::variants::tracks_enabled(&self.local)? {
+            return Err(crate::romfs_mods::variants::OFFLINE.into());
+        }
         if mk8_installer::ctgp::enabled(&self.local)? {
             return Err(
                 "O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.".into(),
@@ -651,6 +656,12 @@ impl App {
         if self.mod_diagnosis.is_some() {
             return Err("Aguarde o diagnóstico de mods RomFS.".into());
         }
+        if (online || infinity.is_some())
+            && !skip_romfs_mods
+            && crate::romfs_mods::variants::tracks_enabled(&self.local)?
+        {
+            return Err(crate::romfs_mods::variants::OFFLINE.into());
+        }
         if (online || infinity.is_some()) && mk8_installer::ctgp::enabled(&self.local)? {
             return Err(
                 "O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.".into(),
@@ -749,6 +760,9 @@ impl App {
         let install = self.installation().or_else(|| self.candidate());
         if !install.is_some_and(|game| game.infinity_supported) {
             return Err("Atualize a build do jogo para usar o Infinity.".into());
+        }
+        if crate::romfs_mods::variants::tracks_enabled(&self.local)? {
+            return Err(crate::romfs_mods::variants::OFFLINE.into());
         }
         if mk8_installer::ctgp::enabled(&self.local)? {
             return Err(
@@ -1134,6 +1148,7 @@ impl App {
             .and_then(mod_diagnosis::Job::poll)
         {
             self.mod_diagnosis = None;
+            self.track_hint = None;
             self.mod_crash_notice = Some(result);
         }
         if let Some(exit) = self.game.as_mut().and_then(|c| c.try_wait().ok().flatten()) {
@@ -1197,6 +1212,7 @@ impl App {
     }
 
     fn finish_game(&mut self, exit: std::process::ExitStatus) -> String {
+        self.track_hint = None; // F1 and crash recovery can both change mods.ini.
         if std::mem::take(&mut self.offline_play) {
             steam::take_events();
         }
@@ -1399,12 +1415,19 @@ impl App {
         status["steam_join_after_mii"] =
             json!(!self.offline_play && self.steam_join_after_mii.is_some());
         status["mods_crash"] = json!(crate::romfs_mods::recovery_pending(&self.local));
+        // Avoid rescanning every installed mod on each poll. Launch and room checks always read the disk.
+        status["tracks_enabled"] = json!(self.track_hint.get_or_insert_with(|| {
+            crate::romfs_mods::variants::tracks_enabled(&self.local).unwrap_or(false)
+        }));
         status["mod_diagnosing"] = json!(self.mod_diagnosis.is_some());
         status["mod_crash_notice"] = json!(self.mod_crash_notice);
         status["mod_import"] = self.mod_import.status();
         status
     }
     fn handle(&mut self, method: &Method, path: &str, body: &str) -> Result<Value> {
+        if path == "/api/mods" || path == "/api/mods/import" || self.mod_import.running() {
+            self.track_hint = None;
+        }
         const STEAM_DISABLED: &str =
             "Ative a integração com a Steam nas configurações do launcher.";
         if !self.steam_integration
@@ -2610,7 +2633,10 @@ impl App {
                 self.poll_game();
                 let startup = value["startup"].as_str();
                 let ctgp = mk8_installer::ctgp::enabled(&self.local)?;
-                let offline = startup == Some("offline") || (ctgp && startup == Some("auto"));
+                let offline_pack =
+                    ctgp || crate::romfs_mods::variants::tracks_enabled(&self.local)?;
+                let offline =
+                    startup == Some("offline") || (offline_pack && startup == Some("auto"));
                 if offline && self.session_busy() {
                     return Err("Feche o jogo e encerre a sala antes de jogar offline.".into());
                 }
@@ -2622,7 +2648,7 @@ impl App {
                     Some(_) => return Err("Modo de início inválido.".into()),
                 };
                 self.start_game(online, None, false, None)?;
-                self.offline_play = offline || ctgp;
+                self.offline_play = offline || offline_pack;
                 if self.steam_integration && startup == Some("auto") && !offline {
                     self.steam_retry = Some(Instant::now());
                     if steam::connect_existing(&self.local) {
@@ -3979,6 +4005,37 @@ mod tests {
     }
 
     #[test]
+    fn extra_courses_require_offline_play_before_creating_a_room_or_process() {
+        let root = std::env::temp_dir().join(format!("mk8-offline-tracks-{}", std::process::id()));
+        let mods = crate::romfs_mods::folder(&root);
+        fs::create_dir_all(mods.join("Pack/romfs")).unwrap();
+        fs::write(mods.join("Pack/variant.json"), r#"{"tracks":{}}"#).unwrap();
+        fs::write(mods.join("mods.ini"), "Pack=1\n").unwrap();
+        let mut app = App::new(root.clone(), root.clone(), Config::default(), None);
+        let reason = crate::romfs_mods::variants::OFFLINE;
+        assert_eq!(app.status()["tracks_enabled"], true);
+        assert_eq!(app.check_room_preparation().unwrap_err(), reason);
+        assert_eq!(app.start_game(true, None, false, None).unwrap_err(), reason);
+        assert!(!app.session_busy());
+        fs::write(mods.join(".crashed"), "Pack\n").unwrap();
+        app.finish_game(std::process::ExitStatus::default());
+        assert_eq!(app.status()["tracks_enabled"], false);
+        fs::remove_file(mods.join(".crashed")).unwrap();
+        app.finish_game(std::process::ExitStatus::default());
+        assert_eq!(app.status()["tracks_enabled"], true);
+        app.handle(
+            &Method::Post,
+            "/api/mods",
+            r#"{"id":"Pack","enabled":false}"#,
+        )
+        .unwrap();
+        assert_eq!(app.status()["tracks_enabled"], false);
+        app.check_room_preparation().unwrap();
+        drop(app);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn manual_launch_keeps_a_pending_role_without_auto_lan() {
         for role in ["host", "guest"] {
             assert_eq!(
@@ -4351,6 +4408,7 @@ mod tests {
             dlc_supported: false,
             pack_supported: false,
             cups_supported: false,
+            custom_tracks_supported: false,
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
             infinity_supported: false,

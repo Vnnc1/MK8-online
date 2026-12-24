@@ -282,7 +282,7 @@ int main() {
     mods("Load order"); assert(g_mod==1 && !strcmp(entries[1].name,"A mod"));
     back=true; mods(""); back=false; assert(g_mod==-1 && mods_page_used_back());
     changed=true; variants_changed=true; observed.clear(); mods("");
-    assert(observed.find("Variant changes")!=std::string::npos && observed.find("Restart the game to apply")==std::string::npos);
+    assert(observed.find("Mod changes")!=std::string::npos && observed.find("Restart the game to apply")==std::string::npos);
     variants_changed=false; saved=false; reboots=0; mods("Restart the game to apply"); assert(!reboots);
     mods("Cancel"); assert(!confirm_restart && !reboots);
     mods("Restart the game to apply"); mods("Yes, restart the game"); assert(!reboots && confirm_restart);

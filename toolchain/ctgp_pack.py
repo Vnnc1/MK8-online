@@ -686,11 +686,7 @@ def flan_add_pattern(data, pane, names, first_frame):
     return bytes(out)
 
 
-def cup_select_add_icons(menu_sarc, icons, first_cup=25, places=24, skipped=None):
-    """4.0.1 menu.sarc with cup select icons for the added cups (cup first_cup + k shows icons[k], a CTGP icon BNTX
-    path): textures ym_CupIconCTnn^h appended to mn_L_CupSlctBtn_00's BNTX (as the Mushroom icon's: format, size)
-    and frames for them in its icon animation; the places after them, up to places, show the game's empty icon
-    (ym_CupIconBack^h). An icon this cannot read shows the Mushroom icon (its name goes to skipped)."""
+def _cup_button(menu_sarc):
     menu = sarc_read(menu_sarc)
     archive = next((blob for name, _, _, blob, _ in menu['files'] if name == 'mn_L_CupSlctBtn_00.szs'), None)
     if archive is None:
@@ -702,35 +698,59 @@ def cup_select_add_icons(menu_sarc, icons, first_cup=25, places=24, skipped=None
     if bntx_index is None or flan_index is None:
         raise PackError('mn_L_CupSlctBtn_00.szs sem BNTX ou animação de ícone')
     bntx = inner['files'][bntx_index][3]
-    slot = bntx_textures(bntx).get('ym_CupIconMushroom^h')
+    textures = bntx_textures(bntx)
+    slot = textures.get('ym_CupIconMushroom^h')
     if not slot or slot[0] != 0x701 or slot[3] != 1:
         raise PackError('Ícone de copa inesperado no 4.0.1')
-    fmt, width, height, _, size, layout, at = slot
-    added = []
+    return menu, archive, inner, bntx_index, flan_index, bntx, textures, slot
+
+
+def packed_cup_icons(menu_sarc):
+    """Reuse the converted CTGP icons when combining packs, even if the import source has moved."""
+    *_, bntx, textures, slot = _cup_button(menu_sarc)
+    icons = []
+    for k in range(CT_COUNT // 4):
+        t = textures.get(f'ym_CupIconCT{k:02d}^h')
+        if not t or t[:6] != slot[:6]:
+            raise PackError('Ícones de copa do CTGP inválidos')
+        icons.append(bntx[t[6]:t[6] + t[4]])
+    return icons
+
+
+def cup_select_add_icons(menu_sarc, icons, first_cup=25, places=24, skipped=None):
+    """4.0.1 menu.sarc with cup select icons for the added cups (cup first_cup + k shows icons[k], a CTGP icon BNTX
+    path, an already converted image or the name of an existing texture): textures ym_CupIconCTnn^h appended to mn_L_CupSlctBtn_00's BNTX
+    and frames for them in its icon animation; the places after them, up to places, show the game's empty icon
+    (ym_CupIconBack^h). An icon this cannot read shows the Mushroom icon (its name goes to skipped)."""
+    menu, archive, inner, bntx_index, flan_index, bntx, textures, slot = _cup_button(menu_sarc)
+    size, at = slot[4], slot[6]
+    added, frames = [], []
     for k, path in enumerate(icons):
+        if path in textures:
+            frames.append(path)
+            continue
+        frames.append(f'ym_CupIconCT{k:02d}^h')
+        if isinstance(path, bytes):
+            if len(path) != size:
+                raise PackError('Ícone de copa truncado')
+            added.append((frames[-1], 'ym_CupIconMushroom^h', path))
+            continue
         if not Path(path).is_file():
             if skipped is not None:
                 skipped.append(f'{Path(path).name}: ausente')
-            added.append((f'ym_CupIconCT{k:02d}^h', 'ym_CupIconMushroom^h', bntx[at:at + size]))
+            added.append((frames[-1], 'ym_CupIconMushroom^h', bntx[at:at + size]))
             continue
-        source = Path(path).read_bytes()
-        tex = next(iter(bntx_textures(source).values()))
-        decode = {0xB01: rgba8_linear, 0xB06: rgba8_linear, 0x1C01: bc3_rgba, 0x1C06: bc3_rgba,
-                  0x2001: bc7_rgba, 0x2006: bc7_rgba}.get(tex[0])
         try:
-            if not decode:
-                raise PackError(f'formato {tex[0]:#x}')
-            rgba = decode(source[tex[6]:tex[6] + tex[4]], tex[1], tex[2], 1 << tex[5])
-            image = icon_rgb565(rgba, tex[1], tex[2], size, 1 << layout, width, height)
+            image = decode_icon(path, slot)
         except PackError as error:
             if skipped is not None:
                 skipped.append(f'{Path(path).name}: {error}')
             image = bntx[at:at + size]
-        added.append((f'ym_CupIconCT{k:02d}^h', 'ym_CupIconMushroom^h', image))
-    if 'ym_CupIconBack^h' not in bntx_textures(bntx) or len(icons) > places:
+        added.append((frames[-1], 'ym_CupIconMushroom^h', image))
+    if 'ym_CupIconBack^h' not in textures or len(icons) > places:
         raise PackError('Ícones de copa a mais ou sem o ícone vazio')
-    frames = [n for n, _, _ in added] + ['ym_CupIconBack^h'] * (places - len(icons))
-    files = {bntx_index: bntx_add_textures(bntx, added),
+    frames.extend(['ym_CupIconBack^h'] * (places - len(icons)))
+    files = {bntx_index: bntx_add_textures(bntx, added) if added else bntx,
              flan_index: flan_add_pattern(inner['files'][flan_index][3], 'P_CupIcon_00', frames, first_cup)}
     rebuilt = sarc_write(inner, files, by_index=True)
     alignment = struct.unpack_from('>I', archive, 8)[0]
@@ -887,6 +907,48 @@ def icon_rgb565(rgba, width, height, size, block_height, out_w, out_h):
     return bytes(surface)
 
 
+def texture_bytes(fmt, w, h, layout):
+    """Include the block-linear padding up to the last pixel or compressed block."""
+    unit = 2 if fmt in (0x701, 0x801) else 4 if fmt in (0xB01, 0xB06) else 16
+    cols, rows = ((w + 3) // 4, (h + 3) // 4) if unit == 16 else (w, h)
+    return _gob(cols - 1, rows - 1, cols * unit, unit, 1 << layout) + unit
+
+
+def decode_icon(path, slot):
+    """Read a cup image and convert to the native menu's RGB565 layout."""
+    if Path(path).stat().st_size > 4 << 20:
+        raise PackError('Ícone de copa grande demais')
+    source = Path(path).read_bytes()
+    try:
+        fmt, w, h, mips, length, layout, start = next(iter(bntx_textures(source).values()))
+        if not (0 < w <= 1024 and 0 < h <= 1024 and mips >= 1 and layout <= 5 and 0 < length <= len(source) - start):
+            raise PackError('Dimensões de ícone inválidas')
+        pixels = source[start:start + length]
+        if texture_bytes(fmt, w, h, layout) > length:
+            raise PackError('Ícone de copa truncado')
+        if fmt in (0x701, 0x801):
+            # The two packed formats have opposite red/blue order.
+            rgba = bytearray(w * h * 4)
+            for y in range(h):
+                for x in range(w):
+                    offset = _gob(x, y, w * 2, 2, 1 << layout)
+                    color, = struct.unpack_from('<H', pixels, offset)
+                    r, g, b = color & 31, (color >> 5) & 63, color >> 11
+                    if fmt == 0x801:
+                        r, b = b, r
+                    struct.pack_into('4B', rgba, (y * w + x) * 4, r * 255 // 31, g * 255 // 63, b * 255 // 31, 255)
+        else:
+            decode = {0xB01: rgba8_linear, 0xB06: rgba8_linear, 0x1C01: bc3_rgba, 0x1C06: bc3_rgba,
+                      0x2001: bc7_rgba, 0x2006: bc7_rgba}.get(fmt)
+            if not decode:
+                raise PackError(f'formato {fmt:#x}')
+            rgba = decode(pixels, w, h, 1 << layout)
+        _, width, height, _, size, layout, _ = slot
+        return icon_rgb565(rgba, w, h, size, 1 << layout, width, height)
+    except (struct.error, StopIteration, IndexError, OverflowError, UnicodeError) as exc:
+        raise PackError('Ícone de copa inválido') from exc
+
+
 def cup_select_icons(menu_sarc, icons, skipped=None):
     """4.0.1 menu.sarc with the cup select icons replaced: icons = {'Mushroom': CTGP icon BNTX path, ...}. An icon in
     a format this cannot read keeps the slot's original icon (its name goes to skipped)."""
@@ -904,20 +966,14 @@ def cup_select_icons(menu_sarc, icons, skipped=None):
         slot = textures.get(f'ym_CupIcon{icon}^h')
         if not slot or slot[0] != 0x701 or slot[3] != 1:
             raise PackError(f'Ícone de copa inesperado no 4.0.1: {icon}')
-        source = Path(path).read_bytes()
-        tex = next(iter(bntx_textures(source).values()))
-        decode = {0xB01: rgba8_linear, 0xB06: rgba8_linear, 0x1C01: bc3_rgba, 0x1C06: bc3_rgba,
-                  0x2001: bc7_rgba, 0x2006: bc7_rgba}.get(tex[0])
         try:
-            if not decode:
-                raise PackError(f'formato {tex[0]:#x}')
-            rgba = decode(source[tex[6]:tex[6] + tex[4]], tex[1], tex[2], 1 << tex[5])
+            image = decode_icon(path, slot)
         except PackError as error:
             if skipped is not None:
                 skipped.append(f'{Path(path).name}: {error}')
             continue
-        fmt, width, height, _, size, layout, at = slot
-        bntx[at:at + size] = icon_rgb565(rgba, tex[1], tex[2], size, 1 << layout, width, height)
+        _, _, _, _, size, _, at = slot
+        bntx[at:at + size] = image
     name, *_ = inner['files'][index]
     rebuilt = sarc_write(inner, {i: b for i, b in [(index, bytes(bntx))]}, by_index=True)
     alignment = struct.unpack_from('>I', archive, 8)[0]
@@ -983,10 +1039,10 @@ def added_folder(ct):
     return f'CTGP{ct + 1:02d}'
 
 
-def barslist(name, own=True):
+def barslist(name, own=True, shared=()):
     """A course's sound bank list (ARSL), as the game's: Course_<name>, then its banks (its own .bars, when it has
     one, and Course.bars)."""
-    strings = [f'Course_{name}'.encode()] + ([f'Course_{name}.bars'.encode()] if own else []) + [b'Course.bars']
+    strings = [f'Course_{name}'.encode()] + ([f'Course_{name}.bars'.encode()] if own else []) + [*shared, b'Course.bars']
     offsets, at = [], len(strings[0]) + 1
     for s in strings[1:]:
         offsets.append(at)

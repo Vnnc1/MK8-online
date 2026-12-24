@@ -2,6 +2,39 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/ctgp-dlc.md)
 
+## Extra courses and arenas
+
+**2026-12-24 · 4.0.1 · development build.** [Launcher instructions](../GUIDE.md#extra-courses-and-arenas) · [Test pack credits](../THIRD_PARTY.md#gamebanana)
+
+An enabled RomFS pack in **Extra courses** mode contributes courses to offline Grand Prix, VS Race and Battle. The launcher stages only the selected files under `derived/tracks/current`. Each race or arena has a private folder. It inherits missing files from the original slot. The map’s `MapObjResList` scopes replacements for existing scenery to the active course. Pack-wide UI, code patches and unrelated replacements stay out of the overlay.
+
+**Water Park T · Pauline Cup · 2026-12-24.** The game tried to read address `0x4` in `f_70007fa034` while looking up object 140 (`TTP_DashKanaami`). Starting directly on Water Park T reproduced the same Windows crash as switching from Roulette Road. Supplying the missing definition stopped the crash, but the ramp stayed invisible until the game could list its files under `MapObj`.
+
+The launcher reads `MapObjIdList` and placed objects in `Obj`. It adds only missing IDs to a private copy of the game’s `Data/objflow.byaml` and stages new resource folders for discovery at startup. A missing definition or model, incompatible definitions for the same new ID or conflicting files stop preparation. The four courses use 34 of the pack’s 47 additions. All 1,151 original entries and the lineup’s save ID stayed intact.
+
+The Windows launcher rebuilt the existing cache. An offline VS session finished Roulette Road and Water Park T in that order. Ubuntu loaded each course individually, finished the Pauline Cup in Grand Prix and started it again. Tests were muted and used the pack’s RomFS files without its code patches.
+
+**Roulette Road v1.0.** The game preloads `Course/<slot>` recursively. It loaded 49.2 MiB of objects there, then requested them again. On Windows, `CourseResource` ran out of space for the sky. In one run a subsequent 48-byte allocation failed and the game wrote to address `0x8`.
+
+Scenery, item models and cup icons now load on demand from `CourseAssets/<slot>`. The launcher rebuilds the cache and preserves the lineup’s save. The pack includes both music streams and four object sound banks. The intro uses Electrodrome’s original bank.
+
+The Windows launcher rebuilt the existing cache with the same save ID. One offline VS session finished Great ? Block Ruins and Electrodrome, then entered Roulette Road with the sky visible. A separate run loaded the first CTGP course with 41 added cups. Ubuntu also rendered the sky and loaded a Battle arena with a custom model and four collision files.
+
+- The 4.0.1 cup table has 24 race cups and one Battle entry. Up to 48 added cups fit on four pages including 16 for CTGP. Animal Crossing keeps four seasons on one slot. The Battle board uses eight original IDs in display order and up to eight extra pages.
+- Original Time Trial records and staff ghosts use the original course IDs, so the added pages are hidden in this mode. Each distinct lineup gets a separate save seeded once from the regular save. The key includes the ordered course IDs, map and collision data. Renaming a course keeps its save.
+- Loading 160 thumbnails exhausted `UIHeap_MenuSub` at the title screen on Windows. At 256 thumbnails the parent heaps also ran out of space. Enabling 5–8 players exposed a separate limit in `UIHeap_Menu`. The game now reserves the size of the added images and the increase in `menu.sarc`, rounded up to 4 KiB, in the relevant heaps and their parents. Original menus keep their existing sizes.
+- The launcher checks the game library for five callbacks. Updating only the runtime on an older build leaves extra courses disabled.
+
+**Local checks on Windows and Ubuntu.** The launcher started a game on both systems. Across the two systems, all 96 SitBar races and eight arenas reached gameplay. The tests covered the 48 base slots on Ubuntu with DLC off, the 48 DLC slots and eight arenas on Windows with DLC on. These were entry checks.
+
+- On Windows the 200cc 1-Up Cup reached all four races, results, the podium and a new start. VS tests covered all four seasons of Windmill Isle. Four and eight scripted players entered Mario Circuit. CTGP and SitBar shared a page in a 40-cup setup.
+- A stress test repeated packs to fill 48 cups and eight Battle pages. Both systems reached the last race and last arena with 256 thumbnails. On Windows all eight views updated during the race.
+- Together the two systems covered all five Battle modes. Canceling a selection and choosing Random returned an original arena. A one-minute round on Jingle Battle finished and restarted. One underwater capture had a cyan edge that did not recur on a second run.
+
+The automated runs used scripted input, muted audio, isolated saves and the course portion of SitBar’s pack. A separate manual playtest confirmed the music, final-lap changes and intro sounds on the courses tested. An intro can still use the original course’s sound bank. Online play and a side-by-side comparison with a console were outside the checks. `gameplay_verified=false`.
+
+**Replacement conflicts.** Both RomFS readers gave an ordinary replacement priority over the prepared `UI/cmn/menu.sarc` or `Data/objflow.byaml`. The launcher now stops before starting the game if a replacement would hide either generated file. With extra courses active, an in-game restart retains the checked files until a full relaunch.
+
 ## Booster Course Pass after import (#455)
 
 In 0.9.0 the importer wrote `enabled: false` on a first import. Version 0.9.1 enables the pass after an explicit import, including a verified existing installation, repair or reinstall. A build update without a selected package only reattaches the files and leaves the switch alone. If saving the preference fails, the importer restores the previous manifest and files.

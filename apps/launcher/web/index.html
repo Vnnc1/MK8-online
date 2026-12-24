@@ -225,6 +225,10 @@
             <input type="radio" name="mode" value="replacement">
             <span><strong>Substituição</strong>Aplica os arquivos do mod em todo o jogo.</span>
           </label>
+          <label class="mod-mode" id="mod-tracks-option" hidden>
+            <input type="radio" name="mode" value="tracks">
+            <span><strong>Pistas extras</strong>Use L/R para trocar de página no Grand Prix, no VS ou na Batalha offline. As pistas e arenas originais completam as vagas. O Contra o relógio mantém as pistas e os fantasmas originais.</span>
+          </label>
           <label class="mod-mode" id="mod-variant-option">
             <input type="radio" name="mode" value="variant">
             <span><strong>Variante</strong><span id="mod-variant-hint"></span></span>
@@ -246,7 +250,7 @@
               <button type="button" id="mod-driver-select" class="ghost">Selecionar visíveis</button>
               <button type="button" id="mod-driver-clear" class="link">Desmarcar visíveis</button>
             </div>
-            <div class="mod-driver-head"><span>Piloto original</span><span>Nome no jogo</span></div>
+            <div class="mod-driver-head"><span id="mod-base-title">Piloto original</span><span>Nome no jogo</span></div>
             <div id="mod-driver-list"><p id="mod-driver-empty" class="hint" hidden>Nenhum piloto encontrado.</p></div>
           </section>
           <div id="mod-link-fields">

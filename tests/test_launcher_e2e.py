@@ -507,6 +507,56 @@ class LauncherTests(unittest.TestCase):
         expect(dialog.get_by_label("Target variant")).to_have_value("0")
         expect(dialog.get_by_label("Minimap")).not_to_be_checked()
 
+    def test_extra_courses_filter_by_cup_and_keep_hidden_selections(self):
+        page = self.page(viewport={"width": 900, "height": 720})
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        marker = {"id": "Tracks", "tracks": {"Gu_Cake": {"disabled": True}}}
+        listing = {"mods": [{"id": "Tracks", "enabled": True}], "variants": {"Tracks": {"active": True, "marker": marker}},
+                   "variant_support": True, "track_support": True, "crashed": [], "recovery": False}
+        calls = []
+
+        def mods(route):
+            change = route.request.post_data_json or {}
+            data = listing
+            if change.get("action") == "inspect":
+                data = {"drivers": {}, "parts": [], "links": [], "extra": False, "tracks": [
+                    {"id": "Gu_Cake", "base": "Sweet Sweet Canyon", "name": "<Green>", "cup": "First"},
+                    {"id": "Cnsw_44", "base": "Yoshi's Island", "name": "Garden", "cup": "Second", "dlc": True},
+                    {"id": "Bu_BattleStadium", "base": "Battle Stadium", "name": "Fort", "battle": True},
+                ]}
+            elif change:
+                calls.append(change)
+            route.fulfill(json={"ok": True, "data": data})
+
+        page.route("**/api/mods", mods)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.get_by_role("button", name="Extra courses Tracks").click()
+        dialog = page.get_by_role("dialog", name="Tracks")
+        expect(dialog.get_by_text("2 of 3 courses selected")).to_be_visible()
+        expect(dialog.get_by_placeholder("<Green>")).to_be_disabled()
+        search = dialog.get_by_role("searchbox")
+        search.fill("arena")
+        expect(dialog.get_by_placeholder("Fort")).to_be_visible()
+        expect(dialog.get_by_placeholder("Garden")).to_be_hidden()
+        search.fill("First")
+        expect(dialog.get_by_placeholder("Fort")).to_be_hidden()
+        expect(dialog.get_by_placeholder("Garden")).to_be_hidden()
+        dialog.get_by_role("button", name="Select visible").click()
+        dialog.get_by_label("In-game name for Sweet Sweet Canyon").fill("Hill")
+        page.set_viewport_size({"width": 390, "height": 754})
+        self.assertTrue(dialog.evaluate("d => d.clientWidth >= d.scrollWidth"))
+        dialog.get_by_role("button", name="Save").click()
+        expect(dialog).to_be_hidden()
+        self.assertEqual(calls[0]["mode"], "tracks")
+        self.assertEqual(calls[0]["choices"], {
+            "Gu_Cake": {"disabled": False, "label": "Hill"}, "Cnsw_44": {"disabled": False},
+            "Bu_BattleStadium": {"disabled": False},
+        })
+
     def test_driver_collection_filter_edit_and_refuse_empty_selection(self):
         page = self.page(viewport={"width": 860, "height": 620})
         self.addCleanup(page.close)
@@ -674,6 +724,22 @@ class LauncherTests(unittest.TestCase):
         page.locator("#play-main").click()
         expect(page.locator("#notice")).to_have_text("Starting the game with CTGP Deluxe and DLC enabled. Please wait…")
         expect(page.locator("#play-beta")).to_be_hidden()  # CTGP plays offline, without Infinity
+
+    def test_extra_courses_route_primary_play_offline_without_sign_in(self):
+        page = self.page()
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        status = page.evaluate("api('status')")
+        status.update(candidate=True, tracks_enabled=True)
+        page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
+        page.route("**/api/mii/active", lambda route: route.fulfill(json={"ok": True, "data": "Pilot"}))
+        page.route("**/api/play", lambda route: route.fulfill(json={"ok": True, "data": {}}))
+        page.locator('[data-tab="play"]').click()
+        page.evaluate("refresh()")
+        expect(page.locator("#play-beta")).to_be_hidden()
+        with page.expect_request("**/api/play") as request:
+            page.locator("#play-main").click()
+        self.assertEqual(request.value.post_data_json, {"startup": "auto"})
 
     def test_play_feedback_prevents_duplicate_starts_and_stops_the_running_pid(self):
         page = self.page()

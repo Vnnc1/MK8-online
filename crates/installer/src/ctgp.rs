@@ -221,10 +221,13 @@ pub fn launch_identity(local: &Path, install: &Installation) -> Result<Option<St
 /// The save folder for a session with the pack on: `save-ctgp`, created once as a copy of `save` (the player's
 /// progress carries over; what is earned on CTGP courses stays there).
 pub fn save_folder(saves: &Path) -> Result<PathBuf> {
-    let target = crate::save_import::Target::Ctgp.folder(saves);
+    seed_save(saves, crate::save_import::Target::Ctgp.folder(saves))
+}
+
+pub(crate) fn seed_save(saves: &Path, target: PathBuf) -> Result<PathBuf> {
     if !target.try_exists().map_err(|e| e.to_string())? {
         let source = crate::save_import::Target::Regular.folder(saves);
-        let pending = saves.join("save-ctgp.pending");
+        let pending = target.with_extension("pending");
         if pending.try_exists().map_err(|e| e.to_string())? {
             fs::remove_dir_all(&pending).map_err(|e| e.to_string())?;
         }
@@ -277,6 +280,7 @@ mod tests {
             dlc_supported: true,
             pack_supported: supported,
             cups_supported: supported,
+            custom_tracks_supported: false,
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
             infinity_supported: false,
@@ -416,6 +420,11 @@ mod tests {
         assert_eq!(fs::read(target.join("user/progress.bin")).unwrap(), b"base");
         fs::write(target.join("user/progress.bin"), b"ctgp").unwrap();
         assert_eq!(save_folder(&saves).unwrap(), target); // seeded only once
+        assert_eq!(fs::read(target.join("user/progress.bin")).unwrap(), b"ctgp");
+        let course = seed_save(&saves, saves.join("save-tracks-first")).unwrap();
+        fs::write(course.join("user/progress.bin"), b"new cup").unwrap();
+        let second = seed_save(&saves, saves.join("save-tracks-second")).unwrap();
+        assert_eq!(fs::read(second.join("user/progress.bin")).unwrap(), b"base");
         assert_eq!(fs::read(target.join("user/progress.bin")).unwrap(), b"ctgp");
         assert_eq!(
             fs::read(saves.join("save/user/progress.bin")).unwrap(),

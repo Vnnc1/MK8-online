@@ -1058,7 +1058,7 @@ function focusMod(id, action, index = -1) {
   (button || toggle || fallback).focus();
 }
 
-function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {} }) {
+function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {}, track_support = false }) {
   installedModNames = mods.map(mod => mod.id);
   variantSupport = variant_support;
   const focused = document.activeElement?.dataset;
@@ -1099,10 +1099,10 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
       const entry = usage.get(id);
       const marker = entry?.marker || {};
       const target = marker.target && byId.get(variant_targets[id]);
-      const mode = !entry?.active ? "replacement" : marker.target ? "link" : "variant";
-      const caption = { replacement: "Substituição", variant: "Variante", link: "Complemento" };
+      const mode = !entry?.active ? "replacement" : marker.tracks ? "tracks" : marker.target ? "link" : "variant";
+      const caption = { replacement: "Substituição", variant: "Variante", link: "Complemento", tracks: "Pistas extras" };
       const button = modButton(entry?.invalid ? "Verificar" : caption[mode], "configure", id,
-        () => openModUsage(id, enabled, mode, entry, target, mods));
+        () => openModUsage(id, enabled, mode, entry, target, mods, track_support));
       button.dataset.mode = mode;
       button.disabled = !variant_support;
       row.insertCell().append(button);
@@ -1197,18 +1197,23 @@ function showModRoles(link, selected) {
   }
 }
 
-function driverPreferences(choices, marker, title, distinct, refresh) {
+function packPreferences(choices, savedChoices, marker, title, distinct, refresh, tracks) {
   const list = $("mod-driver-list");
   const empty = $("mod-driver-empty");
   const filter = $("mod-driver-filter");
   const select = $("mod-driver-select");
   const clear = $("mod-driver-clear");
   const rows = [];
+  i18n.text($("mod-drivers-title"), tracks ? "Pistas do pacote" : "Pilotos do pacote");
+  i18n.text($("mod-base-title"), tracks ? "Pista original" : "Piloto original");
+  i18n.text(empty, tracks ? "Nenhuma pista encontrada." : "Nenhum piloto encontrado.");
+  filter.placeholder = i18n.t(tracks ? "Filtrar por pista ou copa" : "Filtrar por nome ou piloto");
+  filter.setAttribute("aria-label", filter.placeholder);
   filter.value = "";
   list.replaceChildren();
   for (const choice of choices) {
-    const saved = marker.choices?.[choice.id];
-    const active = choice.status === "active";
+    const saved = savedChoices?.[choice.id];
+    const active = tracks || choice.status === "active";
     const row = document.createElement("div");
     const original = document.createElement("label");
     const check = document.createElement("input");
@@ -1231,19 +1236,28 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
     base.dataset.userContent = "";
     base.textContent = choice.base;
     info.append(base);
-    original.append(check, icon, info);
+    original.append(check);
+    if (!tracks) original.append(icon);
+    original.append(info);
     row.append(original);
     const label = document.createElement("input");
     if (active) {
       const detail = document.createElement("small");
-      i18n.text(detail, choice.portraits.length ? `${choice.portraits.length} de 3 retratos` : "Retratos genéricos");
-      const roles = { Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados" };
-      detail.title = choice.portraits.map(role => i18n.t(roles[role])).join(" · ");
+      if (tracks) {
+        detail.dataset.userContent = "";
+        detail.textContent = choice.battle ? i18n.t("Arena de batalha")
+          : [choice.dlc && "DLC", choice.cup].filter(Boolean).join(" · ");
+      } else {
+        i18n.text(detail, choice.portraits.length ? `${choice.portraits.length} de 3 retratos` : "Retratos genéricos");
+        const roles = { Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados" };
+        detail.title = choice.portraits.map(role => i18n.t(roles[role])).join(" · ");
+      }
       info.append(detail);
       label.type = "text";
       label.maxLength = 56;
       label.spellcheck = false;
-      label.placeholder = (!distinct && marker.label) || choice.name || (distinct ? title + " — " + choice.base : title);
+      label.placeholder = tracks ? choice.name || (choices.length > 1 ? title + " — " + choice.base : title)
+        : (!distinct && marker.label) || choice.name || (distinct ? title + " — " + choice.base : title);
       label.value = saved?.label || "";
       label.dataset.userContent = "";
       label.setAttribute("aria-label", i18n.t(`Nome no jogo de ${choice.base}`));
@@ -1269,7 +1283,9 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
   filter.oninput = () => {
     const text = filter.value.trim().toLowerCase();
     for (const { choice, row, label } of rows) {
-      row.hidden = ![choice.base, choice.name, label.value, label.placeholder].some(v => v?.toLowerCase().includes(text));
+      row.hidden = ![choice.base, choice.name, choice.cup, choice.dlc ? "DLC" : "",
+        choice.battle ? i18n.t("Arena de batalha") : "", label.value, label.placeholder]
+        .some(v => v?.toLowerCase().includes(text));
     }
     list.scrollTop = 0;
     refresh();
@@ -1277,7 +1293,7 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
   return {
     update() {
       const count = available.filter(r => r.check.checked).length;
-      i18n.text($("mod-driver-count"), `${count} de ${available.length} selecionados`);
+      i18n.text($("mod-driver-count"), tracks ? `${count} de ${available.length} selecionadas` : `${count} de ${available.length} selecionados`);
       for (const { check, label } of available) label.disabled = !check.checked;
       select.disabled = !available.some(r => !r.row.hidden && !r.check.checked);
       clear.disabled = !available.some(r => !r.row.hidden && r.check.checked);
@@ -1292,7 +1308,7 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
   };
 }
 
-async function openModUsage(id, enabled, current, entry, target, mods) {
+async function openModUsage(id, enabled, current, entry, target, mods, trackSupport) {
   const request = ++inspection;
   const marker = entry?.marker || {};
   const previous = entry || null;
@@ -1321,12 +1337,14 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     return;
   }
   if (request !== inspection || !usageDialog.open) return;
-  const { drivers, parts, links, extra, choices = [] } = result;
+  const { drivers, parts, links, extra, choices = [], tracks = [] } = result;
   const active = choices.filter(c => c.status === "active");
   const multiple = choices.length > 1 || choices.length > 0 && !!marker.choices;
-  const preferences = multiple ? driverPreferences(choices, marker, marker.label || id, result.distinct_models, refreshUsage) : null;
+  let preferences, editing;
+  const draft = { variant: marker.choices, tracks: marker.tracks };
   const detected = [...Object.values(drivers), ...parts];
   const variant = detected.length > 0;
+  $("mod-tracks-option").hidden = !trackSupport || !tracks.length;
   if (variant) {
     i18n.text(status, multiple ? `${active.length} compatíveis · ${choices.length - active.length} indisponíveis`
       : `Mod para ${detected.join(" · ")}`);
@@ -1339,6 +1357,11 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
   else if (choices.some(c => c.status === "requires paired kart")) i18n.text(status, "Requer um kart compatível.");
   else if (extra) i18n.text(status, "Nenhuma variante compatível. Configure o mod do piloto como variante primeiro.");
   else i18n.text(status, "Nenhum piloto ou peça compatível. Este mod pode ser usado como substituição.");
+  if (tracks.length) {
+    i18n.text(status, !trackSupport ? "Prepare o jogo novamente para usar pistas extras."
+      : tracks.some(t => t.dlc) ? "As pistas de DLC exigem o Booster Course Pass ativo."
+      : "Em Pistas extras, o jogo ignora as alterações globais do pacote.");
+  } else if (result.track_error) i18n.text(status, "Não foi possível ler os mapas das pistas deste mod.");
   options.hidden = false;
   options.disabled = false;
   $("mod-variant-option").hidden = !variant;
@@ -1366,11 +1389,19 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     const link = links[select.value];
     $("mod-variant-name").hidden = label.disabled = mode !== "variant"
       || multiple && !parts.length && id.length <= 56 && !marker.label;
-    $("mod-drivers").hidden = mode !== "variant" || !multiple;
-    const empty = mode === "variant" && multiple && !preferences.update() && !parts.length;
+    const courses = mode === "tracks";
+    const showList = courses || mode === "variant" && multiple;
+    $("mod-drivers").hidden = !showList;
+    if (showList && editing !== mode) {
+      if (preferences) draft[editing] = preferences.values();
+      editing = mode;
+      preferences = packPreferences(courses ? tracks : choices, draft[mode], marker,
+        marker.label || id, result.distinct_models, refreshUsage, courses);
+    }
+    const empty = showList && !preferences.update() && (courses || !parts.length);
     $("mod-link-fields").hidden = select.disabled = mode !== "link";
     const waiting = mode === "link" && link && !mods.find(mod => mod.id === link.pack)?.enabled;
-    const message = empty ? "Selecione pelo menos um piloto."
+    const message = empty ? courses ? "Selecione pelo menos uma pista." : "Selecione pelo menos um piloto."
       : waiting ? "Ative a variante de destino para usar este complemento."
       : !enabled ? "Ative o mod na lista para usá-lo no jogo." : "";
     i18n.text(help, message);
@@ -1400,8 +1431,9 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     const change = { action: "configure", id, mode, previous };
     if (mode === "variant") {
       change.label = label.value.trim();
-      if (preferences) change.choices = preferences.values();
+      if (multiple) change.choices = preferences.values();
     }
+    if (mode === "tracks") change.choices = preferences.values();
     if (mode === "link") {
       const link = links[select.value];
       Object.assign(change, { target: link.pack, driver: link.driver, roles: [...selected] });
@@ -2214,7 +2246,7 @@ function renderPlayNetwork(hidden) {
 }
 function renderPlayServer() {
   const info = infinityInfo;
-  const offline = !canStartGame && !gamePid || ctgpOffline || steamSession;
+  const offline = !canStartGame && !gamePid || offlinePack || steamSession;
   const rustendo = chosenNetwork() === "rustendo" && !info?.play;
   // (no switching while a game, a line on Infinity or a Rustendo connection is under way)
   renderPlayNetwork(offline || !!gamePid || !!info?.play || rustendoConnecting);
@@ -2401,7 +2433,7 @@ setInterval(loadInfinity, 2000);
 
 /* ---------- Jogar e suporte ---------- */
 const playSolo = () => api("play", { online: false });
-// Steam rooms and CTGP start the game without Infinity (CTGP plays offline).
+// Steam rooms and offline course packs start without Infinity.
 const playAuto = () => api("play", { startup: "auto" });
 const playOffline = () => api("play", { startup: "offline" });
 const optionsPanel = $("play-options-panel");
@@ -2525,7 +2557,7 @@ $("play-main").onclick = () => {
     try { playSparkles(); } catch {}
     try { playShimmer(); } catch {}
   }
-  if (ctgpOffline || steamSession) return playAction("Iniciando jogo…", () => withPilot("play", playAuto));
+  if (offlinePack || steamSession) return playAction("Iniciando jogo…", () => withPilot("play", playAuto));
   if (chosenNetwork() === "rustendo" && !infinityInfo?.play) {
     if (busy || launchPending || rustendoConnecting) return;
     return action(playRustendo);
@@ -2544,7 +2576,7 @@ $("play-offline").onclick = () => {
   return playAction("Iniciando jogo…", () => withPilot("play", playOffline));
 };
 $("play-online").onclick = () => action(() => withPilot("session", () => api("play", { online: true })));
-let ctgpOffline = false;
+let offlinePack = false;
 $("community-links").onclick = $("support-credits").onclick = $("infinity-links").onclick = event => {
   const link = event.target.closest("a");
   if (!link || (!window.__TAURI_INTERNALS__ && $("community-links").dataset.native !== "true")) return;
@@ -2698,7 +2730,7 @@ function refresh() {
 async function refreshStatus() {
   const status = await api("status");
   setBuildOutdated(!!status.candidate_outdated);
-  ctgpOffline = !!status.ctgp?.enabled;
+  offlinePack = !!status.ctgp?.enabled || !!status.tracks_enabled;
   const nextGamePid = status.game_pid || null;
   if (gamePid && gamePid !== nextGamePid) settingsSyncPending = true;
   gamePid = nextGamePid;
@@ -2819,7 +2851,7 @@ async function refreshStatus() {
   const active = session.hosting || session.slot !== null;
   for (const id of ["steam-host", "steam-host-manual"]) {
     $(id).hidden = active;
-    $(id).disabled = ctgpOffline || !!status.game_pid || running || status.setup.state === "running" || miiBusy || dlcBusy;
+    $(id).disabled = offlinePack || !!status.game_pid || running || status.setup.state === "running" || miiBusy || dlcBusy;
   }
   if (!busy && document.activeElement !== $("steam-navigation")) {
     $("steam-navigation").value = session.steam_auto_join === false ? "manual" : "automatic";

@@ -225,7 +225,7 @@ pub fn launch(
     username: &str,
 ) -> Result<Child> {
     validate_installation(install, local)?;
-    spawn_game(install, local, network, username, None)
+    spawn_game(install, local, network, username, None, None)
 }
 
 pub fn launch_candidate(
@@ -235,7 +235,60 @@ pub fn launch_candidate(
     username: &str,
 ) -> Result<Child> {
     validate_candidate(install, local)?;
-    spawn_game(install, local, network, username, None)
+    spawn_game(install, local, network, username, None, None)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrackPack {
+    identity: String,
+    cups_extra: String,
+    #[serde(default)]
+    arenas: String,
+}
+
+impl TrackPack {
+    fn validate(&self) -> Result<()> {
+        let (pages, tail) = self.arenas.as_bytes().as_chunks::<2>();
+        if self.identity.len() != 64
+            || !self.identity.bytes().all(|b| b.is_ascii_hexdigit())
+            || (self.cups_extra.is_empty() && self.arenas.is_empty())
+            || pages.len() > 8
+            || !tail.is_empty()
+            || pages.contains(b"00")
+            || !self
+                .arenas
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            || self.cups_extra.len() > 8192
+            || !self
+                .cups_extra
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_:,;=".contains(&b))
+        {
+            return Err("Configuração de pistas extras inválida.".into());
+        }
+        Ok(())
+    }
+}
+
+pub fn launch_tracks(
+    install: &Installation,
+    local: &Path,
+    username: &str,
+    candidate: bool,
+    tracks: &TrackPack,
+) -> Result<Child> {
+    if candidate {
+        validate_candidate(install, local)?;
+    } else {
+        validate_installation(install, local)?;
+    }
+    if !install.custom_tracks_supported || !install.cups_supported {
+        return Err("Prepare o jogo novamente para usar pistas extras.".into());
+    }
+    tracks.validate()?;
+    spawn_game(install, local, None, username, None, Some(tracks))
 }
 
 /// Test startup with the installed assets and a separate writable profile.
@@ -245,7 +298,7 @@ pub fn launch_mod_probe(
     scratch: &Path,
     username: &str,
 ) -> Result<Child> {
-    spawn_game(install, local, None, username, Some(scratch))
+    spawn_game(install, local, None, username, Some(scratch), None)
 }
 
 /// Number of previous game logs kept in `logs/` (the current one stays at `game.log`).
@@ -329,6 +382,7 @@ fn spawn_game(
     network: Option<(String, u8)>,
     username: &str,
     probe: Option<&Path>,
+    tracks: Option<&TrackPack>,
 ) -> Result<Child> {
     let mii_directory = mii_resources::launch_directory(local)?;
     let native_head = mii_native::launch_directory(local, network.is_some())?;
@@ -337,24 +391,33 @@ fn spawn_game(
     }
     mii::read(local)?;
     let dlc_root = dlc::launch_root(local, install)?;
-    let pack = ctgp::launch_overlay(local, install)?;
+    let pack = if tracks.is_some() {
+        Some(local.join("derived/tracks/current/romfs"))
+    } else {
+        ctgp::launch_overlay(local, install)?
+    };
     // Online, the added cups stay off: each machine would decide alone which races are a CTGP cup's (the game sends
     // course IDs, which the added cups borrow), so all play the game's cups and courses with the pack's files.
-    let cups = match network {
-        Some(_) => String::new(),
-        None => ctgp::launch_cups(local, install)?,
+    let cups = match (tracks, &network) {
+        (Some(tracks), None) => tracks.cups_extra.clone(),
+        (_, Some(_)) => String::new(),
+        (None, None) => ctgp::launch_cups(local, install)?,
     };
     let writable = probe.unwrap_or(local);
     let saves = writable.join("user-no-mii");
     save_import::recover(writable, save_import::Target::Regular)?;
-    if pack.is_some() {
+    if pack.is_some() && tracks.is_none() {
         save_import::recover(writable, save_import::Target::Ctgp)?;
     }
     fs::create_dir_all(&saves).map_err(|e| e.to_string())?;
     // The CTGP pack keeps its own saves (records and ghosts of its courses), seeded once from the regular ones.
-    let save_dir = match &pack {
-        Some(_) => ctgp::save_folder(&saves)?,
-        None => save_import::Target::Regular.folder(&saves),
+    let save_dir = match (tracks, &pack) {
+        (Some(tracks), _) => ctgp::seed_save(
+            &saves,
+            saves.join(format!("save-tracks-{}", tracks.identity)),
+        )?,
+        (_, Some(_)) => ctgp::save_folder(&saves)?,
+        _ => save_import::Target::Regular.folder(&saves),
     };
     if probe.is_none() {
         rotate_game_log(writable)?;
@@ -388,6 +451,13 @@ fn spawn_game(
         .stdin(Stdio::null())
         .stdout(Stdio::from(log.try_clone().map_err(|e| e.to_string())?))
         .stderr(Stdio::from(log));
+    if let Some(tracks) = tracks {
+        cmd.env("MK8_CUSTOM_TRACKS", "1")
+            .env("MK8_ARENAS_EXTRA", &tracks.arenas);
+    } else {
+        cmd.env_remove("MK8_CUSTOM_TRACKS")
+            .env_remove("MK8_ARENAS_EXTRA");
+    }
     if let Some(layers) = vk_layers_disabled(std::env::var_os("VK_LOADER_LAYERS_DISABLE")) {
         cmd.env("VK_LOADER_LAYERS_DISABLE", layers);
     }
@@ -474,6 +544,28 @@ fn spawn_game(
 mod tests {
     use super::*;
     #[test]
+    fn course_launch_uses_a_fixed_save_key_and_rejects_unsafe_input() {
+        let mut pack = TrackPack {
+            identity: "e0".repeat(32),
+            arenas: String::new(),
+            cups_extra: "30000=27:31000:TK000,28:31001:TK001,19:31002:TK002,17:31003:TK003".into(),
+        };
+        pack.validate().unwrap();
+        pack.identity.replace_range(..2, "..");
+        assert!(pack.validate().is_err());
+        pack.identity = "0".repeat(64);
+        pack.cups_extra.push('\n');
+        assert!(pack.validate().is_err());
+        pack.cups_extra.clear();
+        for invalid in ["", "f", "2z", "ff00", "010101010101010101"] {
+            pack.arenas = invalid.into();
+            assert!(pack.validate().is_err());
+        }
+        pack.arenas = "ff20".into();
+        pack.validate().unwrap();
+    }
+
+    #[test]
     fn an_unset_font_path_passes_the_install_check() {
         let check_fonts = |config: &Config| {
             inspect(config)
@@ -546,6 +638,7 @@ mod tests {
             dlc_supported: false,
             pack_supported: false,
             cups_supported: false,
+            custom_tracks_supported: false,
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
             infinity_supported: false,

@@ -2,6 +2,39 @@
 
 [Índice](README.md) · [English](../../en/log/ctgp-dlc.md)
 
+## Pistas e arenas extras
+
+**24/12/2026 · 4.0.1 · versão de desenvolvimento.** [Como usar o launcher](../GUIDE.md#pistas-e-arenas-extras) · [Créditos do pacote de teste](../THIRD_PARTY.md#gamebanana)
+
+Um mod de RomFS ativo no modo **Pistas extras** acrescenta pistas ao Grand Prix, ao VS e à Batalha offline. O launcher prepara apenas os arquivos selecionados em `derived/tracks/current`. Cada pista ou arena tem uma pasta própria e usa os arquivos originais da vaga quando faltam arquivos no mod. A lista `MapObjResList` do mapa limita as substituições de objetos originais à pista em uso. Alterações globais de interface, patches de código e outras substituições do pacote ficam de fora.
+
+**Water Park T · Pauline Cup · 24/12/2026.** Ao buscar o objeto 140 (`TTP_DashKanaami`), o jogo tentou ler o endereço `0x4` em `f_70007fa034`. Começar diretamente em Water Park T reproduziu a mesma falha no Windows que a troca de Roulette Road para essa pista. Incluir a definição ausente evitou a falha, mas a rampa continuou invisível até o jogo conseguir listar seus arquivos em `MapObj`.
+
+O launcher lê a lista `MapObjIdList` e os objetos posicionados em `Obj`. Ele acrescenta apenas os IDs ausentes a uma cópia privada de `Data/objflow.byaml` do jogo e prepara as novas pastas de recursos para a leitura na inicialização. O launcher interrompe a preparação se faltar uma definição ou um modelo, se duas definições do mesmo ID novo forem incompatíveis ou se houver conflito entre arquivos. As quatro pistas usam 34 dos 47 objetos novos do pacote. As 1.151 entradas originais e o ID do save do conjunto de pistas permaneceram intactos.
+
+O launcher do Windows refez o cache existente. Uma sessão de VS offline concluiu Roulette Road e Water Park T nessa ordem. No Ubuntu, o teste abriu cada pista separadamente, concluiu a Pauline Cup no Grand Prix e iniciou a copa de novo. Os testes usaram os arquivos de RomFS do pacote, sem som e sem os patches de código.
+
+**Roulette Road v1.0.** O jogo carrega antecipadamente a pasta `Course/<vaga>` e suas subpastas. Ele carregava 49,2 MiB de objetos ali e depois os solicitava de novo. No Windows, faltou espaço em `CourseResource` para o céu. Em uma das partidas, uma alocação posterior de 48 bytes falhou e o jogo tentou gravar no endereço `0x8`.
+
+Agora o jogo lê o cenário, os modelos dos itens e os ícones das copas sob demanda em `CourseAssets/<vaga>`. O launcher refaz o cache e mantém o save do conjunto de pistas. O pacote contém as duas faixas de música e quatro bancos de som de objetos. A introdução usa o banco original de Electrodrome.
+
+O launcher do Windows refez o cache e manteve o ID do save. Na mesma sessão de VS offline, o teste concluiu Great ? Block Ruins e Electrodrome e entrou em Roulette Road com o céu visível. Outro teste abriu a primeira pista do CTGP com 41 copas extras. O Ubuntu também exibiu o céu e carregou uma arena de Batalha com um modelo próprio e quatro arquivos de colisão.
+
+- A tabela da versão 4.0.1 tem 24 copas de corrida e uma entrada de Batalha. Cabem mais 48 copas em quatro páginas, incluindo 16 do CTGP. Animal Crossing mantém as quatro estações em uma vaga. A tela de Batalha usa os oito IDs originais na ordem de exibição e aceita mais oito páginas.
+- Os recordes e fantasmas da equipe no Contra o relógio usam os IDs das pistas originais. Por isso as páginas extras ficam ocultas nesse modo. Cada conjunto de pistas recebe um save separado, copiado uma vez do save normal. A chave inclui os IDs em ordem e os dados de mapa e colisão. Renomear uma pista mantém o save.
+- No Windows, o carregamento de 160 miniaturas esgotava a memória de `UIHeap_MenuSub` na tela de título. Com 256 miniaturas, faltou espaço também nas áreas de memória superiores. Ativar 5 a 8 jogadores revelou outro limite em `UIHeap_Menu`. O jogo agora reserva o tamanho das imagens extras e o aumento de `menu.sarc`, arredondados para cima em blocos de 4 KiB, nas áreas correspondentes e nas que as contêm. Os menus originais mantêm os tamanhos anteriores.
+- O launcher verifica se a biblioteca do jogo inclui cinco funções. Atualizar só o runtime de uma versão antiga mantém as pistas extras desativadas.
+
+**Testes locais no Windows e no Ubuntu.** O launcher iniciou o jogo nos dois sistemas. No total, os testes chegaram à largada nas 96 pistas e ao início da partida nas oito arenas de SitBar. As 48 vagas do jogo base foram testadas no Ubuntu com o DLC desativado. As 48 vagas do DLC e as oito arenas foram testadas no Windows com o DLC ativado.
+
+- No Windows, a 1-Up Cup em 200 cc passou pelas quatro corridas, pelo resultado, pelo pódio e por uma nova largada. No VS, Windmill Isle abriu nas quatro estações. Os testes com quatro e oito jogadores simulados chegaram à pista Mario Circuit. CTGP e SitBar dividiram uma página em uma configuração com 40 copas extras.
+- Um teste de capacidade repetiu pacotes até preencher 48 copas e oito páginas de Batalha. Com 256 miniaturas, os dois sistemas chegaram à última pista e à última arena. No Windows, as oito telas foram atualizadas durante a corrida.
+- Os dois sistemas cobriram juntos os cinco modos de Batalha. Ao cancelar uma seleção e escolher Aleatório, o jogo abriu uma arena original. Uma partida de um minuto em Jingle Battle terminou e reiniciou. Uma captura de um trecho submerso mostrou uma borda ciano que não reapareceu no segundo teste.
+
+Os testes automáticos usaram comandos programados, áudio mudo, saves isolados e a parte de pistas do pacote de SitBar. Um teste manual separado confirmou as músicas, as mudanças na última volta e os sons de abertura nas pistas testadas. A abertura ainda pode usar o banco de sons da pista original. Não houve teste de partidas online nem comparação lado a lado com o console. `gameplay_verified=false`.
+
+**Conflitos com substituições.** Os dois leitores de RomFS davam prioridade à substituição comum sobre os arquivos gerados `UI/cmn/menu.sarc` e `Data/objflow.byaml`. Agora o launcher impede a partida se uma substituição ocultar algum desses arquivos. Com pistas extras ativas, reiniciar pelo menu mantém os arquivos verificados até reabrir o jogo pelo launcher.
+
 ## Booster Course Pass após a importação (#455)
 
 Na versão 0.9.0, o importador gravava `enabled: false` na primeira importação. Na versão 0.9.1, uma importação explícita ativa o pacote, inclusive ao verificar uma instalação existente, reparar ou reinstalar. Uma atualização da build sem pacote selecionado apenas reassocia os arquivos e mantém a preferência. Se a gravação da preferência falhar, o importador restaura o manifesto e os arquivos anteriores.

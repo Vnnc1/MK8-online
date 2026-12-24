@@ -50,6 +50,7 @@ jobs:
           local/python/bin/python -m unittest discover -s tests -p test_pipeline.py
           local/python/bin/python -m unittest discover -s tests -p test_linux_elf.py
           local/python/bin/python -m unittest tests.test_linux_setup tests.test_import_mod tests.test_variants
+          local/python/bin/python -m unittest tests.test_custom_tracks tests.test_cup_relocation tests.test_ctgp_pack
           local/python/bin/python -m unittest discover -s tests -p test_linux_nextendo_keyring.py
       - name: Vendor-independent graphics and package tests
         run: |
@@ -80,7 +81,7 @@ jobs:
           # Settings, menu and save.
           local/python/bin/python -m unittest tests.test_settings_button tests.test_settings_controls tests.test_settings_menu \
             tests.test_settings_values tests.test_ui_language tests.test_game_settings tests.test_save_data \
-            tests.test_menu_audio tests.test_desired_language tests.test_course_music tests.test_audio_voice_start \
+            tests.test_menu_audio tests.test_menu_content tests.test_desired_language tests.test_course_music tests.test_audio_voice_start \
             tests.test_infinity_runtime
           # Submission fence scan, Yaz0, Vulkan driver report, Linux build targets.
           local/python/bin/python -m unittest tests.test_leaf_lists tests.test_yaz0_native \

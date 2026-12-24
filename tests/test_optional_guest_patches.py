@@ -15,6 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 
+import cup_relocation  # noqa: E402
 import eight_players  # noqa: E402
 import experimental  # noqa: E402
 from guest_source import verified_bytes  # noqa: E402
@@ -67,11 +68,13 @@ class OptionalGuestPatchTest(unittest.TestCase):
             output = Path(temporary)
             original = self.main / cadence.UNIT
             src = experimental.patch_no_mii_unit(original, output)
+            src = cup_relocation.patch_unit(src, output)
             src = cadence.patch_unit(src, output, original)
             src = eight_players.patch_unit(src, original, output, self.main.parent)
             src = variant_hooks.patch_unit(src, original, output)
             code = src.read_text(encoding='utf-8')
             self.assertIn('if (mk8_no_mii_renderer()) return;', code)
+            self.assertIn('c->x[8] += mk8_course_menu_heap() + mk8_course_picture_heap();', code)
             self.assertIn(cadence.HOOK, code)
             self.assertIn('if (variants_enabled())', code)
             if (self.main.parent/eight_players.VARIANT/'main').is_dir():

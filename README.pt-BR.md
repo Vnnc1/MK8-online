@@ -83,6 +83,7 @@ Se o launcher pedir, escolha **Instalar → Atualizar a build** antes de jogar. 
 | Escolher o tamanho inicial da janela | Configurações → Configurações do jogo → Imagem → Tamanho da janela |
 | Mudar o idioma do jogo | Jogar → Idioma |
 | Adicionar o [Booster Course Pass](docs/pt-BR/GUIDE.md#dlc-booster-course-pass), o [CTGP Deluxe](docs/pt-BR/GUIDE.md#pacote-de-pistas-ctgp-deluxe) ou [mods](docs/pt-BR/GUIDE.md#mods-de-romfs) | Jogar → Conteúdo adicional |
+| Adicionar [pistas e arenas extras](docs/pt-BR/GUIDE.md#pistas-e-arenas-extras) na versão de desenvolvimento | Jogar → Conteúdo adicional → Mods RomFS → Pistas extras |
 | Alterar o [Discord Rich Presence](docs/pt-BR/GUIDE.md#discord-rich-presence) (ativo por padrão) | Configurações → Configurações do launcher |
 
 <details>

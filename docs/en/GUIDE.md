@@ -6,7 +6,7 @@
 
 - **First race** — [Requirements](#requirements) · [Install and play](#install-and-play) · [Mii](#mii) · [Controls](#controllers)
 - **Play together** — [One screen](#split-screen) · [Online services](#which-server-to-use) · [Steam and LAN](#steam-rooms-with-friends)
-- **Customize** — [DLC](#booster-course-pass-dlc) · [CTGP](#ctgp-deluxe-course-pack) · [Mods](#romfs-mods) · [Variants](#native-cosmetic-variants) · [Fonts](#console-fonts)
+- **Customize** — [DLC](#booster-course-pass-dlc) · [CTGP](#ctgp-deluxe-course-pack) · [Extra courses](#extra-courses-and-arenas) · [Mods](#romfs-mods) · [Variants](#native-cosmetic-variants) · [Fonts](#console-fonts)
 - **Settings** — [Graphics](#graphics) · [F1 and audio](#in-game-menu-and-settings) · [Discord activity](#discord-rich-presence)
 - **Manage files** — [Update, back up or uninstall](#updating-portable-mode-and-uninstalling) · [Import or restore a save](#importing-save-data)
 - **Get help** — [Troubleshooting](#troubleshooting) · [Freeze or crash](#reporting-a-problem) · [Known issues](STATUS.md#open-items)
@@ -255,10 +255,10 @@ Close the game and open **Play → Additional content → RomFS mods**. Use trus
 
 1. **Get a file.** In **Browse GameBanana**, choose a category, open a listing, check its requirements and select **Download**. If you already have a ZIP, RAR or 7Z, skip this step.
 2. **Install it.** Choose **Install from file**, pick the archive and confirm the name or folders. A download alone does not install a mod. New mods start disabled.
-3. **Choose how to use it.** For a character skin that keeps the original, choose [Use as → Variant](#native-cosmetic-variants). **Replacement** changes the asset everywhere on your PC.
+3. **Choose how to use it.** For a character skin that keeps the original, choose [Use as → Variant](#native-cosmetic-variants). For courses, choose [Extra courses](#extra-courses-and-arenas) to keep the originals. **Replacement** changes the asset everywhere on your PC.
 4. **Enable and play.** Turn on the mod and start the game. For a variant, select the original driver or press **X** on the original kart, tire or glider. Use **L/R** to change driver pages.
 
-**Missing a choice?** Check that the original is unlocked and that the mod is enabled. Variants support up to four local players. Turn off CTGP, 5–8 player mode and conflicting menu replacements. Mii outfits are unsupported.
+**Missing a choice?** Check that the original is unlocked and the mod is enabled. Variants support up to four local players. Turn off 5–8 player mode and conflicting menu replacements. CTGP on its own disables variants. The [extra courses preview](#extra-courses-and-arenas) can combine them with CTGP. Mii outfits are unsupported.
 
 <details>
 <summary><strong>GameBanana categories, downloads and manual installation</strong></summary>
@@ -284,9 +284,34 @@ On builds with the native selector, leave **Use drivers as variants** checked to
 
 Use **Search installed mods** to find a mod by name. Select **Enabled only** to narrow the results to active mods. The numbers still show the full load order. Clear the filters to reorder mods if any rows are hidden.
 
-Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file. When a crash leaves a mod report, the launcher automatically tries to reproduce it through the title screen in an offline test profile. It disables the mod or combination it isolates and shows the result with **Open log**. If the startup check cannot isolate the crash, the message lists all the active mods it disabled for recovery. Crashes during a race or online may need the original scenario to reproduce.
+Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file.
+
+After a crash, the launcher can test ordinary replacements offline up to the title screen. It disables the mods it isolates and offers **Open log**. If it cannot isolate the cause, or if the report includes a variant or extra course, it disables the flagged mods together. Re-enable them one at a time to narrow down the cause.
 
 A replacement that changes `UI/cmn/common.sarc` or `menu.sarc` can disable the native Menu entry. Agree on manual mods with Steam friends. Use the dedicated importer for CTGP.
+
+</details>
+
+### Extra courses and arenas
+
+**Development builds only.** Prepare or update the game with this launcher to add compatible RomFS courses alongside the originals. Version 0.9.1 supports ordinary replacements and the separate CTGP importer.
+
+1. In **RomFS mods**, click **Replacement** next to the installed pack. Choose **Use as → Extra courses**.
+2. Select the courses to keep. Search by cup, course or **Battle arena**. Edit names if needed, save and enable the pack.
+3. Start the game offline. Press **L/R** on the cup screen in Grand Prix or VS Race, or on the arena screen in Battle. In VS and Battle, set **Courses** to **Choose** to pick a specific course.
+
+The game fills empty slots with originals. Courses based on DLC slots need the Booster Course Pass enabled. Time Trials keep the original courses and ghosts. Disable extra course packs before joining a room or going online.
+
+Each course lineup starts with a copy of your regular save. Changing the selection or pack order can switch saves. Disable the packs and CTGP to return to your usual progress. Keep the `save-tracks-…` folders under **Open active saves** to reuse a lineup.
+
+<details>
+<summary><strong>Combining packs and troubleshooting</strong></summary>
+
+- Up to 48 extra cups fit across four pages. CTGP Deluxe uses 16 of those. To use both, import CTGP with the default 16 new cups. Battle has room for eight extra pages.
+- Packs that use the same original slot can coexist in different cups or on different arena pages. A missing thumbnail uses the original picture.
+- If another mod replaces the course menu or object table, the launcher names the mod and file. Disable that replacement and try again.
+- If the launcher reports a missing track object, reinstall the complete pack, including its `Data` and `MapObj` folders. If two packs define the same new object differently, enable one at a time.
+- This mode skips global changes such as menu replacements and trophies. Packs that depend on code patches or a different game version may look wrong or stop loading. Disable the affected course and restart.
 
 </details>
 
@@ -425,7 +450,7 @@ The main menu's **Info** button opens a local **How to Play** window covering co
 
 **Mods → Mod presets** saves order and enabled states in three local slots. Choose a slot, optionally enter a preset name and confirm **Save current setup**. A preset always includes the full list, even during a search. **Load preset** requires the same installed mod folder IDs. Adding or removing a mod prevents loading and leaves the current setup intact. Presets contain no mod files.
 
-**F1 → Mods** lists installed mods in load order. Search by name, author or category. Open a mod and select its name to enable or disable it. Press left or right on **Load order** to move it in the full list, even when searching. When two enabled mods replace the same file, the later one wins. Save your progress and return to the list. For ordinary replacements, confirm **Restart the game to apply**. If you see **Variant changes**, close the game and reopen it from the launcher to refresh the selector. This also applies to presets that change variants. Variants are excluded from shared-file conflicts. Install or remove mods in **Play → Additional content** in the launcher.
+**F1 → Mods** lists installed mods in load order. Search by name, author or category. Open a mod and select its name to enable or disable it. Press left or right on **Load order** to move it in the full list, even when searching. When two enabled mods replace the same file, the later one wins. Save your progress and return to the list. For ordinary replacements, confirm **Restart the game to apply**. Changes to variants or extra courses require a full relaunch, as do changes to any mod or preset while extra courses are active. When you see **Relaunch required**, close the game and start it again from the launcher. Install or remove mods in **Play → Additional content** in the launcher.
 
 </details>
 

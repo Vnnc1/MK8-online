@@ -153,9 +153,14 @@ pub fn recovery_pending(local: &Path) -> bool {
 // Use the very same order, enable bits and folder limit as the RomFS page.
 pub(crate) fn enabled_variants(local: &Path) -> io::Result<Vec<String>> {
     let dir = folder(local);
+    // The game disables flagged mods at startup, after the launcher builds these overlays.
+    let listed = list(local)?;
     let mut names = Vec::new();
-    for item in catalog(&dir, &read_ini(&dir)?)? {
-        if item.enabled && dir.join(&item.id).join("variant.json").try_exists()? {
+    for item in listed.mods {
+        if item.enabled
+            && !listed.crashed.contains(&item.id)
+            && variants::enrolled(&dir.join(&item.id))?
+        {
             names.push(item.id);
         }
     }

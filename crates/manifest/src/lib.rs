@@ -52,6 +52,9 @@ pub struct Installation {
     /// The game library takes added cups (`MK8_CUPS_EXTRA`, toolchain/cup_relocation.py): CTGP's "added" layout.
     #[serde(default)]
     pub cups_supported: bool,
+    /// The prepared host and guest can keep installed track packs separate from stock courses.
+    #[serde(default)]
+    pub custom_tracks_supported: bool,
     /// This runtime can apply the launcher-selected temporal upscaler during presentation.
     #[serde(default)]
     pub temporal_upscaling_supported: bool,

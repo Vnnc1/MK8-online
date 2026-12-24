@@ -315,7 +315,8 @@ class CtgpPackTests(unittest.TestCase):
 
     @unittest.skipUnless(GAME_MENU.is_file(), 'MK8 4.0.1 RomFS required')
     def test_cup_icon_textures_are_added_to_the_games_bntx(self):
-        menu = P.sarc_read(GAME_MENU.read_bytes())
+        original = GAME_MENU.read_bytes()
+        menu = P.sarc_read(original)
         archive = next(b for n, _, _, b, _ in menu['files'] if n == 'mn_L_CupSlctBtn_00.szs')
         bntx = next(f[3] for f in P.sarc_read(P.yaz0_decode(archive))['files'] if f[3][:4] == b'BNTX')
         same = P.bntx_add_textures(bntx, [])  # (the same file: only the _RLT's encoding may differ)
@@ -325,6 +326,10 @@ class CtgpPackTests(unittest.TestCase):
         textures = P.bntx_textures(bntx)
         size = textures['ym_CupIconMushroom^h'][4]
         image = bytes(range(256)) * (size // 256) + bytes(size % 256)
+        icons = [bytes([i]) * size for i in range(16)]
+        self.assertEqual(P.packed_cup_icons(P.cup_select_add_icons(original, icons)), icons)
+        with self.assertRaises(P.PackError):
+            P.cup_select_add_icons(original, [image[:-1]])
         out = P.bntx_add_textures(bntx, [('ym_CupIconCT00^h', 'ym_CupIconMushroom^h', image)])
         added = P.bntx_textures(out)
         self.assertEqual(len(added), len(textures) + 1)

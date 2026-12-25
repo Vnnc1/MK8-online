@@ -14,7 +14,7 @@ O projeto usa `MAJOR.MINOR.PATCH`, com sufixo quando a publicação for uma pré
 
 ## Pelo GitHub Actions (recomendado)
 
-Use `python scripts/release.py --bump 0.9.1` com o número da nova versão. Confira `Cargo.toml`, `apps/launcher/tauri.conf.json` e `Cargo.lock`. Inclua as notas e os guias na mesma mudança. Integre essa revisão em `fix-chore` e depois em `master`. Antes de enviar a tag, confira a URL do remoto, o commit de `master` e os resultados da CI. A tag publica os pacotes assim que o fluxo de release termina com sucesso.
+Use `python scripts/release.py --bump 0.9.2` com o número da nova versão. Confira `Cargo.toml`, `apps/launcher/tauri.conf.json` e `Cargo.lock`. Inclua as notas e os guias na mesma mudança. Integre essa revisão em `fix-chore` e depois em `master`. Antes de enviar a tag, confira a URL do remoto, o commit de `master` e os resultados da CI. A tag publica os pacotes assim que o fluxo de release termina com sucesso.
 
 A tag dispara `.github/workflows/release.yml`. O Windows compila o FFmpeg em um runner Linux, monta o instalador e o ZIP no Windows e abre a edição portátil para verificar a chave do runtime extraído. O job Linux compila o AppImage e o tar.gz, inicia o launcher e exercita o importador e a recuperação do atualizador. O job de publicação depende das duas plataformas e verifica os arquivos SHA-256. Uma tag com sufixo ou a tag histórica `v0.3.0` é publicada como pré-release.
 

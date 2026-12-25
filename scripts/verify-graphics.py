@@ -12,7 +12,7 @@ from host import DEPS
 from native import DEFAULT_COMPILER
 
 MODULES = [
-    'test_descriptor_lifetime', 'test_texture_lifetime', 'test_texture_pool',
+    'test_descriptor_lifetime', 'test_descriptor_sets', 'test_texture_lifetime', 'test_texture_pool',
     'test_texture_memo', 'test_texture_init', 'test_pool_release', 'test_shader_budget',
     'test_runtime_stalls', 'test_compute_flush', 'test_gpu_sync', 'test_async_submit',
     'test_shader_storage', 'test_frame_stats',

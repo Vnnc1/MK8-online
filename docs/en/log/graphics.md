@@ -2,6 +2,12 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Imported heap and the Vulkan storage limit (#491)
+
+On Intel Graphics (8086:7d67) the default 1 GiB import exceeded `maxStorageBufferRange` by four bytes. Khronos validation 1.4.370 reported [VUID 00333](https://docs.vulkan.org/refpages/latest/refpages/source/VkWriteDescriptorSet.html#VUID-VkWriteDescriptorSet-descriptorType-00333) in the menu even with experimental options off. The host now limits the storage descriptor in `gmem_desc`. The full import remains available to vertex and index reads. The device-address path keeps its original size.
+
+Windows host `65cba0a5` passed the same menu check on Intel and an RTX 5070 Ti Laptop. With validation off, both completed 7,660 scripted frames in MK8 4.0.1, including Wario’s Gold Mine at 75% with all five experimental options. Longer validation runs stalled during course entry on Intel both before and after this change. The reporter’s N97 was unavailable and the intermittent colored blocks remain unconfirmed locally.
+
 ## Starting window size (#323)
 
 The runtime used to start at 1280×720 unless a test supplied explicit dimensions. The launcher and F1 now save `window_scale` in `mk8d.ini`. The next launch scales the initial SDL window before Vulkan creates the swapchain. Missing or invalid values use 100%. Hidden runs and explicit `LARECOMP_WINDOW` overrides retain their existing behavior.
@@ -53,6 +59,14 @@ At 1× the image stayed at 1920×1080. At 4× with Bilinear, the final pass rece
 In MK8 4.0.1, single-player 100cc VS, the lamp at the left bend in the second ice tunnel lost its light to the right of column 768 in a 1280×720 window. On Ubuntu 24.04, GTX 1650 SUPER, Match resolution and FSR 1, the same preview (host `635f03310620`) rendered the lamp correctly at a guest resolution of 1920×1080. Limiting the test process to one CPU during the race triggered the game's dynamic resolution. At frame 5880 the lighting viewport was 953×536, but the scissor ended at 572×322. The vertical edge was visible before final upscaling.
 
 `toolchain/scene_scale.py` now scales the single-level R16F depth copy and two-layer B10G11R11 light array at the observed near-16:9 scene sizes from 720×405 through 1920×1080. The compiled selector matched the scene at all 698 sizes from the trace, up from one. The test in `tests/test_scene_scale.py` runs on Windows and Linux. The isolated host rebuild (`9ec21609bc41`) passed the game-library check. Under the same CPU limit the 945×531 guest viewport and both textures fit the 567×319 pass at frame 5880. The lamp remained lit across the old boundary at frame 6040. The route and racer matched, but item and traffic differences shifted the turn. No original-console or Intel GPU comparison was available.
+
+## Pending Vulkan submissions after a timeout
+
+The prepared `vk_wait_seq` used to return after a ten-second timeout. Its callers could then reset command pools or release buffers while the GPU still used them. Retry the same timeline value once. If it still has not completed, stop with the submission number. Only success resolves counters and retires compute results. A timeout alone does not invoke the device-loss diagnostics.
+
+`test_gpu_sync.py` compiles the prepared function and substitutes the wait result to cover late success, repeated timeout and device loss. The timeout was observed with Vulkan validation enabled. The ordinary Wario’s Gold Mine runs did not establish a connection to the artifacts in #491.
+
+The second timeout retains the fatal trace and skips the mod recovery marker. In a Windows test on Intel Graphics and an RTX 5070 Ti Laptop, a host signal after 10.5 seconds let the wait finish. With no signal, the original draft flagged both test mods and the next launch disabled them. With this change both stayed enabled. A separate ordinary fatal error still triggered recovery. These checks used real Vulkan timeline semaphores, synthetic mod folders and a test exit in place of the final abort.
 
 ## Parallel translation test harnesses (#345) — 2026-12-15
 

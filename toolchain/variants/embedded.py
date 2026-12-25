@@ -5,6 +5,7 @@ import re
 import struct
 
 from ctgp_pack import bntx_textures, msbt_read, rgba8_linear, sarc_read
+from desired_language import windows_language
 
 from . import archives, catalog
 
@@ -56,7 +57,9 @@ def game_region(user):
             key, _, value = line.partition('=')
             if key.strip() == 'language':
                 code = value.strip()
-    if code not in regions and os.name != 'nt':
+    if code not in regions and os.name == 'nt':
+        code = windows_language()
+    elif code not in regions:
         locale = os.getenv('LC_ALL') or os.getenv('LC_MESSAGES') or os.getenv('LANG', '')
         code = re.split('[_.@]', locale, 1)[0]
         if code == 'zh':

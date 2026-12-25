@@ -2,7 +2,7 @@
 
 [Início](../../README.pt-BR.md) · [English](../en/GUIDE.md) · **Português (Brasil)** · [Español](../es/GUIDE.md)
 
-**[0.9.1](../releases/0.9.1.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
+**[0.9.2](../releases/0.9.2.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
 
 - **Primeira corrida** — [Requisitos](#requisitos) · [Instalar e jogar](#instalar-e-jogar) · [Mii](#mii) · [Controles](#controles)
 - **Jogar com amigos** — [Tela dividida](#tela-dividida) · [Serviços online](#qual-servidor-usar) · [Steam e LAN](#salas-steam-com-amigos)
@@ -38,6 +38,8 @@
 **Parar jogo** solicita o encerramento normal. Na próxima vez, o launcher abre na aba **Jogar** se a compilação estiver em dia.
 
 **Idioma:** o launcher e o instalador oferecem English, Português (Brasil) e Español (**Language / Idioma**). O idioma do jogo é escolhido à parte, em **Jogar → Idioma**.
+
+No Windows, **Auto** segue o idioma de exibição do Windows. Se o jogo não oferecer esse idioma, usa o inglês. Para escolher outro, selecione o idioma e reinicie o jogo.
 
 Use a atualização 4.0.1. A importação XCI/XCZ e outras versões do jogo ainda não foram validadas. Uma cópia extraída pode usar as fontes do sistema.
 
@@ -88,18 +90,18 @@ Para trocar um comando, abra **Configurações → Configurações do jogo → C
 
 1. Para cinco a oito jogadores, ative **Configurações → Configurações do jogo → Experimental → Tela dividida local para 5–8 jogadores**, salve e reinicie o jogo. Para dois a quatro, deixe a opção desligada.
 2. Escolha **Multijogador** e o número de jogadores. Antes de selecionar os personagens, entre com **L + R** no controle, **SL + SR** em um Joy-Con ou **Enter** no teclado disponível. Só um jogador pode usar o teclado diretamente.
-3. O jogador 1 confirma com **OK**. Com cinco a oito jogadores, os demais entram de novo em ordem na primeira visita após a tela de título. Para mudar a ordem, volte à tela de título.
+3. O jogador 1 confirma com **OK**. Com cinco a oito jogadores, os demais entram de novo em ordem na primeira visita após a tela de título.
 
 <details>
 <summary><strong>Combinar ou separar Joy-Cons e trocar controles</strong></summary>
 
 Pressione **SL** ou **SR** para usar um Joy-Con na horizontal. Com um esquerdo e um direito, um botão frontal seleciona o par. Se houver vários, segure **L** no esquerdo e **R** no direito desejado e solte os dois.
 
-**Reatribuir:** na seleção de personagens, com dois a quatro jogadores locais, pressione **+** no controle do jogador 1 (ou a tecla de Start, ou clique em **−/+**) para abrir o menu de controles. Selecione uma linha para atribuir um controle livre ou trocar dois jogadores e use **Apply**.
+**Reatribuir controles.** Na seleção de personagens com dois a oito jogadores locais, pressione **+** no controle do jogador 1 ou a tecla configurada para Start. Com dois a quatro jogadores, também é possível clicar em **−/+**. Selecione uma linha para atribuir um controle livre ou trocar dois jogadores e escolha **Aplicar**.
 
-**Separar um par de Joy-Con:** no menu de controles, selecione o jogador que vai receber uma metade e segure **SL + SR** nesse Joy-Con. **Apply** separa o par e **Cancel** mantém. Cada metade passa a controlar o próprio jogador. Pro Controller e teclado podem ser combinados com Joy-Con em qualquer ordem.
+**Separar um par de Joy-Con:** no menu de controles, selecione o jogador que vai receber uma metade e segure **SL + SR** nesse Joy-Con. **Aplicar** separa o par e **Cancelar** mantém os controles juntos. Cada metade passa a controlar o próprio jogador. Pro Controller e teclado podem ser combinados com Joy-Con em qualquer ordem.
 
-**Keyboard Splitter no Windows:** o MK8-online tem uma vaga para o teclado nativo. Se uma tecla mover dois jogadores, abra o menu de controles na seleção de personagens e escolha **Clear all**. Pressione os botões mapeados como **L + R** em cada um dos dois controles virtuais, na ordem dos jogadores, e escolha **Apply**. Isso remove a atribuição do teclado nativo e deixa apenas os controles virtuais enviarem comandos para esses jogadores.
+**Keyboard Splitter no Windows:** o MK8-online tem uma vaga para o teclado nativo. Se uma tecla mover dois jogadores, abra o menu de controles na seleção de personagens e escolha **Limpar tudo**. Pressione os botões mapeados como **L + R** em cada um dos dois controles virtuais, na ordem dos jogadores, e escolha **Aplicar**. Isso remove a atribuição do teclado nativo e deixa apenas os controles virtuais enviarem comandos para esses jogadores.
 
 </details>
 
@@ -165,7 +167,7 @@ No Windows, o jogo pode ler os sensores de movimento de um Switch Pro Controller
 - **Mundial** — Em **Jogar**, escolha [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e clique em **Iniciar jogo**. O launcher indica o servidor com menor tempo de resposta. Isso ajuda na entrada na sala. A qualidade da corrida também depende da conexão entre os jogadores.
 - **Com amigos da Steam** — [Crie uma sala ou entre em uma](#salas-steam-com-amigos) pelo launcher. O jogo usa [LAN Play](#lan-play) para essas salas.
 
-Para jogar localmente na versão 0.9.1, use a seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**. Desative o CTGP Deluxe antes de entrar em uma sala online.
+Para jogar localmente na versão 0.9.2, use a seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**. Desative o CTGP Deluxe antes de entrar em uma sala online.
 
 ## Conta Infinity
 
@@ -223,7 +225,7 @@ Você pode jogar sem abrir o Spacewar. Desative **Configurações → Configura�
 
 ## DLC Booster Course Pass
 
-**Já importou o pacote?** Confira **Jogar → Conteúdo adicional → Booster Course Pass**. Se você o importou na versão 0.9.0 e ele continua desativado, ative-o aqui. Na 0.9.1, a importação ou reinstalação ativa o pacote após a verificação. Atualizar sem selecionar um pacote mantém sua escolha. O campo de arquivo opcional pode ficar vazio mesmo com as pistas instaladas.
+**Já importou o pacote?** Confira **Jogar → Conteúdo adicional → Booster Course Pass**. Se você o importou na versão 0.9.0 e ele continua desativado, ative-o aqui. Desde a versão 0.9.1, a importação ou reinstalação ativa o pacote após a verificação. Atualizar sem selecionar um pacote mantém sua escolha. O campo de arquivo opcional pode ficar vazio mesmo com as pistas instaladas.
 
 Para adicionar o pacote depois, selecione o NSP ou NSZ do Booster Course Pass v65536 e as chaves, se necessário. Escolha **Importar DLC NSP/NSZ…** e aguarde a verificação. Confira o resultado em **Ver log**. Se a verificação falhar, deixe a opção desligada para jogar o jogo base. Use **Reinstalar ou selecionar outro NSP/NSZ** para tentar de novo sem remover uma instalação válida.
 

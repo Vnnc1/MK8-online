@@ -84,6 +84,11 @@ class MirrorTests(unittest.TestCase):
             (modified/'extracted/romfs/Course/file').write_bytes(b'mods')
             (dlc/'extracted/dlc').mkdir()
             config = {'romfs': str(selected/'extracted/romfs')}
+            active_manifest = local/'active.json'
+            pipeline.atomic_json(active_manifest, {'data_root': str(copied)})
+            pipeline.prune_game_data(local, active, config)
+            self.assertTrue(copied.is_dir())
+            active_manifest.unlink()
             pipeline.prune_game_data(local, active, config)
             self.assertEqual(set(base.iterdir()), {active, modified, dlc, selected, other})
             self.assertEqual((active/'extracted/romfs/Course/file').read_bytes(), b'game')
@@ -573,6 +578,12 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             original_romfs.mkdir()
             (original_romfs / 'asset').write_bytes(b'game asset')
             os.link(original_romfs / 'asset', romfs / 'asset')
+            old = local / 'game-data' / ('b' * 16)
+            for root in (data, old):
+                (root / 'extracted/exefs').mkdir(parents=True)
+                (root / 'extracted/exefs/main').write_bytes(b'main')
+            (old / 'extracted/romfs').mkdir()
+            (old / 'extracted/romfs/asset').write_bytes(b'game asset')
             old_host = local / 'host'
             old_host.mkdir()
             modules = ('main', 'sdk', 'subsdk0')
@@ -619,6 +630,7 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
                 self.assertEqual(old_exe.read_bytes(), b'current host')
                 self.assertEqual(game.read_bytes(), GAME_NAME.encode())
                 self.assertEqual(list((local / 'builds').iterdir()), [])
+                self.assertTrue(old.is_dir())
 
                 def publish(local_path, next_candidate, source, output, identity, *, check_library):
                     self.assertEqual(source, Path('new-runtime'))
@@ -631,11 +643,14 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
                     new_host = output / HOST_NAME
                     new_host.write_bytes(b'new host')
                     next_candidate['executable'] = pipeline.file_record(new_host)
+                    self.assertTrue(old.is_dir())
                     pipeline.atomic_json(local_path / 'candidate.json', next_candidate)
 
                 update.side_effect = publish
                 self.assertTrue(attempt())
                 self.assertEqual(prepare.call_count, 2)
+            self.assertFalse(old.exists())
+            self.assertTrue((romfs / 'asset').samefile(original_romfs / 'asset'))
             after = json.loads(manifest.read_text())
             self.assertEqual(after['files']['gamelib']['sha256'], records['gamelib']['sha256'])
             self.assertEqual(old_exe.read_bytes(), b'current host')

@@ -1,5 +1,4 @@
 //! Standalone local guide: no game files, account, or running launcher server required.
-use tauri::{webview::NewWindowResponse, WebviewUrl, WebviewWindowBuilder};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 fn respond(request: Request, code: u16, body: String, mime: &str) {
@@ -31,13 +30,11 @@ pub fn run() -> Result<(), crate::Error> {
     let origin = target.origin();
     tauri::Builder::default()
         .setup(move |app| {
-            WebviewWindowBuilder::new(app, "manual", WebviewUrl::External(target))
+            crate::window_builder(app, "manual", target)
                 .title(format!("MK8-online — {title}"))
                 .inner_size(900.0, 780.0)
                 .min_inner_size(390.0, 400.0)
-                .center()
                 .on_navigation(move |url| url.origin() == origin)
-                .on_new_window(|_, _| NewWindowResponse::Deny)
                 .build()?;
             let handle = app.handle().clone();
             std::thread::spawn(move || {

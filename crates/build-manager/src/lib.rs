@@ -204,7 +204,12 @@ pub fn acquire_operation(root: &Path, local: &Path) -> Result<Vec<ResourceGuard>
 
 pub fn acquire_game(root: &Path, local: &Path) -> Result<Vec<ResourceGuard>> {
     let mut guards = acquire_resources(root, local, true)?;
-    // Same file as the Python CLI's byte lock: refuse direct rebuilds while saves/game data are in use.
+    guards.push(acquire_pipeline(local)?);
+    Ok(guards)
+}
+
+// Unlock our side of the Python build lock even if a child inherited a descriptor.
+pub fn acquire_pipeline(local: &Path) -> Result<ResourceGuard> {
     let file = fs::OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -214,8 +219,7 @@ pub fn acquire_game(root: &Path, local: &Path) -> Result<Vec<ResourceGuard>> {
         .map_err(|e| e.to_string())?;
     file.try_lock()
         .map_err(|e| lock_message(e, "Preparação em andamento nesta pasta"))?;
-    guards.push(ResourceGuard(file));
-    Ok(guards)
+    Ok(ResourceGuard(file))
 }
 
 fn acquire_resources(root: &Path, local: &Path, game: bool) -> Result<Vec<ResourceGuard>> {
@@ -610,6 +614,20 @@ mod tests {
         drop(guard);
         assert!(super::acquire_operation(&root, &local).is_ok());
         drop(duplicate);
+    }
+
+    #[test]
+    fn pipeline_unlocks_even_with_an_inherited_handle() {
+        let local = std::env::temp_dir().join(format!("mk8-pipeline-lock-{}", std::process::id()));
+        std::fs::create_dir(&local).unwrap();
+        let guard = super::acquire_pipeline(&local).unwrap();
+        let inherited = guard.0.try_clone().unwrap();
+        assert_eq!(super::acquire_pipeline(&local).err().unwrap(), super::BUSY);
+        drop(guard);
+        assert!(super::acquire_pipeline(&local).is_ok());
+        drop(inherited);
+        std::fs::remove_file(local.join(".build.lock")).unwrap();
+        std::fs::remove_dir(local).unwrap();
     }
 
     #[test]

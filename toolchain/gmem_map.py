@@ -47,6 +47,15 @@ INFO_OLD = '''    if (off < 0) off = getenv("LARECOMP_VK_NO_GMEM") != NULL || !g
 INFO_NEW = '''    if (off < 0) off = getenv("LARECOMP_VK_NO_GMEM") != NULL || !g_vk.host_import || maxwell_gmem_no_import;  // MK8 (gmem_map)
 '''
 
+DESC_OLD = '    if (!g_vk.bda) return heap;\n'
+DESC_NEW = '''    if (!g_vk.bda) {
+        // Only the storage descriptor is limited. Vertex and index reads still use the full import.
+        VkDeviceSize limit = g_vk.props.limits.maxStorageBufferRange;
+        if (heap.range > limit) heap.range = limit;
+        return heap;
+    }
+'''
+
 LOG_OLD = '''    LOG("[vk] guest heap imported for shader global memory: %llu MB (requested %llu MB) in %.1f ms\\n",
         (unsigned long long)(size >> 20), (unsigned long long)(want >> 20), (SDL_GetTicksNS() - t_imp0) / 1e6);
 '''
@@ -78,7 +87,7 @@ def prepare(runtime: Path):
     dev.write_text(text, encoding='utf-8')
     ex = runtime/'nvn/vulkan/exec.c'
     text = ex.read_text(encoding='utf-8')
-    for old, new in ((INFO_OLD, INFO_NEW), (LOG_OLD, LOG_NEW)):
+    for old, new in ((INFO_OLD, INFO_NEW), (DESC_OLD, DESC_NEW), (LOG_OLD, LOG_NEW)):
         if text.count(old) != 1:
             raise ValueError('gmem map exec boundary changed: ' + old.strip()[:50])
         text = text.replace(old, new, 1)

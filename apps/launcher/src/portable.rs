@@ -169,15 +169,7 @@ pub fn relocate(home: &Path, root: &Path, local: &Path) -> Result<(), Error> {
         }
     }
     let _guards = mk8_build_manager::acquire_operation(root, local)?;
-    let build_lock = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(local.join(".build.lock"))?;
-    build_lock
-        .try_lock()
-        .map_err(|e| mk8_build_manager::lock_message(e, "Preparação em andamento nesta pasta"))?;
+    let _build_lock = mk8_build_manager::acquire_pipeline(local)?;
     if let Some(previous) = previous {
         let mut paths = Vec::new();
         // Only mutable metadata, never embedded sources, saves or game data.

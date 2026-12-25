@@ -1,4 +1,4 @@
-"""Exercise the prepared cache writer against real files, including a locked destination."""
+"""Exercise the prepared pipeline cache reader and writer against real files."""
 from pathlib import Path
 import subprocess
 import sys
@@ -16,6 +16,8 @@ HARNESS = r'''
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
 #ifdef _WIN32
 #include <windows.h>
 #include <direct.h>
@@ -23,10 +25,28 @@ HARNESS = r'''
 #else
 #include <unistd.h>
 #endif
-#define VK_SUCCESS 0
 #define LOG(...) ((void)0)
-static struct { int dev, pcache; } g_vk;
+static struct { int dev, pcache; VkPhysicalDeviceProperties props; } g_vk;
 static int fault;
+static size_t test_read(void *p, size_t size, size_t n, FILE *f) {
+    if (!p && size && n) exit(30);
+    return fread(p, size, fault == 6 && n ? n - 1 : n, f);
+}
+#define malloc(n) (fault == 4 ? NULL : malloc(n))
+#define ftell(f) (fault == 5 ? -1L : ftell(f))
+#define fseek(f, off, origin) (fault == 7 ? -1 : fseek(f, off, origin))
+#define fread test_read
+static size_t load_cache(void) {
+    #include "reader.inc"
+    if ((sz == 0) != (data == NULL)) exit(31);
+    free(data);
+    return sz;
+}
+#undef fread
+#undef fseek
+#undef ftell
+#undef malloc
+
 static int vkGetPipelineCacheData(int dev, int cache, size_t *n, void *p) {
     (void)dev; (void)cache;
     if (!p) { *n = 4; return 0; }
@@ -77,6 +97,25 @@ int main(void) {
 #endif
     if (ok || !contents("old!")) return 21;
     if (!vk_pipeline_cache_save_locked() || !contents("new!")) return 22;
+    VkPipelineCacheHeaderVersionOne header = {
+        .headerSize = sizeof header, .headerVersion = VK_PIPELINE_CACHE_HEADER_VERSION_ONE,
+        .vendorID = 1, .deviceID = 2, .pipelineCacheUUID = {3}
+    };
+    g_vk.props.vendorID = 1;
+    g_vk.props.deviceID = 2;
+    g_vk.props.pipelineCacheUUID[0] = 3;
+    if (load_cache()) return 23;  // Only four bytes.
+    f = fopen("cache/vk_pipelines.bin", "wb");
+    if (!f || fwrite(&header, sizeof header, 1, f) != 1 || fclose(f)) return 24;
+    if (load_cache() != sizeof header) return 25;
+    for (fault = 4; fault <= 7; fault++)
+        if (load_cache()) return 26;
+    fault = 0;
+    g_vk.props.deviceID++;
+    if (load_cache()) return 27;
+    g_vk.props.deviceID--;
+    g_vk.props.pipelineCacheUUID[0]++;
+    if (load_cache()) return 28;
     return 0;
 }
 '''
@@ -84,11 +123,14 @@ int main(void) {
 
 class PipelineCacheWriteTests(unittest.TestCase):
     @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
-    def test_failed_writes_preserve_previous_cache_and_retry_replaces_it(self):
+    def test_cache_recovery_on_read_and_write_failures(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
             runtime = prepare_host_sources(ROOT / 'upstream/smm2recomp/recomp', out / 'host')
             text = (runtime / 'nvn/vulkan/device.c').read_text(encoding='utf-8')
+            start = text.index('    size_t sz = 0;', text.index('// pipeline cache: cache/vk_pipelines.bin'))
+            end = text.index('    VkPipelineCacheCreateInfo pc', start)
+            (out / 'reader.inc').write_text(text[start:end], encoding='utf-8')
             start = text.index('static bool vk_pipeline_cache_save_locked(void) {')
             end = text.index('\n}', start) + 2
             (out / 'writer.inc').write_text(text[start:end], encoding='utf-8')

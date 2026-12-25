@@ -1,5 +1,15 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Verificações dos pacotes da 0.9.2
+
+O assistente de instalação do Windows exibiu as quatro telas em inglês, português brasileiro e espanhol. Tanto a instalação limpa quanto a atualização pelo instalador publicado da 0.9.1 mantiveram o idioma selecionado após reiniciar. A atualização preservou um save de teste e a opção de manter o DLC desativado. A desinstalação da cópia de teste manteve os dados.
+
+O ZIP portátil manteve o marcador, o idioma e o save de teste após a troca manual. O atualizador portátil da 0.9.1 preservou também a opção de manter o DLC desativado, tanto no caso de sucesso quanto ao restaurar a versão anterior após uma falha de inicialização simulada. A atualização só do runtime usou o executável do pacote do Windows e manteve a biblioteca do jogo com seus três módulos.
+
+No Ubuntu 24.04, o AppImage e o tar.gz iniciaram sem interface e executaram o importador incluído. Cada formato passou pela atualização a partir da 0.9.1 e pela restauração do pacote anterior após uma falha de inicialização provocada. Ambos os caminhos preservaram a porta, o idioma, o DLC desativado e o save de teste. O WebKitGTK exibiu os três idiomas e manteve o espanhol após reiniciar. O AppImage usou o modo de extração. O modo de jogo do SteamOS continua sem teste.
+
+O executável do pacote do Windows rodou Mario Kart Stadium com uma cópia de teste do cache de pipelines do Vulkan truncada em 12 bytes. O jogo rejeitou o arquivo, iniciou com o cache vazio e gravou outro. Ao reiniciar com esse cache, dois jogadores com comandos por roteiro completaram as três voltas e chegaram à tela de resultados. O teste usou MK8 4.0.1, GeForce RTX 5070 Ti Laptop, 1920×1080 a 1×, filtro bilinear, sem geração nem descarte de quadros e com áudio desativado.
+
 ## Verificações dos pacotes da 0.9.1
 
 A candidata à versão 0.9.1 reúne as correções até a #473 e a [mudança na importação verificada do DLC](ctgp-dlc.md). Quem abriu a [#455](https://github.com/Vnnc1/MK8-online/issues/455) confirmou que o interruptor já funcionava. Uma nova importação agora ativa o pacote. A atualização por si só preserva a escolha anterior.
@@ -15,6 +25,12 @@ Na versão 0.8.1, a dica da DLC opcional e a mensagem de falha ainda indicavam a
 A versão portátil do Windows até a 0.8.1 requer a troca manual de `Launcher.exe`. A partir da 0.9.0, **Atualizar agora** pode atualizar os arquivos no lugar. Preserve `portable.txt` e `portable/`. Os [passos de atualização](../GUIDE.md#atualização-modo-portátil-e-desinstalação) valem também para quem já preparou o jogo.
 
 Em uma cópia nova do repositório no Windows, os testes de tradução da importação, seleção de pastas e instalação pelo GameBanana falharam sem `local/python`. Com o Python 3.12 e as dependências fixadas, os três passaram sem alterar o launcher. Os guias de contribuição agora explicam o pré-requisito.
+
+## Liberação da trava de preparação entre pedidos do launcher
+
+Na [CI do Linux](https://github.com/Vnnc1/MK8-online/actions/runs/51692952216/job/159795703683), o segundo pedido para configurar o FSR indicou pasta ocupada antes de validar o modo solicitado. Um descritor duplicado pode manter a trava após o primeiro pedido fechar o arquivo. No Windows, com uma cópia do descritor aberta, a tentativa seguinte falhou após o fechamento simples e funcionou após a liberação explícita. O log da CI não identifica quem mantinha a trava.
+
+As configurações e importações, a mudança de pasta da edição portátil e a abertura do jogo agora usam a mesma proteção do gerenciador de builds para `.build.lock`. A saída do escopo libera a trava explicitamente. Uma preparação concorrente continua impedindo a operação. O teste mantém um descritor duplicado aberto durante as duas tentativas.
 
 ## Interação e disposição dos controles do launcher
 
@@ -165,6 +181,12 @@ Importações antigas e pastas externas usam os primeiros 16 dígitos hexadecima
 Após publicar `candidate.json`, a compilação completa compara os espelhos inativos com os arquivos ativos pela identidade do arquivo e, para arquivos distintos, pelo tamanho e SHA-256. Entradas selecionadas, links, DLC antigo, arquivos extras e conteúdo diferente impedem a remoção. Testes sintéticos cobrem hard links e cópias independentes. A economia física nas instalações relatadas continua desconhecida.
 
 Um teste de regressão reproduziu a perda de um arquivo adicionado ou substituído durante o cálculo dos hashes. A limpeza agora confere novamente a identidade, o tamanho e a data de modificação antes de excluir cada arquivo verificado e remove apenas diretórios vazios. Na simulação de bloqueio de um arquivo do RomFS, a nova tentativa conseguiu excluí-lo. Os 65 testes selecionados passaram no Windows. No teste manual final no Windows, o responsável pelo teste confirmou que a atualização removeu três pastas duplicadas e preservou uma cópia modificada e uma pasta sem relação com o jogo.
+
+### Atualizações só do runtime (#484)
+
+Em `2e3b1af1`, uma atualização bem-sucedida só do runtime manteve uma cópia redundante em `game-data`. Os dois caminhos de atualização agora verificam as pastas antigas após publicar a nova candidata. Se houver um `active.json` separado, a limpeza fica para depois porque essa instalação ainda pode usar uma pasta antiga.
+
+Em uma compilação isolada do MK8 4.0.1 no Windows, a atualização reutilizou a biblioteca do jogo e removeu dois espelhos de teste de 15.434.003 bytes cada. Apenas um era uma cópia independente. Foram preservadas quatro pastas com dados alterados, DLC, um arquivo extra ou outro executável. Os 6.597 arquivos do RomFS mantiveram a identidade e os 122 hashes de cada build conferiram. O uso real de disco de quem abriu a issue continua sem confirmação.
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 

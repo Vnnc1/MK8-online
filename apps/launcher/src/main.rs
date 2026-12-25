@@ -128,6 +128,20 @@ pub(crate) fn fatal(message: &str) {
         .show();
 }
 
+fn window_builder<'a>(
+    app: &'a tauri::App,
+    label: &str,
+    target: tauri::Url,
+) -> WebviewWindowBuilder<'a, tauri::Wry, tauri::App> {
+    WebviewWindowBuilder::new(app, label, WebviewUrl::External(target))
+        .center()
+        .devtools(false)
+        .initialization_script(
+            "window.addEventListener('contextmenu', e => e.preventDefault(), true);",
+        )
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+}
+
 // WebGL can crash WebKit's entire page process before the editor can catch a JS error.
 // Only retry once per window. The fresh page uses the existing numbered Mii controls.
 #[cfg(target_os = "linux")]
@@ -658,8 +672,7 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
     let ready_url = target.clone();
     tauri::Builder::default()
         .setup(move |tauri_app| {
-            let builder =
-                WebviewWindowBuilder::new(tauri_app, "main", WebviewUrl::External(target));
+            let builder = window_builder(tauri_app, "main", target);
             #[cfg(target_os = "linux")]
             let builder = builder.on_page_load(move |_, payload| {
                 if payload.event() == tauri::webview::PageLoadEvent::Finished
@@ -672,11 +685,8 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
                 .title("MK8-online")
                 .inner_size(1280.0, 880.0)
                 .min_inner_size(400.0, 560.0)
-                .center()
                 .disable_drag_drop_handler()
-                // Only the local launcher page; no external sites, no popups.
                 .on_navigation(move |url| url.origin() == origin)
-                .on_new_window(|_, _| NewWindowResponse::Deny)
                 .build()?;
             #[cfg(target_os = "linux")]
             recover_webkit(&window)?;

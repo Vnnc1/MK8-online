@@ -1,5 +1,15 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Verificações dos pacotes da 0.9.2
+
+O assistente de instalação do Windows exibiu as quatro telas em inglês, português brasileiro e espanhol. Tanto a instalação limpa quanto a atualização pelo instalador publicado da 0.9.1 mantiveram o idioma selecionado após reiniciar. A atualização preservou um save de teste e a opção de manter o DLC desativado. A desinstalação da cópia de teste manteve os dados.
+
+O ZIP portátil manteve o marcador, o idioma e o save de teste após a troca manual. O atualizador portátil da 0.9.1 preservou também a opção de manter o DLC desativado, tanto no caso de sucesso quanto ao restaurar a versão anterior após uma falha de inicialização simulada. A atualização só do runtime usou o executável do pacote do Windows e manteve a biblioteca do jogo com seus três módulos.
+
+No Ubuntu 24.04, o AppImage e o tar.gz iniciaram sem interface e executaram o importador incluído. Cada formato passou pela atualização a partir da 0.9.1 e pela restauração do pacote anterior após uma falha de inicialização provocada. Ambos os caminhos preservaram a porta, o idioma, o DLC desativado e o save de teste. O WebKitGTK exibiu os três idiomas e manteve o espanhol após reiniciar. O AppImage usou o modo de extração. O modo de jogo do SteamOS continua sem teste.
+
+O executável do pacote do Windows rodou Mario Kart Stadium com uma cópia de teste do cache de pipelines do Vulkan truncada em 12 bytes. O jogo rejeitou o arquivo, iniciou com o cache vazio e gravou outro. Ao reiniciar com esse cache, dois jogadores com comandos por roteiro completaram as três voltas e chegaram à tela de resultados. O teste usou MK8 4.0.1, GeForce RTX 5070 Ti Laptop, 1920×1080 a 1×, filtro bilinear, sem geração nem descarte de quadros e com áudio desativado.
+
 ## Verificações dos pacotes da 0.9.1
 
 A candidata à versão 0.9.1 reúne as correções até a #473 e a [mudança na importação verificada do DLC](ctgp-dlc.md). Quem abriu a [#455](https://github.com/Vnnc1/MK8-online/issues/455) confirmou que o interruptor já funcionava. Uma nova importação agora ativa o pacote. A atualização por si só preserva a escolha anterior.

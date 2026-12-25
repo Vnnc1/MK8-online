@@ -79,7 +79,7 @@ jobs:
             tests.test_manual_applet tests.test_lan_vote tests.test_auto_lan
           # Settings, menu and save.
           local/python/bin/python -m unittest tests.test_settings_button tests.test_settings_controls tests.test_settings_menu \
-            tests.test_settings_values tests.test_ui_language tests.test_game_settings tests.test_save_data \
+            tests.test_settings_values tests.test_settings_page tests.test_ui_language tests.test_game_settings tests.test_save_data \
             tests.test_menu_audio tests.test_desired_language tests.test_course_music tests.test_audio_voice_start \
             tests.test_infinity_runtime
           # Submission fence scan, Yaz0, Vulkan driver report, Linux build targets.

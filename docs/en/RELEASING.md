@@ -16,7 +16,7 @@ The version lives in `Cargo.toml` (`[workspace.package]`) and in `apps/launcher/
 
 ## Through GitHub Actions (recommended)
 
-Run `python scripts/release.py --bump 0.9.1` with the new version number. Review `Cargo.toml`, `apps/launcher/tauri.conf.json` and `Cargo.lock`. Include the notes and guides in the same change. Merge into `fix-chore`, then promote it to `master`. Check the remote URL, the exact `master` commit and the CI results before pushing the matching tag. A successful tagged workflow publishes the packages automatically.
+Run `python scripts/release.py --bump 0.9.2` with the new version number. Review `Cargo.toml`, `apps/launcher/tauri.conf.json` and `Cargo.lock`. Include the notes and guides in the same change. Merge into `fix-chore`, then promote it to `master`. Check the remote URL, the exact `master` commit and the CI results before pushing the matching tag. A successful tagged workflow publishes the packages automatically.
 
 The tag triggers `.github/workflows/release.yml`:
 

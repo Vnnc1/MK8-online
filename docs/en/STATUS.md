@@ -1,6 +1,6 @@
 # Project status
 
-**English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-23 · [0.9.1 release notes](../releases/0.9.1.md)
+**English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-24 · [0.9.2 release notes](../releases/0.9.2.md)
 
 ## Open items
 
@@ -11,15 +11,15 @@
 
 If the problem persists, [create and review a report](GUIDE.md#reporting-a-problem). Include the steps to reproduce it. For setup problems, start with [troubleshooting](GUIDE.md#troubleshooting).
 
-## Public test 0.9.1
+## Public test 0.9.2
 
-Keep your data folder and choose **Install → Update build** if prompted. For two players, both views now use the selected resolution. If higher scales slow the race down, try 1×. [Back up your data](GUIDE.md#back-up-first)
+Keep your data folder and choose **Install → Update build** if prompted. With five to eight players, press **+** on Player 1’s controller at character selection to [reassign controllers](log/controllers.md). Switching to fewer players now shows the correct number of rows. [Back up your data](GUIDE.md#back-up-first)
 
-[Package checks](log/launcher-install.md) covered Windows setup, the portable ZIP and both Linux packages. The upgrade tests used the published 0.9.0 packages and disposable data.
+[Package checks](log/launcher-install.md) covered Windows setup, the portable ZIP and both Linux packages. The upgrade tests used the published 0.9.1 packages and disposable data.
 
 ## Qualification
 
-These results include earlier builds. The 0.9.1 package checks did not repeat the full course sweep.
+These results include earlier builds. The 0.9.2 package checks did not repeat the full course sweep.
 
 - **Racing.** A full Mushroom Cup run preserved progress across a restart. All 160 courses loaded in Time Trial (48 base, 48 DLC and 64 CTGP). The course sweep only checked loading.
 - **DLC.** A [verified import or reinstall](log/ctgp-dlc.md) enables the Booster Course Pass. An update preserves the [existing setting](GUIDE.md#booster-course-pass-dlc).

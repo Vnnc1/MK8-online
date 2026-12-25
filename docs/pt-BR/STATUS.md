@@ -1,6 +1,6 @@
 # Estado do projeto
 
-[English](../en/STATUS.md) · **Português (Brasil)** · 23/12/2026 · [Notas da versão 0.9.1](../releases/0.9.1.md)
+[English](../en/STATUS.md) · **Português (Brasil)** · 24/12/2026 · [Notas da versão 0.9.2](../releases/0.9.2.md)
 
 ## Pendências
 
@@ -11,15 +11,15 @@
 
 Se o problema persistir, [gere e revise um relatório](GUIDE.md#relatar-um-problema). Inclua os passos para repetir a falha. Para problemas de instalação, consulte a [solução de problemas](GUIDE.md#solução-de-problemas).
 
-## Teste público 0.9.1
+## Teste público 0.9.2
 
-Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** se solicitado. Com dois jogadores, a resolução selecionada agora vale para as duas telas. Se a corrida ficar lenta em escalas mais altas, experimente 1×. [Faça um backup](GUIDE.md#faça-um-backup)
+Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** se solicitado. Com cinco a oito jogadores, pressione **+** no controle do jogador 1 na seleção de personagens para [reatribuir os controles](log/controllers.md). Ao reduzir o número de jogadores, o menu agora mostra a quantidade correta de linhas. [Faça um backup](GUIDE.md#faça-um-backup)
 
-As [verificações dos pacotes](log/launcher-install.md) cobriram o instalador do Windows, o ZIP portátil e os dois pacotes do Linux. Os testes de atualização usaram os pacotes publicados da 0.9.0 e dados temporários.
+As [verificações dos pacotes](log/launcher-install.md) cobriram o instalador do Windows, o ZIP portátil e os dois pacotes do Linux. Os testes de atualização usaram os pacotes publicados da 0.9.1 e dados temporários.
 
 ## Qualificação
 
-Os resultados incluem versões anteriores. Os testes dos pacotes da 0.9.1 não repetiram a verificação de todas as pistas.
+Os resultados incluem versões anteriores. Os testes dos pacotes da 0.9.2 não repetiram a verificação de todas as pistas.
 
 - **Corridas.** A Taça Cogumelo foi concluída e o progresso persistiu após reiniciar. As 160 pistas abriram no Contrarrelógio (48 do jogo base, 48 do DLC e 64 do CTGP). Abrir uma pista só confirma o carregamento.
 - **DLC.** A [importação ou reinstalação verificada](log/ctgp-dlc.md) ativa o Booster Course Pass. A atualização mantém a [opção anterior](GUIDE.md#dlc-booster-course-pass).

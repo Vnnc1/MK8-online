@@ -1,5 +1,15 @@
 # Technical log — Launcher, installation and tools
 
+## 0.9.2 package checks
+
+The Windows setup wizard showed all four screens in English, Brazilian Portuguese and Spanish. A fresh installation and an upgrade from the published 0.9.1 installer retained the selected language across restarts. The upgrade preserved a test save and the disabled DLC setting. Uninstalling the test copy kept its data.
+
+The portable ZIP retained its marker, language and test save after a manual replacement. The 0.9.1 portable updater also retained the disabled DLC setting, both on success and when it had to restore the previous launcher after a simulated startup failure. A runtime-only update used the packaged Windows host and kept the existing three-module game library.
+
+On Ubuntu 24.04, both the AppImage and the tar.gz started headlessly and ran the embedded importer. Each format upgraded from 0.9.1 and recovered the previous package after a forced startup failure. The port, language, disabled DLC setting and test save survived both paths. WebKitGTK showed the three languages and retained Spanish after restart. The AppImage used extraction mode. SteamOS Game Mode remains untested.
+
+The packaged Windows host ran Mario Kart Stadium with a 12-byte test copy of the Vulkan pipeline cache. It rejected the file, started with an empty cache and wrote a replacement. On restart with that cache, two scripted players completed all three laps and reached the results screen. The test used MK8 4.0.1, a GeForce RTX 5070 Ti Laptop, 1920×1080 at 1×, bilinear scaling and no frame generation or skipping. Audio was muted.
+
 ## 0.9.1 package checks
 
 The 0.9.1 candidate includes the fixes through #473 and the [verified DLC import change](ctgp-dlc.md). The [reporter on #455](https://github.com/Vnnc1/MK8-online/issues/455) confirmed that the existing switch worked. A new import now enables the pass. An update alone preserves the previous choice.

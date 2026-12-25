@@ -1,4 +1,4 @@
-# Linux amd64 · 0.9.1 (experimental)
+# Linux amd64 · 0.9.2 (experimental)
 
 [Home](../../README.md) · **English** · [Português (Brasil)](../pt-BR/LINUX.md)
 
@@ -23,15 +23,15 @@ Prefer the [tar.gz archive][tar]? Download its [checksum][tarsum] too and follow
 Open a terminal in the download folder. If the checksum fails, stop and download both files again.
 
 ```sh
-sha256sum -c MK8-online-0.9.1-linux-x86_64.AppImage.sha256 &&
-chmod +x MK8-online-0.9.1-linux-x86_64.AppImage &&
-./MK8-online-0.9.1-linux-x86_64.AppImage
+sha256sum -c MK8-online-0.9.2-linux-x86_64.AppImage.sha256 &&
+chmod +x MK8-online-0.9.2-linux-x86_64.AppImage &&
+./MK8-online-0.9.2-linux-x86_64.AppImage
 ```
 
 Without FUSE:
 
 ```sh
-./MK8-online-0.9.1-linux-x86_64.AppImage --appimage-extract-and-run
+./MK8-online-0.9.2-linux-x86_64.AppImage --appimage-extract-and-run
 ```
 
 When setup opens, pick writable folders for the launcher and your data. If another AppImage with the same name has different contents, choose another program folder. You can reuse an identical file.
@@ -49,7 +49,7 @@ The default data folder is `$XDG_DATA_HOME/MK8-online` or `~/.local/share/MK8-on
 
 1. In Desktop Mode, [verify the download](#launch) and open the AppImage.
 2. Accept creating the Ubuntu 24.04 environment. The terminal window shows the progress (about 2 GB, 5 to 15 minutes, once).
-3. Follow [Install and play](GUIDE.md#install-and-play) to prepare the game and save a Mii. For an account-free first race in 0.9.1, open **Play** and choose **Start offline** from the arrow beside **Start game**.
+3. Follow [Install and play](GUIDE.md#install-and-play) to prepare the game and save a Mii. For an account-free first race in 0.9.2, open **Play** and choose **Start offline** from the arrow beside **Start game**.
 4. For later solo starts in Game Mode, open Steam in Desktop Mode and select **Add a Game → Add a Non-Steam Game → MK8-online — Play**. Use **MK8-online** to open the launcher instead.
 
 <details>
@@ -122,8 +122,8 @@ Keep that Python installation available because the tools environment links to i
 From the download folder, verify and extract the archive on a filesystem that allows writing and execution. Use the same libraries as the AppImage.
 
 ```sh
-sha256sum -c MK8-online-0.9.1-linux-x86_64.tar.gz.sha256 &&
-tar -xzf MK8-online-0.9.1-linux-x86_64.tar.gz &&
+sha256sum -c MK8-online-0.9.2-linux-x86_64.tar.gz.sha256 &&
+tar -xzf MK8-online-0.9.2-linux-x86_64.tar.gz &&
 ./MK8-online/AppRun
 ```
 
@@ -143,19 +143,19 @@ dnf --repo=fedora --repo=updates install -y webkit2gtk4.1 bsdtar
 From the container desktop, as your usual user, run the following in the download directory. Use a home directory on a filesystem that allows execution.
 
 ```sh
-sha256sum -c MK8-online-0.9.1-linux-x86_64.AppImage.sha256 &&
-chmod +x MK8-online-0.9.1-linux-x86_64.AppImage &&
+sha256sum -c MK8-online-0.9.2-linux-x86_64.AppImage.sha256 &&
+chmod +x MK8-online-0.9.2-linux-x86_64.AppImage &&
 mkdir -p -m 700 "$HOME/tmp" &&
-TMPDIR="$HOME/tmp" APPIMAGE_EXTRACT_AND_RUN=1 ./MK8-online-0.9.1-linux-x86_64.AppImage
+TMPDIR="$HOME/tmp" APPIMAGE_EXTRACT_AND_RUN=1 ./MK8-online-0.9.2-linux-x86_64.AppImage
 ```
 
 [Previous container test on 0.6.3](https://github.com/PlugNChug/MK8-online/actions/runs/46038695417)
 
 </details>
 
-[AppImage documentation](https://docs.appimage.org/user-guide/run-appimages.html) · [Linux 0.9.1 source](https://github.com/Vnnc1/MK8-online/tree/v0.9.1) · [Linux port by mitch030504](https://github.com/Vnnc1/MK8-online/pull/83)
+[AppImage documentation](https://docs.appimage.org/user-guide/run-appimages.html) · [Linux 0.9.2 source](https://github.com/Vnnc1/MK8-online/tree/v0.9.2) · [Linux port by mitch030504](https://github.com/Vnnc1/MK8-online/pull/83)
 
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.AppImage
-[checksum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.AppImage.sha256
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.tar.gz
-[tarsum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.tar.gz.sha256
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.AppImage
+[checksum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.AppImage.sha256
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.tar.gz
+[tarsum]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.tar.gz.sha256

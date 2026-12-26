@@ -43,6 +43,8 @@ Si ves varias carpetas en `game-data`, deja que el launcher compruebe si hay dup
 
 ## Funciones
 
+- En el launcher, usa la cruceta o la palanca izquierda para navegar, **A** para seleccionar o ajustar, **B** para volver, **LB/RB** para cambiar de pestaña y **LT/RT** para cambiar de subpestaña. Las indicaciones siguen al último mando utilizado. En PlayStation, × selecciona y ○ vuelve. En Switch, B selecciona y A vuelve. En los ajustes del launcher, cambia Auto por Xbox, PlayStation o Switch. La navegación con mando está activada por defecto. Desactívala para ocultar la barra de indicaciones.
+
 - En el menú principal, abre los ajustes con **F1** en el teclado o **Home/Guide** en el mando.
 - Crea un Mii, importa una partida guardada o añade el Booster Course Pass.
 - Juega en línea con Infinity, Rustendo o tus amigos de Steam.

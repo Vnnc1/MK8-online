@@ -43,6 +43,8 @@ Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicata
 
 ## Recursos
 
+- No launcher, use o direcional ou o analógico esquerdo para navegar, **A** para selecionar ou ajustar, **B** para voltar, **LB/RB** para trocar de aba e **LT/RT** para trocar de subaba. As dicas acompanham o último controle usado. No PlayStation, × seleciona e ○ volta. No Switch, B seleciona e A volta. Em Configurações do launcher, troque Auto por Xbox, PlayStation ou Switch. A navegação com controle vem ativada. Desative-a para ocultar a barra de dicas.
+
 - No menu principal, abra os ajustes com **F1** no teclado ou **Home/Guide** no controle.
 - Crie um Mii, importe um save ou adicione o Booster Course Pass.
 - Jogue online pelo Infinity, pelo Rustendo ou com amigos na Steam.

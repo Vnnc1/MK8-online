@@ -1,5 +1,9 @@
 # Technical log — Launcher, installation and tools
 
+## Controller navigation
+
+2026-12-24 — Run `node tests/launcher-gamepad.cjs` with Playwright installed and `MK8_LAUNCHER_EXE` pointing to the built launcher. The test uses a temporary data directory and simulates the browser Gamepad API. It checks hint visibility, directional input, color selection and bumper navigation between game and launcher settings, Mii Name and Customize Mii, Game Files and Prepare Game, the three Play shortcuts and the Online services. With all Play shortcuts closed, RB opens Saves and LB opens Additional Content. LT/RT cycle through subtabs in Game Settings, Customize Mii and Additional Content. All hints remain visible across panels and on disconnect. Launcher Settings saves the navigation toggle and layout override in launcher-controller.json. Disabling navigation hides the bar and stops launcher input. The test also switches between simulated PlayStation and Nintendo controllers and checks disconnection. Hints use the name or vendor ID provided by the browser. Unknown devices and virtual Xbox controllers use Xbox labels. Text entry still requires a keyboard. The launcher ignores controller navigation during game launch, gameplay and button binding.
+
 ## 0.9.2 package checks
 
 The Windows setup wizard showed all four screens in English, Brazilian Portuguese and Spanish. A fresh installation and an upgrade from the published 0.9.1 installer retained the selected language across restarts. The upgrade preserved a test save and the disabled DLC setting. Uninstalling the test copy kept its data.

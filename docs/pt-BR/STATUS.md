@@ -32,6 +32,8 @@ Os indicadores `gameplay_verified` e `multiplayer_verified` continuam em `false`
 
 ## Última validação local
 
+A navegação no launcher com dicas automáticas e manuais para Xbox, PlayStation e Switch passou no teste com controle padrão simulado no Edge para Windows. Falta verificar controles físicos e Linux. [Escopo do teste](log/launcher-install.md#navegação-com-controle)
+
 No Windows, o jogo e os resultados agora seguem o mesmo idioma de exibição com **Auto**. O teste dos ajustes compilados cobre espanhol da Espanha e da América Latina, chinês simplificado e tradicional, português e o uso do inglês como alternativa. [Testes de idioma](log/integration.md#idioma-automático-do-jogo-no-windows)
 
 Ao concluir uma atualização só do runtime, o launcher agora verifica [cópias redundantes do jogo](log/launcher-install.md#atualizações-só-do-runtime-484), como na compilação completa. Se a atualização falhar, as cópias antigas permanecem no disco.

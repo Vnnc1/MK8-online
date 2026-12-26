@@ -172,10 +172,13 @@ class SettingsModulesTests(unittest.TestCase):
             positions = page.evaluate("""() => {
                 const main = document.querySelector('main').getBoundingClientRect();
                 const footer = document.querySelector('#settings-actions').getBoundingClientRect();
-                return [main.bottom, footer.top, footer.bottom, innerHeight];
+                const hints = document.querySelector('#pad-hints').getBoundingClientRect();
+                return [main.bottom, footer.top, footer.bottom, hints.top, hints.bottom, innerHeight];
             }""")
             self.assertAlmostEqual(positions[0], positions[1], delta=1)
             self.assertAlmostEqual(positions[2], positions[3], delta=1)
+            self.assertGreater(positions[4], positions[3])
+            self.assertAlmostEqual(positions[4], positions[5], delta=1)
         expect(page.locator('#config-preview')).to_have_css('position', 'static')
         page.locator('[data-tab="play"]').click()
         expect(page.locator('#settings-actions')).to_be_hidden()

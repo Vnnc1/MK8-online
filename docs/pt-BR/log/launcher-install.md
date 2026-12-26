@@ -1,5 +1,9 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Navegação com controle
+
+2026-12-24 — Execute `node tests/launcher-gamepad.cjs` com Playwright instalado e `MK8_LAUNCHER_EXE` apontando para o launcher compilado. O teste usa uma pasta temporária e simula a API Gamepad do navegador. Verifica as dicas, a navegação direcional, a seleção de cor e a troca com LB/RB entre as configurações do jogo e do launcher, Nome do Mii e Personalizar Mii, Arquivos do jogo e Preparar jogo, os três atalhos de Jogar e os serviços online. Com os atalhos fechados, RB abre Saves e LB abre Conteúdo adicional. LT/RT alternam as subabas em Configurações do jogo, Personalizar Mii e Conteúdo adicional. Todas as dicas permanecem visíveis ao trocar de painel ou desconectar o controle. As configurações do launcher salvam a opção de navegação e o estilo dos botões em launcher-controller.json. Desativar a navegação oculta a barra e interrompe a entrada pelo controle no launcher. O teste também alterna entre controles simulados de PlayStation e Nintendo e verifica a desconexão. As dicas usam o nome ou o identificador do fabricante informado pelo navegador. Dispositivos desconhecidos e controles virtuais de Xbox usam os símbolos do Xbox. A entrada de texto ainda exige teclado. O launcher ignora a navegação pelo controle na abertura do jogo, durante a partida e ao mapear botões.
+
 ## Verificações dos pacotes da 0.9.2
 
 O assistente de instalação do Windows exibiu as quatro telas em inglês, português brasileiro e espanhol. Tanto a instalação limpa quanto a atualização pelo instalador publicado da 0.9.1 mantiveram o idioma selecionado após reiniciar. A atualização preservou um save de teste e a opção de manter o DLC desativado. A desinstalação da cópia de teste manteve os dados.

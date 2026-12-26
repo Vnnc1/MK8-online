@@ -1,4 +1,4 @@
-"""Save the Vulkan pipeline cache while the game runs, not only at exit (runtime/mk8/graphics/pipeline_saver.c).
+"""Load compatible Vulkan pipeline caches and save during play (runtime/mk8/graphics/pipeline_saver.c).
 
 Upstream writes cache/vk_pipelines.bin from the exit handler only. A session that crashed or was killed lost every
 pipeline the driver had built, and the next session compiled them again during races: a manual session after such an
@@ -13,6 +13,26 @@ COUNT = '    atomic_fetch_add(&stat_compiles, 1);\n'
 COUNTED = '    atomic_fetch_add(&stat_compiles, 1);\n    mk8_pipeline_built();  // MK8 (toolchain/pipeline_cache_save.py)\n'
 DECLARE = 'static _Atomic int stat_compiles;\n'
 DECLARED = DECLARE + 'void mk8_pipeline_built(void);  // MK8 (toolchain/pipeline_cache_save.py)\n'
+
+READ = '''        fseek(fp, 0, SEEK_END);
+        sz = (size_t)ftell(fp);
+        fseek(fp, 0, SEEK_SET);
+        data = malloc(sz);
+        if (fread(data, 1, sz, fp) != sz) sz = 0;
+'''
+SAFE_READ = '''        long end = fseek(fp, 0, SEEK_END) == 0 ? ftell(fp) : -1;
+        if (end >= (long)sizeof(VkPipelineCacheHeaderVersionOne) && fseek(fp, 0, SEEK_SET) == 0) {
+            VkPipelineCacheHeaderVersionOne *header = malloc((size_t)end);
+            if (header && fread(header, 1, (size_t)end, fp) == (size_t)end &&
+                header->headerSize == sizeof *header && header->headerVersion == VK_PIPELINE_CACHE_HEADER_VERSION_ONE &&
+                header->vendorID == g_vk.props.vendorID && header->deviceID == g_vk.props.deviceID &&
+                !memcmp(header->pipelineCacheUUID, g_vk.props.pipelineCacheUUID, VK_UUID_SIZE)) {
+                data = header;
+                sz = (size_t)end;
+            } else free(header);
+        }
+        if (!sz) LOG("[mk8:pipelines] unreadable or incompatible cache, starting empty\\n");
+'''
 
 SAVE = '''void vk_pipeline_cache_save(void) {
     size_t sz = 0;
@@ -92,8 +112,9 @@ def prepare(runtime):
     exec_c.write_text(text.replace(DECLARE, DECLARED).replace(COUNT, COUNTED), encoding='utf-8')
     device_c = runtime/'nvn/vulkan/device.c'
     text = device_c.read_text(encoding='utf-8')
-    if text.count(SAVE) != 1 or text.count(CREATED) != 1 or text.count(SAVE_BODY) != 1:
+    if any(text.count(marker) != 1 for marker in (READ, SAVE, CREATED, SAVE_BODY)):
         raise ValueError('Pipeline cache boundary changed upstream')
+    text = text.replace(READ, SAFE_READ)
     if '#include <pthread.h>' not in text:
         text = '#include <pthread.h>  // MK8 (toolchain/pipeline_cache_save.py)\n' + text
     device_c.write_text(text.replace(SAVE, LOCKED_SAVE).replace(SAVE_BODY, SAFE_BODY).replace(CREATED, STARTED), encoding='utf-8')

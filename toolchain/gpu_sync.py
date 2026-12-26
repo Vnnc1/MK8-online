@@ -73,6 +73,21 @@ def prepare(runtime):
     text = replace(text, submitted, '    pthread_mutex_lock(&seq_lock);\n    submit_seq++;\n    mk8_seq_recording = false;\n'
                                     '    pthread_cond_broadcast(&mk8_seq_cond);\n    pthread_mutex_unlock(&seq_lock);\n')
     text = replace(text, OLD_WAIT, WAIT)
+    # Callers recycle command pools and buffers as soon as vk_wait_seq returns.
+    wait = '    VkResult r = vkWaitSemaphores(g_vk.dev, &wi, 10ull * 1000000000ull);\n'
+    text = replace(text, wait, wait + '''    if (r == VK_TIMEOUT) {
+        LOG("[vk] submission %llu still pending after 10 s (%s), retrying\\n",
+            (unsigned long long)seq, wait_why ? wait_why : "other");
+        r = vkWaitSemaphores(g_vk.dev, &wi, 10ull * 1000000000ull);
+    }
+''')
+    text = replace(text,
+                   '    if (r == VK_TIMEOUT) LOG("[vk] GPU did not finish submission %llu within 10 s (device lost?)\\n", (unsigned long long)seq);',
+                   '''    if (r == VK_TIMEOUT) {
+        extern void mk8_fatal_trace(bool recover_mods) __attribute__((noreturn));
+        fprintf(stderr, "FATAL: GPU submission %llu still pending after two waits\\n", (unsigned long long)seq);
+        mk8_fatal_trace(false);
+    }''')
     # SMM2's pacing raises the game's GPU timing counters to 20 ms so that SMM2 takes its two-steps-per-frame 30 fps
     # mode. MK8 4.0.1 has no such mode: Time Trial boot 67 measured 25.33 s of race timer over 1520 frames (16.66 ms
     # per frame, 48% speed at 29 fps) with pacing on, and the forged counters coincided with flashes. Opt-in only.
@@ -97,3 +112,11 @@ def prepare(runtime):
         plat_sleep_until_ns(next);
 ''')
     objects.write_text(text, encoding='utf-8')
+    # A stalled GPU alone is no evidence against the loaded mods. Keep the normal crash trace and notice.
+    dispatch = runtime/'dispatch.c'
+    text = dispatch.read_text(encoding='utf-8')
+    text = replace(text, 'void rt_fatal_trace(void) {', '''void mk8_fatal_trace(bool recover_mods) __attribute__((noreturn));
+void rt_fatal_trace(void) { mk8_fatal_trace(true); }
+void mk8_fatal_trace(bool recover_mods) {''')
+    text = replace(text, '    usermods_note_crash();', '    if (recover_mods) usermods_note_crash();')
+    dispatch.write_text(text, encoding='utf-8')

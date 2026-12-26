@@ -1,6 +1,6 @@
 # Estado do projeto
 
-[English](../en/STATUS.md) · **Português (Brasil)** · 23/12/2026 · [Notas da versão 0.9.1](../releases/0.9.1.md)
+[English](../en/STATUS.md) · **Português (Brasil)** · 24/12/2026 · [Notas da versão 0.9.2](../releases/0.9.2.md)
 
 ## Pendências
 
@@ -11,15 +11,15 @@
 
 Se o problema persistir, [gere e revise um relatório](GUIDE.md#relatar-um-problema). Inclua os passos para repetir a falha. Para problemas de instalação, consulte a [solução de problemas](GUIDE.md#solução-de-problemas).
 
-## Teste público 0.9.1
+## Teste público 0.9.2
 
-Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** se solicitado. Com dois jogadores, a resolução selecionada agora vale para as duas telas. Se a corrida ficar lenta em escalas mais altas, experimente 1×. [Faça um backup](GUIDE.md#faça-um-backup)
+Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** se solicitado. Com cinco a oito jogadores, pressione **+** no controle do jogador 1 na seleção de personagens para [reatribuir os controles](log/controllers.md). Ao reduzir o número de jogadores, o menu agora mostra a quantidade correta de linhas. [Faça um backup](GUIDE.md#faça-um-backup)
 
-As [verificações dos pacotes](log/launcher-install.md) cobriram o instalador do Windows, o ZIP portátil e os dois pacotes do Linux. Os testes de atualização usaram os pacotes publicados da 0.9.0 e dados temporários.
+As [verificações dos pacotes](log/launcher-install.md) cobriram o instalador do Windows, o ZIP portátil e os dois pacotes do Linux. Os testes de atualização usaram os pacotes publicados da 0.9.1 e dados temporários.
 
 ## Qualificação
 
-Os resultados incluem versões anteriores. Os testes dos pacotes da 0.9.1 não repetiram a verificação de todas as pistas.
+Os resultados incluem versões anteriores. Os testes dos pacotes da 0.9.2 não repetiram a verificação de todas as pistas.
 
 - **Corridas.** A Taça Cogumelo foi concluída e o progresso persistiu após reiniciar. As 160 pistas abriram no Contrarrelógio (48 do jogo base, 48 do DLC e 64 do CTGP). Abrir uma pista só confirma o carregamento.
 - **DLC.** A [importação ou reinstalação verificada](log/ctgp-dlc.md) ativa o Booster Course Pass. A atualização mantém a [opção anterior](GUIDE.md#dlc-booster-course-pass).
@@ -35,6 +35,8 @@ Os indicadores `gameplay_verified` e `multiplayer_verified` continuam em `false`
 A navegação no launcher com dicas automáticas e manuais para Xbox, PlayStation e Switch passou no teste com controle padrão simulado no Edge para Windows. Falta verificar controles físicos e Linux. [Escopo do teste](log/launcher-install.md#navegação-com-controle)
 
 No Windows, o jogo e os resultados agora seguem o mesmo idioma de exibição com **Auto**. O teste dos ajustes compilados cobre espanhol da Espanha e da América Latina, chinês simplificado e tradicional, português e o uso do inglês como alternativa. [Testes de idioma](log/integration.md#idioma-automático-do-jogo-no-windows)
+
+Ao concluir uma atualização só do runtime, o launcher agora verifica [cópias redundantes do jogo](log/launcher-install.md#atualizações-só-do-runtime-484), como na compilação completa. Se a atualização falhar, as cópias antigas permanecem no disco.
 
 No Windows, o perfil de depuração **Desempenho** agora dispensa a varredura detalhada da memória. Em Mario Kart Stadium, a 200 cc, os seis quadros após os relatórios de memória passaram de 57–72 ms para 16–17 ms. Ainda houve pausas ao carregar pistas. [Medições dos tempos de quadro](log/performance.md#tempos-de-quadro-no-windows-460)
 

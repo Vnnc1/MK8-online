@@ -1504,16 +1504,7 @@ impl App {
                     return Err("Feche o jogo ou aguarde a operação atual.".into());
                 }
                 let guards = mk8_build_manager::acquire_operation(&self.root, &self.local)?;
-                let pipeline = fs::OpenOptions::new()
-                    .create(true)
-                    .truncate(false)
-                    .read(true)
-                    .write(true)
-                    .open(self.local.join(".build.lock"))
-                    .map_err(|e| e.to_string())?;
-                pipeline
-                    .try_lock()
-                    .map_err(|_| "Já existe uma preparação usando esta pasta de dados.")?;
+                let pipeline = mk8_build_manager::acquire_pipeline(&self.local)?;
                 if path == "/api/save/import" {
                     #[derive(serde::Deserialize)]
                     struct SaveImport {
@@ -3842,7 +3833,7 @@ mod tests {
         let error = app
             .handle(&Method::Post, "/api/dlc/toggle", r#"{"enabled":true}"#)
             .unwrap_err();
-        assert!(error.contains("Já existe uma preparação"), "{error}");
+        assert_eq!(error, mk8_build_manager::BUSY);
         drop(pipeline);
         drop(app);
         fs::remove_dir_all(root).unwrap();

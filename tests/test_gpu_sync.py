@@ -9,12 +9,84 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, cflags
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import gpu_sync
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
 class GpuSyncTests(unittest.TestCase):
+    def test_timeout_does_not_release_a_pending_submission(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', out)
+            text = (runtime/'nvn/vulkan/exec.c').read_text(encoding='utf-8')
+            start = text.index('void vk_wait_seq(uint64_t seq) {')
+            wait = text[start:text.index('\n}\n', start) + 3]
+            source = out/'timeout.c'
+            source.write_text(r'''
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
+#include <assert.h>
+#include <setjmp.h>
+#include <stdbool.h>
+#include <stdio.h>
+#define MK8_DP_SCOPE(x) ((void)0)
+#define LOG(...) ((void)0)
+#define FATAL(...) longjmp(stopped, 1)
+#define SDL_GetTicksNS() 0
+#define wait_account(ns) ((void)0)
+#define atomic_load(x) 0
+static jmp_buf stopped;
+static int timed_out;
+void mk8_fatal_trace(bool recover_mods) {
+    assert(!recover_mods);
+    timed_out++;
+    longjmp(stopped, 1);
+}
+static struct { VkSemaphore timeline; } g_vk;
+static const char *wait_why;
+static uint64_t submit_seq = 7, stat_wait_ns, cum_wait;
+static VkResult results[2];
+static int calls, resolved, retired, fault;
+static void cq_resolve_done(uint64_t seq) { resolved = (int)seq; }
+static void mk8_cwg_retire(uint64_t seq) { retired = (int)seq; }
+void vk_devlost_dump(void) { fault++; }
+static void vk_device_fault_report(void) { fault++; }
+static VkResult next_wait(const VkSemaphoreWaitInfo *wi) {
+    assert(calls < 2 && *wi->pValues == 7 && wi->pSemaphores == &g_vk.timeline);
+    return results[calls++];
+}
+#define vkWaitSemaphores(dev, info, duration) next_wait(info)
+''' + wait + r'''
+static void check(VkResult first, VkResult second, VkResult expected) {
+    calls = resolved = retired = fault = timed_out = 0;
+    results[0] = first;
+    results[1] = second;
+    if (!setjmp(stopped)) {
+        vk_wait_seq(7);
+        assert(expected == VK_SUCCESS);
+    } else assert(expected != VK_SUCCESS);
+    assert(calls == (first == VK_TIMEOUT ? 2 : 1));
+    assert(timed_out == (expected == VK_TIMEOUT));
+    assert(resolved == (expected == VK_SUCCESS ? 7 : 0) && retired == resolved);
+    assert(fault == (expected == VK_ERROR_DEVICE_LOST ? 2 : 0));
+}
+int main(void) {
+    vk_wait_seq(0);
+    assert(!calls);
+    check(VK_TIMEOUT, VK_SUCCESS, VK_SUCCESS);
+    check(VK_TIMEOUT, VK_TIMEOUT, VK_TIMEOUT);
+    check(VK_TIMEOUT, VK_ERROR_DEVICE_LOST, VK_ERROR_DEVICE_LOST);
+    check(VK_SUCCESS, VK_TIMEOUT, VK_SUCCESS);
+    check(VK_ERROR_DEVICE_LOST, VK_SUCCESS, VK_ERROR_DEVICE_LOST);
+}
+''', encoding='utf-8')
+            exe = out/'timeout.exe'
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O2', '-UNDEBUG', source, '-o', exe],
+                           env=compiler_env(), check=True)
+            result = subprocess.run([exe], check=True, timeout=15, stderr=subprocess.PIPE, text=True)
+            self.assertIn('GPU submission 7 still pending after two waits', result.stderr)
+
     def test_display_wait_uses_deadlines_and_keeps_60_hz(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)

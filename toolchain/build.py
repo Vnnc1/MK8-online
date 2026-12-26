@@ -387,6 +387,9 @@ def prune_game_data(local, active, config):
     base = filesystem_path(local/'game-data')
     active = filesystem_path(active)
     try:
+        # A separately qualified installation may still reference the previous mirror.
+        if (local/'active.json').exists():
+            return
         if is_link(base) or not base.is_dir() or is_link(active) or is_link(active/'extracted'):
             return
         inputs = [filesystem_path(config[k]).resolve() for k in ('romfs', 'exefs', 'nacp') if config.get(k)]
@@ -744,6 +747,7 @@ def try_runtime_update(config, local, identity, profile, upstream, modules):
     except Exception:
         remove_owned(stage, stage.parent)
         raise
+    prune_game_data(local, data, config)
     print('Runtime atualizado; biblioteca do jogo preservada. Gameplay não qualificado.', flush=True)
     return True
 

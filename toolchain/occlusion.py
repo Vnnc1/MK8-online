@@ -96,7 +96,7 @@ static void mk8_oq_wait_pair(const uint64_t *q) {  // renderer owner, before eit
     // Never hold cq_lock here: submission retirement and waits resolve reports under the same lock.
     if (seq == pending) renderer_flush();  // its producer is still being recorded: submit it first
     else vk_wait_seq(seq);                // already submitted: leave unrelated recorded work alone
-    // vk_wait_seq logs and returns on timeout. A stale report must not become a visibility decision.
+    // A completed submission must also have resolved its report.
     if (mk8_oq_pending_pair(q, q + 2)) FATAL("[mk8] conditional occlusion report did not resolve\\n");
 }
 '''

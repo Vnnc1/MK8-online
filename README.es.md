@@ -14,7 +14,7 @@ Juega a **Mario Kart 8 Deluxe** de forma nativa en Windows o Linux. El launcher 
 
 ## Descarga
 
-**[Versión 0.9.1][release]** · [Notas de la versión](docs/releases/0.9.1.md) · [Todas las versiones](https://github.com/Vnnc1/MK8-online/releases)
+**[Versión 0.9.2][release]** · [Notas de la versión](docs/releases/0.9.2.md) · [Todas las versiones](https://github.com/Vnnc1/MK8-online/releases)
 
 | Sistema | Elige un paquete |
 | --- | --- |
@@ -23,7 +23,7 @@ Juega a **Mario Kart 8 Deluxe** de forma nativa en Windows o Linux. El launcher 
 
 En **Windows**, ejecuta el instalador. Para usar el modo portátil, extrae el ZIP en una carpeta con permisos de escritura y abre `Launcher.exe`. Deja `portable.txt` en la misma carpeta.
 
-En **Linux**, sigue la [guía de instalación](docs/en/LINUX.md) o las [instrucciones para Steam Deck](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). El soporte para Linux es experimental en la versión 0.9.1. Las guías técnicas completas están en inglés y portugués.
+En **Linux**, sigue la [guía de instalación](docs/en/LINUX.md) o las [instrucciones para Steam Deck](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). El soporte para Linux es experimental en la versión 0.9.2. Las guías técnicas completas están en inglés y portugués.
 
 **¿Es tu primera vez?** Ve a [Primeros pasos](#primeros-pasos) o a la [guía rápida en español](docs/es/GUIDE.md).
 
@@ -38,6 +38,8 @@ Conserva la carpeta de datos para mantener tus partidas y ajustes. [Cómo hacer 
 | [RecompLauncher](https://github.com/elripalda/RecompLauncher#readme) | Actualiza MK8-online desde esa aplicación. Espera a que termine la comprobación de la versión. |
 
 Si el launcher te lo pide, elige **Instalar → Actualizar compilación** antes de jugar. El launcher reutiliza los archivos compatibles, pero al actualizar desde la versión 0.8.1 puede ser necesario volver a compilar el juego entero. Conserva `imports/mk8-4.0.1/extracted` y `dlc` en la carpeta de datos. Guarda una copia de los archivos originales y las claves por separado.
+
+Si ves varias carpetas en `game-data`, deja que el launcher compruebe si hay duplicados tras una actualización correcta. Los enlaces físicos pueden hacer que esas carpetas parezcan más grandes de lo que realmente ocupan en el disco.
 
 ## Funciones
 
@@ -68,7 +70,7 @@ Si el launcher te lo pide, elige **Instalar → Actualizar compilación** antes 
 ### Iniciar tu primera carrera
 
 1. En **Perfil Mii**, [crea un Mii o importa un archivo `.charinfo`](docs/es/GUIDE.md#mii). Espera a que termine la preparación del perfil.
-2. Para jugar sin una cuenta en la versión 0.9.1, abre **Jugar**, haz clic en la flecha junto a **Iniciar juego** y elige **Iniciar sin conexión**.
+2. Para jugar sin una cuenta en la versión 0.9.2, abre **Jugar**, haz clic en la flecha junto a **Iniciar juego** y elige **Iniciar sin conexión**.
 
 ## Juega con amigos
 
@@ -88,13 +90,12 @@ Si el launcher te lo pide, elige **Instalar → Actualizar compilación** antes 
 | Cambiar [Discord Rich Presence](docs/es/GUIDE.md#discord-rich-presence) (activo por defecto) | Configuración → Configuración del launcher |
 
 <details>
-<summary><strong>¿Qué cambia en la versión 0.9.1?</strong></summary>
+<summary><strong>¿Qué cambia en la versión 0.9.2?</strong></summary>
 
-- En **Windows**, el launcher ya puede verificar y limpiar importaciones con rutas largas.
-- El **Booster Course Pass** se activa al verificar la importación o reinstalación. Una actualización conserva tu elección.
-- En **pantalla dividida para dos jugadores**, la resolución elegida se aplica a ambas vistas. Las escalas más altas exigen más a la GPU.
-- **Tamaño de la ventana** permite elegir las dimensiones iniciales. El perfil de depuración Rendimiento de Windows también evita una pausa periódica durante el registro.
-- Para jugar sin abrir Spacewar, desactiva **Integración con Steam** en **Configuración → Configuración del launcher** y reinicia el launcher. En Linux, el acceso directo de un juego ajeno a Steam conserva su propio ID con la integración desactivada.
+- Con **5 a 8 jugadores locales**, pulsa **+** en el mando del primer jugador en la selección de personajes para reasignar los mandos. Si eliges menos jugadores, el menú ya muestra el número correcto de filas.
+- **Auto** usa el idioma de pantalla de Windows.
+- El launcher muestra los detalles del cierre del juego, libera la carpeta de compilación entre operaciones y busca datos duplicados al actualizar el entorno de ejecución.
+- El juego gestiona mejor las cachés de pipelines incompatibles, los límites de los búferes de la GPU y los tiempos de espera de Vulkan.
 
 </details>
 
@@ -118,8 +119,8 @@ La [GPL-3.0-or-later](LICENSE) cubre el código del proyecto. Los colaboradores 
 
 Este proyecto es independiente y no cuenta con la afiliación ni el respaldo de Nintendo o Valve. La licencia no otorga derechos sobre el código, los recursos ni las marcas de Nintendo. Mario Kart y los demás nombres pertenecen a sus respectivos titulares.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.1
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.1/MK8-online-0.9.1-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.2
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.tar.gz

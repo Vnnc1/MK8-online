@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · **English** · [Português (Brasil)](../pt-BR/GUIDE.md) · [Español](../es/GUIDE.md)
 
-**[0.9.1](../releases/0.9.1.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
+**[0.9.2](../releases/0.9.2.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
 
 - **First race** — [Requirements](#requirements) · [Install and play](#install-and-play) · [Mii](#mii) · [Controls](#controllers)
 - **Play together** — [One screen](#split-screen) · [Online services](#which-server-to-use) · [Steam and LAN](#steam-rooms-with-friends)
@@ -39,7 +39,7 @@
 
 **Language:** the launcher and installer offer English, Português (Brasil) and Español (**Language / Idioma**). The game's language is set separately, in **Play → Language**.
 
-In Windows builds after 0.9.1, **Auto** follows your Windows display language and falls back to English if the game doesn't support it. To override it, choose a language and restart the game.
+On Windows, **Auto** follows your Windows display language and falls back to English if the game doesn't support it. To override it, choose a language and restart the game.
 
 Use the 4.0.1 update. XCI/XCZ import and other game versions are unverified. An extracted copy can use system fonts.
 
@@ -90,14 +90,14 @@ To change a binding, open **Settings → In-game settings → Controls** in the 
 
 1. For five to eight players, turn on **Settings → In-game settings → Experimental → 5–8 player local split-screen**, save and restart the game. Leave it off for two to four players.
 2. Choose **Multiplayer** and the player count. On the way to character selection, join with **L + R**, **SL + SR** on a single Joy-Con or **Enter** on an available keyboard. Only one player can use the keyboard directly.
-3. Player 1 confirms with **OK**. For five to eight players, everyone else joins again in order on the first visit after the title screen. To change that order, return to the title screen.
+3. Player 1 confirms with **OK**. For five to eight players, everyone else joins again in order on the first visit after the title screen.
 
 <details>
 <summary><strong>Pair or split Joy-Cons and reassign players</strong></summary>
 
 Press **SL** or **SR** to play with a single horizontal Joy-Con. With one left and one right, a face button selects the pair. With multiple halves connected, hold **L** on the left and **R** on the desired right controller, then release both.
 
-**Reassigning:** at character selection with two to four local players, press **+** on P1's controller (or the mapped Start key, or click **−/+**) to open the controller menu. Select a row to assign a spare controller or swap two players, then **Apply**.
+**Reassign controllers.** At character selection with two to eight local players, press **+** on Player 1’s controller or the key mapped to Start. With two to four players you can also click **−/+**. Select a row to assign a spare controller or swap two players, then choose **Apply**.
 
 **Splitting a pair of Joy-Cons:** in the controller menu, select the player who will receive a half and hold **SL + SR** on that Joy-Con. **Apply** splits the pair and **Cancel** keeps it. Each half then controls its own player. A Pro Controller and the keyboard can be mixed with Joy-Cons in any order.
 
@@ -167,7 +167,7 @@ On Windows, the game can read motion from one Bluetooth Switch Pro Controller wh
 - **Worldwide** — Under **Play**, choose [Infinity](#infinity-account) or [Rustendo](#rustendo-account), then **Start game**. The launcher shows the lower server response time. This helps when joining a room. Race quality also depends on the connection between players.
 - **With Steam friends** — [Create or join a room](#steam-rooms-with-friends) in the launcher. The game uses [LAN Play](#lan-play) for these rooms.
 
-For a local game in 0.9.1, use the arrow next to **Start game** and choose **Start offline**. Turn off CTGP Deluxe before joining an online room.
+For a local game in 0.9.2, use the arrow next to **Start game** and choose **Start offline**. Turn off CTGP Deluxe before joining an online room.
 
 ## Infinity account
 
@@ -225,7 +225,7 @@ You can play without opening Spacewar. Turn off **Settings → Launcher settings
 
 ## Booster Course Pass DLC
 
-**Already imported it?** Check **Play → Additional content → Booster Course Pass**. If you imported it in 0.9.0 and it’s still off, turn it on here. A verified import or reinstall in 0.9.1 enables the pass. Updating without a package keeps your choice. The optional file field can be blank even when the courses are installed.
+**Already imported it?** Check **Play → Additional content → Booster Course Pass**. If you imported it in 0.9.0 and it’s still off, turn it on here. Since 0.9.1, a verified import or reinstall enables the pass. Updating without a package keeps your choice. The optional file field can be blank even when the courses are installed.
 
 To add it later, select your Booster Course Pass v65536 NSP or NSZ and your keys if needed. Choose **Import DLC NSP/NSZ…**, then wait for verification. Choose **Show log** to check the result. If verification fails, leave the switch off to play the base game. **Reinstall or select another NSP/NSZ** lets you retry without removing a working installation.
 

@@ -4,13 +4,13 @@
 
 Para saber o que já funciona e o que fazer em caso de falha, veja as [pendências conhecidas](STATUS.md#pendências). Este roteiro reúne testes que ainda faltam e investigações em andamento. [Como ajudar](#como-ajudar)
 
-## Versão 0.9.1
+## Versão 0.9.2
 
-- **Acompanhamento da versão.** Testar o atalho de jogo não Steam no Modo Jogo do SteamOS (#469) e comparar a velocidade com dois jogadores durante uma corrida completa em 1× e 3× após os [testes de início da corrida](log/graphics.md#resolução-interna-com-dois-jogadores-441). Investigar os engasgos na corrida (#472) separadamente das pausas do perfil Desempenho no Windows (#471).
+- **Acompanhamento da versão.** Verificar as falhas gráficas no Intel N97 (#491) e o espaço recuperado após uma atualização do runtime (#484). Testar o atalho de jogo não Steam no Modo Jogo do SteamOS (#469) e comparar a velocidade com dois jogadores em 1× e 3× após os [testes de início da corrida](log/graphics.md#resolução-interna-com-dois-jogadores-441).
 - **Variantes em rede.** Uma corrida mundial com variantes foi concluída no Infinity no Windows. Falta conferir o Rustendo em uma partida real e ampliar os testes entre Windows e Linux. Até quatro jogadores locais podem usar o [seletor](GUIDE.md#variantes-cosméticas-nativas).
-- **Controles e tela dividida.** Repetir a sequência de duas pistas e saída pelo menu de pausa com cinco a oito controles físicos. O [teste com seis jogadores](log/controllers.md) já passou com comandos por script nos dois sistemas.
+- **Controles e tela dividida.** Com controles físicos, abra o menu de atribuição com **+** após passar de cinco para três e de sete para quatro jogadores. Confira o número de linhas e repita o [teste de duas pistas com saída pela pausa](log/controllers.md) com cinco a oito jogadores.
 - **Desempenho.** Comparar a frequência de atualização por jogador e a velocidade da corrida em mais GPUs. A [gravação paralela dos comandos gráficos](log/performance.md#tela-dividida-local) varia com o número de jogadores e a meta de cada câmera.
-- **Fluxo online.** Conferir o login, a busca de salas e a volta ao modo offline nos dois serviços. A 0.9.1 mantém **Iniciar offline** na seta ao lado de **Iniciar jogo**.
+- **Fluxo online.** Conferir o login, a busca de salas e a volta ao modo offline nos dois serviços. A 0.9.2 mantém **Iniciar offline** na seta ao lado de **Iniciar jogo**.
 
 ## Multijogador
 

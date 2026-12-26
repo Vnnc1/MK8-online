@@ -4,6 +4,16 @@
 
 2026-12-24 — Run `node tests/launcher-gamepad.cjs` with Playwright installed and `MK8_LAUNCHER_EXE` pointing to the built launcher. The test uses a temporary data directory and simulates the browser Gamepad API. It checks hint visibility, directional input, color selection and bumper navigation between game and launcher settings, Mii Name and Customize Mii, Game Files and Prepare Game, the three Play shortcuts and the Online services. With all Play shortcuts closed, RB opens Saves and LB opens Additional Content. LT/RT cycle through subtabs in Game Settings, Customize Mii and Additional Content. All hints remain visible across panels and on disconnect. Launcher Settings saves the navigation toggle and layout override in launcher-controller.json. Disabling navigation hides the bar and stops launcher input. The test also switches between simulated PlayStation and Nintendo controllers and checks disconnection. Hints use the name or vendor ID provided by the browser. Unknown devices and virtual Xbox controllers use Xbox labels. Text entry still requires a keyboard. The launcher ignores controller navigation during game launch, gameplay and button binding.
 
+## 0.9.2 package checks
+
+The Windows setup wizard showed all four screens in English, Brazilian Portuguese and Spanish. A fresh installation and an upgrade from the published 0.9.1 installer retained the selected language across restarts. The upgrade preserved a test save and the disabled DLC setting. Uninstalling the test copy kept its data.
+
+The portable ZIP retained its marker, language and test save after a manual replacement. The 0.9.1 portable updater also retained the disabled DLC setting, both on success and when it had to restore the previous launcher after a simulated startup failure. A runtime-only update used the packaged Windows host and kept the existing three-module game library.
+
+On Ubuntu 24.04, both the AppImage and the tar.gz started headlessly and ran the embedded importer. Each format upgraded from 0.9.1 and recovered the previous package after a forced startup failure. The port, language, disabled DLC setting and test save survived both paths. WebKitGTK showed the three languages and retained Spanish after restart. The AppImage used extraction mode. SteamOS Game Mode remains untested.
+
+The packaged Windows host ran Mario Kart Stadium with a 12-byte test copy of the Vulkan pipeline cache. It rejected the file, started with an empty cache and wrote a replacement. On restart with that cache, two scripted players completed all three laps and reached the results screen. The test used MK8 4.0.1, a GeForce RTX 5070 Ti Laptop, 1920×1080 at 1×, bilinear scaling and no frame generation or skipping. Audio was muted.
+
 ## 0.9.1 package checks
 
 The 0.9.1 candidate includes the fixes through #473 and the [verified DLC import change](ctgp-dlc.md). The [reporter on #455](https://github.com/Vnnc1/MK8-online/issues/455) confirmed that the existing switch worked. A new import now enables the pass. An update alone preserves the previous choice.
@@ -19,6 +29,12 @@ In 0.8.1, the optional DLC hint and the failure message still directed players t
 Windows portable versions through 0.8.1 need a manual `Launcher.exe` replacement. From 0.9.0 onward, **Update now** can replace the files in place. Keep `portable.txt` and `portable/`. The [update instructions](../GUIDE.md#updating-portable-mode-and-uninstalling) also apply to an already prepared game.
 
 On a fresh Windows checkout, the import translation, collection selection and GameBanana installation tests failed without `local/python`. With Python 3.12 and the pinned dependencies installed, all three passed without changing the launcher. The contribution guides now document this prerequisite.
+
+## Releasing the build lock between launcher requests
+
+In [Linux CI](https://github.com/Vnnc1/MK8-online/actions/runs/51692952216/job/159795703683), a second FSR settings request reported a busy build folder before validating the requested mode. A duplicate file handle can keep the lock alive after the first request closes its file. With a duplicate open on Windows, the next lock attempt failed after an ordinary close and succeeded after an explicit unlock. The CI log does not identify the holder.
+
+Settings and imports, portable relocation and game launch now share the build manager’s guard for `.build.lock`. It unlocks on drop. A competing build still blocks the operation. The regression keeps a duplicate handle open across both attempts.
 
 ## Launcher interaction and layout checks
 
@@ -169,6 +185,12 @@ Older imports and external folders use the first 16 hexadecimal digits of the bu
 After publishing `candidate.json`, a full build checks inactive mirrors against the active files by file identity, then size and SHA-256 for separate files. Selected inputs, links, legacy DLC, extra files and differing content prevent removal. Synthetic tests cover both hard links and separate copies. Physical savings on the reported installations remain unknown.
 
 A regression test reproduced loss of a file added or replaced during hashing. Cleanup now rechecks file identity, size and modification time before unlinking each verified entry and removes only empty directories. A simulated locked RomFS file was removed on retry. All 65 Windows tests in the selected suites passed. In the final manual Windows update, the tester confirmed three duplicate folders were removed while a modified copy and an unrelated folder remained.
+
+### Runtime-only updates (#484)
+
+On `2e3b1af1`, a successful runtime update left a verified duplicate under `game-data`. Both update paths now check the old folders after publishing the new candidate. If a separate `active.json` exists, cleanup waits because that installation may still use an older folder.
+
+In an isolated Windows build of MK8 4.0.1, the update reused the game library and removed two test mirrors of 15,434,003 bytes each. Only one was an independent copy. It kept four folders with modified data, DLC, an extra file or a different executable. All 6,597 RomFS files retained their identities. The 122 file hashes in each build record matched. The reporter's actual disk usage remains unverified.
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 

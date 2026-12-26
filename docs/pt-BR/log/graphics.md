@@ -2,6 +2,12 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Heap importado e limite de armazenamento do Vulkan (#491)
+
+Na Intel Graphics (8086:7d67), a importação padrão de 1 GiB excedia `maxStorageBufferRange` em quatro bytes. A camada de validação Khronos 1.4.370 apontou a [VUID 00333](https://docs.vulkan.org/refpages/latest/refpages/source/VkWriteDescriptorSet.html#VUID-VkWriteDescriptorSet-descriptorType-00333) no menu mesmo com as opções experimentais desligadas. O host agora limita o intervalo do descritor de armazenamento em `gmem_desc`. As leituras de vértices e índices continuam usando a importação completa. O caminho por endereço de dispositivo mantém o tamanho original.
+
+No Windows, o host `65cba0a5` passou no mesmo teste de menu na Intel e na RTX 5070 Ti Laptop. Com a validação desligada, as duas concluíram 7.660 quadros do roteiro no MK8 4.0.1, incluindo Wario’s Gold Mine a 75% com as cinco opções experimentais. Na Intel, testes mais longos com validação travaram na entrada da pista antes e depois desta mudança. O N97 do relato não estava disponível e os blocos coloridos intermitentes continuam sem reprodução local.
+
 ## Tamanho inicial da janela (#323)
 
 O runtime abria em 1280×720, salvo quando um teste fornecia dimensões explícitas. O launcher e o F1 agora gravam `window_scale` em `mk8d.ini`. Na próxima abertura, o runtime ajusta a janela SDL antes de criar a swapchain do Vulkan. Valores ausentes ou inválidos usam 100%. Execuções ocultas e dimensões explícitas em `LARECOMP_WINDOW` mantêm o comportamento anterior.
@@ -53,6 +59,14 @@ Em 1×, a imagem permaneceu em 1920×1080. Em 4× com Bilinear, a etapa final re
 No MK8 4.0.1, VS de 100 cc com um jogador, a luz da luminária na curva à esquerda do segundo túnel de gelo desaparecia à direita da coluna 768 em uma janela de 1280×720. No Ubuntu 24.04 com GTX 1650 SUPER, resolução ajustada à janela e FSR 1, a mesma prévia (host `635f03310620`) iluminava a curva corretamente quando o jogo renderizava a 1920×1080. Limitar o processo de teste a uma CPU durante a corrida ativou a resolução dinâmica do jogo. No quadro 5880, a área de projeção da luz media 953×536, mas o recorte terminava em 572×322. A borda vertical já aparecia antes da ampliação final.
 
 O adaptador `toolchain/scene_scale.py` agora aplica a escala da cena à cópia de profundidade R16F e ao alvo de iluminação B10G11R11 de duas camadas, ambos de nível único, nos tamanhos próximos de 16:9 observados de 720×405 a 1920×1080. A função compilada acompanhou a escala da cena nos 698 tamanhos do registro. Antes, só acompanhava em um deles. O teste em `tests/test_scene_scale.py` roda no Windows e no Linux. O host recompilado em separado (`9ec21609bc41`) passou na verificação da biblioteca do jogo. Com o mesmo limite de CPU, a área de projeção de 945×531 e as duas texturas acompanharam o passe de 567×319 no quadro 5880. A luz atravessou a antiga borda no quadro 6040. A pista e o piloto eram os mesmos, mas os itens e os outros pilotos mudaram o momento da curva. Não houve comparação com o console original nem com GPU Intel.
+
+## Submissões Vulkan pendentes após o fim do prazo
+
+A função preparada `vk_wait_seq` retornava após dez segundos de espera mesmo sem confirmação de conclusão. Os chamadores podiam então reiniciar pools de comandos ou liberar buffers ainda em uso pela GPU. O runtime aguarda o mesmo valor do semáforo mais uma vez. Se a segunda espera também expirar, interrompe a execução e informa o número da submissão. Somente o sucesso resolve os contadores e libera os resultados de computação. O fim do prazo por si só não aciona o diagnóstico de perda do dispositivo.
+
+`test_gpu_sync.py` compila a função preparada e simula os resultados da espera para cobrir sucesso tardio, dois prazos expirados e perda do dispositivo. A espera expirou com a validação Vulkan ativa. Os testes normais em Wario’s Gold Mine não demonstraram relação com os artefatos da #491.
+
+Quando a segunda espera expira, o runtime registra a falha sem marcar os mods para recuperação. No Windows, com Intel Graphics e RTX 5070 Ti Laptop, a espera foi concluída quando o host sinalizou o semáforo após 10,5 segundos. Sem o sinal, a primeira versão marcou os dois mods de teste e a execução seguinte os desativou. Após a correção ambos permaneceram ativos. Uma falha fatal comum ainda acionou a recuperação em um teste separado. Os testes usaram semáforos de linha do tempo reais do Vulkan, pastas de mods sintéticas e uma saída controlada no lugar do abort final.
 
 ## Testes de tradução paralela (#345) — 15/12/2026
 

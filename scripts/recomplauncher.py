@@ -44,12 +44,16 @@ def manifest(version):
             "done": ["{data}/candidate.json"],
             "keeps_copy": True,
         },
-        "start": {"program": programs, "args": data},
+        "start": {"program": programs, "args": data, "opens": "launcher"},
         "saves": [f"{{data}}/{path}" for path in KEEP],
         "exit_codes": {"0": "ok"},
         # Vulkan 1.3: upstream runtime/nvn/vulkan/device.c skips older devices. Linux builds on Ubuntu 24.04.
         "system": {"windows": {"version": "10", "graphics": {"vulkan": "1.3"}},
-                   "linux": {"glibc": "2.39", "graphics": {"vulkan": "1.3"}}},
+                   "linux": {"glibc": "2.39", "graphics": {"vulkan": "1.3"}},
+                   "minimum": {"cpu": "64-bit Intel or AMD CPU",
+                               "gpu": "A GPU and driver that support Vulkan 1.3 or newer",
+                               "storage": "About 28 GiB of free space, plus room for tools and caches"},
+                   "notes": "Windows also needs WebView2; Linux needs WebKitGTK 4.1. Internet access for the initial downloads."},
     }
 
 

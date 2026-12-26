@@ -17,7 +17,7 @@ class RecompLauncherManifestTests(unittest.TestCase):
         self.assertEqual(manifest["format"], 1)
         self.assertEqual(manifest["repo"], "Vnnc1/MK8-online")
         programs = ["Launcher.exe", "MK8-online-1.2.3-linux-x86_64.AppImage", "AppRun"]
-        self.assertEqual(manifest["start"], {"program": programs, "args": ["--data-dir", "{data}"]})
+        self.assertEqual(manifest["start"], {"program": programs, "args": ["--data-dir", "{data}"], "opens": "launcher"})
         prepare = manifest["prepare"]
         self.assertEqual(prepare["program"], programs)
         self.assertEqual(prepare["args"][:3], ["--prepare", "--data-dir", "{data}"])

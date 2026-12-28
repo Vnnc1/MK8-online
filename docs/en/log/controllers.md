@@ -2,6 +2,21 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/controllers.md)
 
+## A controller takes Player 1 back after the title (#422, #480) — 2026-12-27
+
+Two reports say that only the keyboard works although the controller is recognized. One key press at the title screen has that effect: the keyboard becomes Player 1 and the controller moves to another seat. Nobody plays on that seat with one local player, so the controller looked dead until the player went back to the title. A controller connected after the title had the same problem. The reports have no log that proves they are this case.
+
+Now the next button press on that controller gives it Player 1 while the game's own count says one local player, in the menus and in the race. The keys keep working beside it, so a keyboard that also shows up as a gamepad can never lose the game. Sticks, triggers and the home button do not count. With two or more local players nothing changes. A controller given Player 1 in the controller screen keeps that seat while it is disconnected. If the player then opens a multiplayer mode, the join prompt offers the keyboard to Player 2.
+
+**Checked.** The runtime was driven in the real game with a virtual controller, without physical input.
+
+| Time Trial in Mario Kart Stadium | Before | Now |
+| --- | --- | --- |
+| **K** at the title, controller afterwards | stays at the Mii screen, every button ignored | the first press takes Player 1 and closes the Mii screen, then the controller starts the race and drives |
+| Keyboard up to the race, controller in the race | not run | the first press takes Player 1 and the kart accelerates |
+
+With two local players, keyboard and controller each kept their own seat. Back in the one-player menu the controller took Player 1, and choosing two players again asked for Player 2 and offered the keyboard. A compiled test covers the rule and its limits: lost and replaced controllers, half of a Joy-Con pair, a single Joy-Con and the join prompt. Not yet tested: a physical controller.
+
 ## Controller assignment at character selection (#475) — 2026-12-24
 
 With five to eight local players, the character screen lacks the usual kart parts identifier. The assignment shortcut now tolerates one missing driver layout frame while the confirmed count stays the same. Returning to fewer players can reuse the connected controllers without reopening the system prompt. In that case the local character screen reads the current two-to-four-player count from the game.

@@ -36,6 +36,7 @@ class GpuSyncTests(unittest.TestCase):
 #define SDL_GetTicksNS() 0
 #define wait_account(ns) ((void)0)
 #define atomic_load(x) 0
+#define atomic_fetch_add_explicit(sum, ns, order) ((void)(ns)) /* The scene size rule reads that sum. */
 static jmp_buf stopped;
 static int timed_out;
 void mk8_fatal_trace(bool recover_mods) {

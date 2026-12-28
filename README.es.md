@@ -14,7 +14,7 @@ Juega a **Mario Kart 8 Deluxe** de forma nativa en Windows o Linux. El launcher 
 
 ## Descarga
 
-**[Versión 0.9.2][release]** · [Notas de la versión](docs/releases/0.9.2.md) · [Todas las versiones](https://github.com/Vnnc1/MK8-online/releases)
+**[Versión 0.9.3][release]** · [Notas de la versión](docs/releases/0.9.3.md) · [Todas las versiones](https://github.com/Vnnc1/MK8-online/releases)
 
 | Sistema | Elige un paquete |
 | --- | --- |
@@ -23,7 +23,7 @@ Juega a **Mario Kart 8 Deluxe** de forma nativa en Windows o Linux. El launcher 
 
 En **Windows**, ejecuta el instalador. Para usar el modo portátil, extrae el ZIP en una carpeta con permisos de escritura y abre `Launcher.exe`. Deja `portable.txt` en la misma carpeta.
 
-En **Linux**, sigue la [guía de instalación](docs/en/LINUX.md) o las [instrucciones para Steam Deck](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). El soporte para Linux es experimental en la versión 0.9.2. Las guías técnicas completas están en inglés y portugués.
+En **Linux**, sigue la [guía de instalación](docs/en/LINUX.md) o las [instrucciones para Steam Deck](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). El soporte para Linux es experimental en la versión 0.9.3. Las guías técnicas completas están en inglés y portugués.
 
 **¿Es tu primera vez?** Ve a [Primeros pasos](#primeros-pasos) o a la [guía rápida en español](docs/es/GUIDE.md).
 
@@ -47,6 +47,7 @@ Si ves varias carpetas en `game-data`, deja que el launcher compruebe si hay dup
 - Crea un Mii, importa una partida guardada o añade el Booster Course Pass.
 - Juega en línea con Infinity, Rustendo o tus amigos de Steam.
 - Usa el formato ultrapanorámico de hasta 32:9 con un solo piloto local en las carreras compatibles, incluido el modo VS mundial. La generación de fotogramas permite mostrar hasta 120 FPS.
+- Usa el [launcher con un mando](docs/es/GUIDE.md#el-launcher-con-un-mando).
 - Asigna los mandos en el juego. Usa teclado y ratón, Joy-Con juntos o por separado, mandos Pro de Nintendo Switch, DualSense, mandos de Xbox, Steam Controller u otros mandos USB compatibles. En Windows también puedes emparejar el mando Pro de Wii U y el Wii Remote Plus.
 - Alterna entre la vista en primera y en tercera persona para cada jugador.
 - Corre en los circuitos de CTGP Deluxe en la versión 4.0.1. Desactiva CTGP para jugar en línea.
@@ -68,7 +69,7 @@ Si ves varias carpetas en `game-data`, deja que el launcher compruebe si hay dup
 ### Iniciar tu primera carrera
 
 1. En **Perfil Mii**, [crea un Mii o importa un archivo `.charinfo`](docs/es/GUIDE.md#mii). Espera a que termine la preparación del perfil.
-2. Para jugar sin una cuenta en la versión 0.9.2, abre **Jugar**, haz clic en la flecha junto a **Iniciar juego** y elige **Iniciar sin conexión**.
+2. Para jugar sin una cuenta en la versión 0.9.3, abre **Jugar**, haz clic en la flecha junto a **Iniciar juego** y elige **Iniciar sin conexión**.
 
 ## Juega con amigos
 
@@ -88,12 +89,12 @@ Si ves varias carpetas en `game-data`, deja que el launcher compruebe si hay dup
 | Cambiar [Discord Rich Presence](docs/es/GUIDE.md#discord-rich-presence) (activo por defecto) | Configuración → Configuración del launcher |
 
 <details>
-<summary><strong>¿Qué cambia en la versión 0.9.2?</strong></summary>
+<summary><strong>¿Qué cambia en la versión 0.9.3?</strong></summary>
 
-- Con **5 a 8 jugadores locales**, pulsa **+** en el mando del primer jugador en la selección de personajes para reasignar los mandos. Si eliges menos jugadores, el menú ya muestra el número correcto de filas.
-- **Auto** usa el idioma de pantalla de Windows.
-- El launcher muestra los detalles del cierre del juego, libera la carpeta de compilación entre operaciones y busca datos duplicados al actualizar el entorno de ejecución.
-- El juego gestiona mejor las cachés de pipelines incompatibles, los límites de los búferes de la GPU y los tiempos de espera de Vulkan.
+- La resolución **Dinámica** sigue el tiempo que la GPU dedica a cada fotograma, así que la imagen es más nítida en las GPU integradas. FSR 1 les cuesta menos.
+- En Windows, el juego evita un fallo de los controladores gráficos de Intel anteriores a 31.0.101.2145 que lo cerraba en la primera escena 3D.
+- Puedes usar el launcher con un mando. En el juego, si juegas solo y el primer jugador está en el teclado, basta con pulsar un botón del mando.
+- La preparación del juego ya no usa el componente que se cerraba en algunos equipos con el error 3221226505. Acepta copias de cartucho convertidas a NSP e indica qué paquete no es el correcto.
 
 </details>
 
@@ -117,8 +118,8 @@ La [GPL-3.0-or-later](LICENSE) cubre el código del proyecto. Los colaboradores 
 
 Este proyecto es independiente y no cuenta con la afiliación ni el respaldo de Nintendo o Valve. La licencia no otorga derechos sobre el código, los recursos ni las marcas de Nintendo. Mario Kart y los demás nombres pertenecen a sus respectivos titulares.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.2
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.3
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-linux-x86_64.tar.gz

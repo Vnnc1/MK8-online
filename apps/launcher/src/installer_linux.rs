@@ -49,13 +49,7 @@ pub fn data_root() -> Result<PathBuf, crate::Error> {
 
 #[cfg(any(mk8_portable, test))]
 fn create_folder(path: &Path) -> Result<(), crate::Error> {
-    fs::create_dir_all(path).map_err(|error| {
-        format!(
-            "Não foi possível preparar a pasta {}: {error}",
-            path.display()
-        )
-        .into()
-    })
+    fs::create_dir_all(path).map_err(|error| crate::folder_error(path, error))
 }
 
 #[cfg(mk8_portable)]
@@ -73,11 +67,12 @@ fn prepare_payload(root: &Path, payload: &[u8]) -> Result<(), crate::Error> {
     if root.is_dir() {
         return Ok(());
     }
-    create_folder(root.parent().ok_or("Pasta das versões indisponível")?)?;
+    let versions = root.parent().ok_or("Pasta das versões indisponível")?;
+    create_folder(versions)?;
     // An interrupted install can leave a directory behind, and Linux reuses PIDs.
     let nonce = u64::from_le_bytes(mk8_transport::random());
     let stage = root.with_extension(format!("{}-{nonce:016x}", std::process::id()));
-    fs::create_dir(&stage)?;
+    fs::create_dir(&stage).map_err(|error| crate::folder_error(versions, error))?;
     let archive = flate2::read::GzDecoder::new(payload);
     if let Err(error) = tar::Archive::new(archive).unpack(&stage) {
         let _ = fs::remove_dir_all(&stage);

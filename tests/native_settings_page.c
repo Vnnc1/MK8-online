@@ -775,6 +775,7 @@ static void check_shared_race(uint64_t manager) {
         assert(mk8_settings_race_players()==(cases[i].scene_id==4 && count<=4 ? count : 0));
         assert(mk8_settings_shared_race()==cases[i].shared);
         assert(mk8_settings_solo_race()==(cases[i].scene_id==4 && count==1));
+        assert(mk8_settings_one_player()==mk8_settings_solo_race());
         assert(race_input_players==(cases[i].shared ? count : 0));
     }
     eight_enabled=1;
@@ -1171,12 +1172,17 @@ static void check_controller_footer(uint64_t manager) {
         unsigned prior=n==3 ? 5 : 7;
         mk8_controller_applet_result(prior,prior,prior);
         ST32(state+0x1fa4,n); mk8_settings_page_frame(manager);
+        assert(!mk8_settings_one_player());
         popup_open(manager);
         assert(controller_rows==n);
         popup_key(manager,2);
     }
     rpc_root=0;
     ST32(layout+0xe8,0x16); ST32(drivers+0xe8,0x2d); mk8_settings_page_frame(manager); assert(!controller_entry_players);
+    // In the menus the game's own count tells one local player from more (title_input.inc).
+    assert(!mk8_settings_one_player());
+    rpc_root=HEAP_BASE+28600; ST32(state+0x1fa4,1); mk8_settings_page_frame(manager); assert(mk8_settings_one_player());
+    rpc_root=0; mk8_settings_page_frame(manager); assert(!mk8_settings_one_player());
     // A press on the local shortcut must not open the editor if released on the LAN layout.
     ST32(layout+0xe8,0x15); ST64(drivers,MAIN_BASE+0x1278648);
     mk8_settings_page_frame(manager); assert(controller_entry_players==2);

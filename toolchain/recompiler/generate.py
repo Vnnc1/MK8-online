@@ -68,6 +68,15 @@ CRASHED_AGAIN = ("O gerador de C fechou com erro de novo, traduzindo sozinho. Is
                  "feche outros programas, confira o arquivo de paginação do Windows e tente de novo.")
 
 
+# (#424, #509) gen.py imports `unicorn` to follow jump tables; this folder has our interpreter under that name.
+EMULATOR = Path(__file__).resolve().parent / "emulator"
+
+
+def generator_environment():
+    """The environment for gen.py: it finds the interpreter before the installed Unicorn, which closes on some PCs."""
+    return {**os.environ, "PYTHONPATH": str(EMULATOR)}
+
+
 def crashed(returncode):
     """A process that was ended by a fault (Windows NTSTATUS 0xC...: access violation, abort, out of memory)
     or by a POSIX signal, rather than one that reported an error itself."""
@@ -97,7 +106,8 @@ def generate(source, exefs, output, profile):
                 pass  # Interrupted metadata cannot prove that generated code is reusable.
         stage = output / f"{name}-pending-{time.time_ns()}"
         try:
-            subprocess.run([sys.executable, tools / "gen.py", name, path, base, stage, "--simd", profile["simd"]], cwd=tools, check=True)
+            subprocess.run([sys.executable, tools / "gen.py", name, path, base, stage, "--simd", profile["simd"]], cwd=tools, check=True,
+                           env=generator_environment())
         except subprocess.CalledProcessError:
             shutil.rmtree(stage, ignore_errors=True)  # (only this attempt's own pending output)
             raise
@@ -129,9 +139,9 @@ def generate(source, exefs, output, profile):
     workers = max(1, min(3, len(modules), os.cpu_count() or 1))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(attempt, modules.items()))
-    # (#424) Up to three generators, each with its own emulator, can exhaust memory on smaller PCs; the
-    # process then ends with a fault (0xC0000409 on Windows) instead of an error. Such a module is translated
-    # again on its own. Errors the generator reports itself, and a second fault, stop the build as before.
+    # (#424) Up to three generators at once can exhaust memory on smaller PCs, and a process then may end with a
+    # fault instead of an error. Such a module is translated again on its own. Errors the generator reports itself,
+    # and a second fault, stop the build as before.
     identities = {}
     for module, (done, error) in zip(modules.items(), results):
         if error is not None:

@@ -2536,6 +2536,15 @@ impl App {
                 romfs_mods::edit(&self.local, edit)?;
                 romfs_mods::variants::listing(&self.local, install.as_ref())
             }
+            ("POST", "/api/launcher-controller") => {
+                let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
+                let (enabled, layout) = controller_preferences(&value).ok_or("Opção inválida.")?;
+                save(
+                    &self.local.join("launcher-controller.json"),
+                    &json!({"enabled": enabled, "layout": layout}),
+                )?;
+                Ok(json!({}))
+            }
             ("POST", "/api/launcher-color") => {
                 let value: Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
                 let color = value["color"]
@@ -2774,16 +2783,63 @@ pub(crate) fn api_response(req: Request, result: Result<Value>) {
     );
 }
 
+/// Runs the first of these programs that accepts `address`. Each says so only in its exit code, and some stay until
+/// the browser closes: a thread waits, and goes on to the next one when it fails (#507).
+#[cfg(any(target_os = "linux", test))]
+fn open_with(openers: Vec<Vec<String>>, address: String) -> Result<()> {
+    let start = move |from: usize| {
+        let mut reason = String::from("Nenhum programa abre links neste sistema.");
+        for (index, opener) in openers.iter().enumerate().skip(from) {
+            let spawned = std::process::Command::new(&opener[0])
+                .args(&opener[1..])
+                .arg(&address)
+                .spawn();
+            match spawned {
+                Ok(child) => return Ok((index, opener[0].clone(), child)),
+                Err(error) => reason = format!("{}: {error}", opener[0]),
+            }
+        }
+        Err(reason)
+    };
+    let mut current = start(0)?;
+    std::thread::spawn(move || loop {
+        let (index, program, child) = &mut current;
+        let started = std::time::Instant::now();
+        match child.wait() {
+            Ok(status) if status.success() => return,
+            // (it stayed: the page was open until the player closed the browser)
+            Ok(_) if started.elapsed() > std::time::Duration::from_secs(20) => return,
+            Ok(status) => eprintln!("MK8-online: {program}: {status}"),
+            Err(error) => eprintln!("MK8-online: {program}: {error}"),
+        }
+        match start(*index + 1) {
+            Ok(next) => current = next,
+            Err(_) => return,
+        }
+    });
+    Ok(())
+}
+
 /// Opens a web page in the player's browser. The callers know the address.
 pub(crate) fn open_url(url: &str) -> Result<()> {
     let url = tauri::Url::parse(url).map_err(|e| e.to_string())?;
-    #[cfg(target_os = "linux")]
-    let mut command = {
-        let mut command = std::process::Command::new("xdg-open");
-        command.arg(url.as_str());
-        command
-    };
-    #[cfg(windows)]
+    open_address(&url)
+}
+
+#[cfg(target_os = "linux")]
+fn open_address(url: &tauri::Url) -> Result<()> {
+    // The last one reaches the host's browser from a Distrobox environment without one of its own.
+    open_with(
+        ["xdg-open", "gio open", "distrobox-host-exec xdg-open"]
+            .iter()
+            .map(|opener| opener.split(' ').map(String::from).collect())
+            .collect(),
+        url.to_string(),
+    )
+}
+
+#[cfg(windows)]
+fn open_address(url: &tauri::Url) -> Result<()> {
     let mut command = {
         use std::os::windows::process::CommandExt;
         let executable = std::env::var_os("SystemRoot")
@@ -2972,9 +3028,20 @@ fn launcher_color(local: &Path) -> String {
         .unwrap_or_else(|| "classic".into())
 }
 
+fn controller_preferences(value: &Value) -> Option<(bool, &str)> {
+    let enabled = value["enabled"].as_bool()?;
+    let layout = value["layout"].as_str()?;
+    matches!(layout, "auto" | "xbox" | "playstation" | "switch").then_some((enabled, layout))
+}
+
 fn launcher_appearance(html: &str, local: &Path) -> String {
     let rounded = mk8_manifest::load::<bool>(&local.join("launcher-corners.json")).unwrap_or(true);
+    let controller =
+        mk8_manifest::load::<Value>(&local.join("launcher-controller.json")).unwrap_or_default();
+    let (enabled, layout) = controller_preferences(&controller).unwrap_or((true, "auto"));
     html.replace("__LAUNCHER_COLOR__", &launcher_color(local))
+        .replace("__PAD_ENABLED__", if enabled { "true" } else { "false" })
+        .replace("__PAD_LAYOUT__", layout)
         .replace(
             "__LAUNCHER_CORNERS__",
             if rounded { "rounded" } else { "square" },
@@ -3511,6 +3578,50 @@ pub fn serve(mut app: App, server: Server, authority: String, url: String, token
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_failed_link_opener_hands_the_address_to_the_next() {
+        let folder = std::env::temp_dir().join(format!("mk8-openers-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let shell = |command: String| {
+            let shell = if cfg!(windows) {
+                ["cmd", "/C"]
+            } else {
+                ["sh", "-c"]
+            };
+            vec![shell[0].to_string(), shell[1].to_string(), command]
+        };
+        let writes = |name: &str| {
+            let file = folder.join(name);
+            // (the address is added at the end: a comment for either shell)
+            let end = if cfg!(windows) { "& rem" } else { "#" };
+            shell(format!("echo opened>{} {end}", file.display()))
+        };
+        let fails = shell(
+            if cfg!(windows) {
+                "exit 4 & rem"
+            } else {
+                "exit 4"
+            }
+            .into(),
+        );
+        let missing = vec!["mk8-no-such-opener".to_string()];
+        super::open_with(
+            vec![missing.clone(), fails, writes("second"), writes("third")],
+            "http://127.0.0.1/".into(),
+        )
+        .unwrap();
+        let start = std::time::Instant::now();
+        while !folder.join("second").is_file() && start.elapsed().as_secs() < 20 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(folder.join("second").is_file());
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(!folder.join("third").exists());
+        let error = super::open_with(vec![missing], "http://127.0.0.1/".into()).unwrap_err();
+        assert!(error.contains("mk8-no-such-opener"), "{error}");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
     #[test]
     fn romfs_mods_update_the_runtime_ini_and_respect_the_game_lock() {
         let root = std::env::temp_dir().join(format!("mk8-romfs-list-{}", std::process::id()));

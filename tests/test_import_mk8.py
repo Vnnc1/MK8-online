@@ -45,12 +45,13 @@ class PackageTests(unittest.TestCase):
         for digest in importer.BASE_VARIANTS:
             for extension in (b".nca", b".ncz"):
                 with self.subTest(digest=digest, extension=extension):
-                    index = {digest[:32].encode() + extension: (0, 1)}
-                    self.assertEqual(importer.base_content(index), digest)
-        for index in ({}, {b"0" * 32 + b".nca": (0, 1)},
-                      {digest[:32].encode() + b".nca": (0, 1) for digest in importer.BASE_VARIANTS}):
-            with self.subTest(index=index), self.assertRaises(ValueError):
-                importer.base_content(index)
+                    name = digest[:32].encode() + extension
+                    self.assertEqual(importer.base_content(BytesIO(b"x"), {name: (0, 1)}), [(digest, name)])
+        for index in ({}, {b"0" * 32 + b".nca": (0, 1)}):
+            with self.subTest(index=index):
+                self.assertIsNone(importer.base_content(BytesIO(b"x"), index))
+        with self.assertRaisesRegex(ValueError, "ambíguo"):
+            importer.base_content(BytesIO(b"x"), {digest[:32].encode() + b".nca": (0, 1) for digest in importer.BASE_VARIANTS})
 
     def test_selected_base_still_checks_size_and_full_hash(self):
         payload = b"conteudo sintetico"
@@ -190,6 +191,115 @@ class PackageTests(unittest.TestCase):
                     self.assertIn("romfs/Course/a.szs difere" if outcome == "changed" else "sobra romfs/Course/b.szs",
                                   message)
                     self.assertEqual(list((local / "imports").iterdir()), [])
+
+    BASE, UPDATE, CONTROL = b"h" * HEADER + b"base", b"h" * HEADER + b"atualizacao", b"h" * HEADER + b"controle 401"
+
+    def run_import(self, base, update, files=None):
+        """prepare() on two authored packages. Returns the NCAs the extractor received and what was printed."""
+        import contextlib
+        import gzip
+        import io
+        payloads = (self.BASE, self.UPDATE, self.CONTROL)
+        digests = tuple(hashlib.sha256(payload).hexdigest() for payload in payloads)
+        extracted = {"exefs/main": b"codigo", "control/control.nacp": b"nacp", "romfs/Course/a.szs": b"pista"}
+        manifest = "".join(f"{hashlib.sha256(data).hexdigest()} {len(data)} {name}\n" for name, data in sorted(extracted.items()))
+        received, output = [], io.StringIO()
+        with tempfile.TemporaryDirectory(dir=filesystem_path(tempfile.gettempdir())) as folder:
+            root = importer.compiler_path(folder)
+            (root / "tools/mk8-import").mkdir(parents=True)
+            (root / "tools/mk8-import/mk8-import.dll").touch()
+            (root / "manifest.gz").write_bytes(gzip.compress(manifest.encode()))
+            config = {}
+            for key, name, data in (("base_package", "base.nsp", package(base)), ("update_package", "update.nsp", package(update)),
+                                    ("prod_keys", "fixture.keys", b"fixture sem chaves reais")):
+                (root / name).write_bytes(data)
+                config[key] = str(root / name)
+
+            def extract(*args):
+                received.extend(Path(path).read_bytes() for path in args[:3])
+                for name, data in {**extracted, **(files or {})}.items():
+                    target = filesystem_path(args[6]) / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(data)
+
+            with patch.multiple(importer, ROOT=root, BASE_VARIANTS=digests[:1], FILE_MANIFEST=root / "manifest.gz",
+                                PATCH=digests[1], CONTROL=digests[2], SIZES=dict(zip(digests, map(len, payloads)))), \
+                    patch.object(importer, "require_space"), patch.object(importer, "io_workers", return_value=2), \
+                    patch.object(importer, "validate", side_effect=lambda output, check: {"exefs": str(output / "exefs")}), \
+                    patch.object(importer, "version", side_effect=("3.23.0", "0.25.0")), \
+                    patch.object(importer, "extract", side_effect=extract), contextlib.redirect_stdout(output):
+                try:
+                    importer.prepare(config, root / "local", lambda path: None)
+                except ValueError as error:
+                    self.assertEqual(list((root / "local/imports").iterdir()), [])
+                    return received, output.getvalue(), str(error)
+        return received, output.getvalue(), None
+
+    @staticmethod
+    def original(payload):
+        return hashlib.sha256(payload).hexdigest()[:32].encode() + b".nca"
+
+    def test_a_cartridge_copy_is_found_by_size_and_checked_file_by_file(self):
+        """(#279, #506) Converted to NSP it has another header, and so another hash and other NCA names."""
+        def converted(payload, compress=False):
+            data = b"g" + payload[1:]
+            name = hashlib.sha256(data).hexdigest()[:32].encode()
+            if not compress:
+                return {name + b".nca": data}
+            section = struct.pack("<QQQQ16s16s", HEADER, len(data) - HEADER, 1, 0, b"\0" * 16, b"\0" * 16)
+            return {name + b".ncz": data[:HEADER] + b"NCZSECTN" + struct.pack("<Q", 1) + section
+                                    + ZstdCompressor().compress(data[HEADER:])}
+        extra = {b"0" * 32 + b".cnmt.nca": b"metadados", b"1" * 32 + b".nca": b"manual"}
+        update = {self.original(self.UPDATE): self.UPDATE, self.original(self.CONTROL): self.CONTROL}
+        for compress in (False, True):
+            with self.subTest(compress=compress):
+                received, output, error = self.run_import({**extra, **converted(self.BASE, compress)}, update)
+                self.assertIsNone(error)
+                self.assertEqual(received, [b"g" + self.BASE[1:], self.UPDATE, self.CONTROL])
+                self.assertIn("(do jogo base) tem o tamanho do 4.0.1 e outro hash", output)
+                self.assertIn("conferindo o hash de cada arquivo extraído", output)
+        received, _, error = self.run_import({self.original(self.BASE): self.BASE},
+                                             {**converted(self.UPDATE), **converted(self.CONTROL, True), **extra})
+        self.assertIsNone(error)
+        self.assertEqual(received, [self.BASE, b"g" + self.UPDATE[1:], b"g" + self.CONTROL[1:]])
+        # Same size is not enough: a changed file stops the import, and so do two candidates.
+        for files, base, expected in (({"romfs/Course/a.szs": b"PISTA"}, converted(self.BASE), "romfs/Course/a.szs difere do 4.0.1"),
+                                      (None, {**converted(self.BASE), b"2" * 32 + b".nca": b"z" * len(self.BASE)}, "não reconhece")):
+            _, _, error = self.run_import(base, update, files)
+            self.assertIn(expected, error or "")
+
+    def test_swapped_packages_are_used_in_their_places(self):
+        base = {self.original(self.BASE): self.BASE}
+        update = {self.original(self.UPDATE): self.UPDATE, self.original(self.CONTROL): self.CONTROL}
+        for first, second, swapped in ((base, update, False), (update, base, True)):
+            received, output, error = self.run_import(first, second)
+            self.assertIsNone(error)
+            self.assertEqual(received, [self.BASE, self.UPDATE, self.CONTROL])
+            self.assertEqual("estavam trocados" in output, swapped)
+
+    def test_a_wrong_package_is_named_before_anything_is_rebuilt(self):
+        def holding(title, payload=b"outro conteudo"):
+            return {self.original(payload): payload, **({title.encode() + b"0" * 16 + b".tik": b"ticket"} if title else {})}
+        base = {self.original(self.BASE): self.BASE}
+        update = {self.original(self.UPDATE): self.UPDATE, self.original(self.CONTROL): self.CONTROL}
+        game, patched, dlc, other = "0100152000022000", "0100152000022800", "0100152000023001", "0100abcdef012000"
+        cases = (((holding(patched), update), "como jogo base é a atualização."),
+                 ((holding(dlc), update), "como jogo base é o Booster Course Pass."),
+                 ((holding(other), update), "como jogo base é de outro título (0100ABCDEF012000)."),
+                 ((holding(game), update), "não reconhece o conteúdo deste pacote do jogo base."),
+                 ((holding(None), update), "não reconhece o conteúdo deste pacote do jogo base."),
+                 ((base, holding(game)), "como atualização é o jogo base."),
+                 ((base, holding(dlc)), "como atualização é o Booster Course Pass."),
+                 ((base, holding(patched)), "não é o da versão 4.0.1."),
+                 ((base, holding(None)), "não é o da versão 4.0.1."),
+                 ((base, {self.original(self.UPDATE): self.UPDATE}), "não é o da versão 4.0.1."))
+        for packages, expected in cases:
+            with self.subTest(expected=expected), patch.object(importer, "write_nca") as rebuilt:
+                received, output, error = self.run_import(*packages)
+                self.assertIn(expected, error or "")
+                self.assertRegex(output, r"entradas NCA/NCZ no pacote \(1\): [0-9a-f]{32}\.nca \(\d+ bytes\)")
+                self.assertEqual(received, [])
+                rebuilt.assert_not_called()
 
     def test_reuse_counts_long_ghost_files_and_cleans_interrupted_extractions(self):
         with tempfile.TemporaryDirectory(dir=filesystem_path(tempfile.gettempdir())) as folder:

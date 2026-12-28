@@ -49,7 +49,8 @@ jobs:
         run: |
           local/python/bin/python -m unittest discover -s tests -p test_pipeline.py
           local/python/bin/python -m unittest discover -s tests -p test_linux_elf.py
-          local/python/bin/python -m unittest tests.test_linux_setup tests.test_import_mod tests.test_variants
+          local/python/bin/python -m unittest tests.test_linux_setup tests.test_import_mod tests.test_variants \
+            tests.test_generate_retry tests.test_jump_table_emulator
           local/python/bin/python -m unittest discover -s tests -p test_linux_nextendo_keyring.py
       - name: Vendor-independent graphics and package tests
         run: |
@@ -64,7 +65,7 @@ jobs:
             tests.test_bloom_mask tests.test_build_priority tests.test_castle_bloom tests.test_castle_blur \
             tests.test_compact_commands tests.test_compute_flush tests.test_compute_gpu tests.test_core_preempt \
             tests.test_chunk_submit tests.test_conditional_gpu tests.test_pipeline_warm tests.test_split_race_cadence \
-            tests.test_depth_bias tests.test_depth_clamp tests.test_dynres_median tests.test_entry_trace \
+            tests.test_depth_bias tests.test_depth_clamp tests.test_dynamic_resolution tests.test_entry_trace \
             tests.test_frame_capture tests.test_gpu_sync tests.test_hot_paths tests.test_maxwell_gather tests.test_maxwell_interpolation \
             tests.test_maxwell_mip_query tests.test_occlusion tests.test_occlusion_capacity tests.test_output_aspect \
             tests.test_packed_color tests.test_pipeline_cache_write tests.test_point_size tests.test_pool_release \
@@ -72,7 +73,8 @@ jobs:
             tests.test_shared_vram tests.test_snapshot_memory tests.test_snapshot_precise tests.test_texture_compare \
             tests.test_texture_finalize tests.test_texture_init tests.test_texture_lifetime tests.test_texture_memo \
             tests.test_texture_pool tests.test_texture_readback tests.test_texture_retire tests.test_texture_size_hoist \
-            tests.test_perf_summary tests.test_translation_cache tests.test_vcache_staged tests.test_vertex_cache_age
+            tests.test_perf_summary tests.test_translation_cache tests.test_vcache_staged tests.test_vertex_cache_age \
+            tests.test_scene_steps tests.test_fsr1_lite tests.test_pass_report tests.test_pass_depth
           # Input and controllers.
           local/python/bin/python -m unittest tests.test_controller_motion_guest tests.test_controller_pointer \
             tests.test_controller_applet tests.test_controller_discovery tests.test_controller_reassignment \

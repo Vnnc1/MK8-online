@@ -23,6 +23,7 @@ class InstallationStoryboardTests(unittest.TestCase):
         cls.process = subprocess.Popen([os.environ['MK8_LAUNCHER_EXE'], '--headless', '--data-dir', str(cls.local)],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+        cls.addClassCleanup(cls.process.kill)  # (also when it does not open in time)
         deadline = time.monotonic() + 20
         while not (cls.local/'launcher.json').is_file():
             if cls.process.poll() is not None or time.monotonic() > deadline:
@@ -45,6 +46,9 @@ class InstallationStoryboardTests(unittest.TestCase):
         self.errors = []
         self.writes = []
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
+        # (a first answer from the online servers makes the launcher save that it recommended one)
+        self.page.route('**/api/servers/latency', lambda route: route.fulfill(json={'ok': True, 'data': {
+            'measuring': False, 'measured': True, 'infinity_ms': None, 'rustendo_ms': None, 'best': None, 'new': False}}))
         self.page.goto(self.url+'/?storyboard=1#install')
         expect(self.page.locator('#install-flow')).to_be_visible()
         self.page.wait_for_load_state('networkidle')

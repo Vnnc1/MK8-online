@@ -1,6 +1,6 @@
 # Estado do projeto
 
-[English](../en/STATUS.md) · **Português (Brasil)** · 24/12/2026 · [Notas da versão 0.9.2](../releases/0.9.2.md)
+[English](../en/STATUS.md) · **Português (Brasil)** · 27/12/2026 · [Notas da versão 0.9.3](../releases/0.9.3.md)
 
 ## Pendências
 
@@ -11,15 +11,17 @@
 
 Se o problema persistir, [gere e revise um relatório](GUIDE.md#relatar-um-problema). Inclua os passos para repetir a falha. Para problemas de instalação, consulte a [solução de problemas](GUIDE.md#solução-de-problemas).
 
-## Teste público 0.9.2
+## Teste público 0.9.3
 
-Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** se solicitado. Com cinco a oito jogadores, pressione **+** no controle do jogador 1 na seleção de personagens para [reatribuir os controles](log/controllers.md). Ao reduzir o número de jogadores, o menu agora mostra a quantidade correta de linhas. [Faça um backup](GUIDE.md#faça-um-backup)
+Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** se solicitado. O launcher traduz o jogo de novo e reaproveita os arquivos que não mudaram. [Faça um backup](GUIDE.md#faça-um-backup)
 
-As [verificações dos pacotes](log/launcher-install.md) cobriram o instalador do Windows, o ZIP portátil e os dois pacotes do Linux. Os testes de atualização usaram os pacotes publicados da 0.9.1 e dados temporários.
+O fluxo de lançamento abre a edição portátil do Windows e inicia o launcher pelos dois pacotes do Linux antes de publicá-los. As [verificações dos pacotes](log/launcher-install.md) da 0.9.2 também cobriram a janela de instalação e as atualizações.
+
+Os relatos mais úteis são os de PCs com um driver da Intel anterior ao 31.0.101.2145, os daqueles em que a preparação parou com 0xC0000409 e os do launcher com um controle físico.
 
 ## Qualificação
 
-Os resultados incluem versões anteriores. Os testes dos pacotes da 0.9.2 não repetiram a verificação de todas as pistas.
+Os resultados incluem versões anteriores. A verificação de todas as pistas não foi repetida na 0.9.3.
 
 - **Corridas.** A Taça Cogumelo foi concluída e o progresso persistiu após reiniciar. As 160 pistas abriram no Contrarrelógio (48 do jogo base, 48 do DLC e 64 do CTGP). Abrir uma pista só confirma o carregamento.
 - **DLC.** A [importação ou reinstalação verificada](log/ctgp-dlc.md) ativa o Booster Course Pass. A atualização mantém a [opção anterior](GUIDE.md#dlc-booster-course-pass).
@@ -31,6 +33,14 @@ Os resultados incluem versões anteriores. Os testes dos pacotes da 0.9.2 não r
 Os indicadores `gameplay_verified` e `multiplayer_verified` continuam em `false`. A validação completa exige menu, corrida inteira, reinício com o save, imagem, áudio, controle e velocidade do relógio no mesmo teste. O multijogador exige uma verificação separada em duas máquinas. Veja o [roteiro de testes](ROADMAP.md).
 
 ## Última validação local
+
+Em um notebook com Intel UHD, a resolução **Dinâmica** ficou em 59–60 FPS em Mario Kart Stadium e Wario’s Gold Mine. Em 1920×1080, desenhou de 1152×648 a 1536×864, onde a 0.9.2 ficava quase sempre em 768×432. Com 1344×756 fixo, Gold Mine foi de cerca de 45 para 55–60 FPS. O registro explica a [regra da resolução](log/graphics.md#resolução-dinâmica-pelo-tempo-de-gpu--27122026), o [tamanho da cena 3D](log/graphics.md#a-cena-3d-muda-de-tamanho-em-passos--27122026) e o [FSR 1 mais leve](log/graphics.md#fsr-1-em-uma-passada-nas-gpus-integradas--27122026).
+
+Os drivers da Intel para Windows anteriores ao 31.0.101.2145 fechavam o jogo na primeira cena 3D (#340, #426, #503). A correção passou com a falha do driver emulada em um mais novo. Falta a confirmação em um PC com um desses drivers. [Drivers Intel antigos](log/graphics.md#drivers-intel-antigos-fechavam-o-jogo-na-primeira-cena-3d-340-426-503--27122026)
+
+Quando uma tecla no título deixa o jogador 1 no teclado, o próximo botão do controle agora devolve o jogador 1 a ele enquanto você joga sozinho (#422, #480). O teste foi feito no jogo com um controle virtual. [Registro de controles](log/controllers.md#o-controle-volta-a-ser-o-jogador-1-depois-do-título-422-480--27122026)
+
+A navegação no launcher com dicas automáticas e manuais para Xbox, PlayStation e Switch passou no teste com controle padrão simulado no Edge para Windows. Falta verificar controles físicos e Linux. [Escopo do teste](log/launcher-install.md#navegação-com-controle)
 
 No Windows, o jogo e os resultados agora seguem o mesmo idioma de exibição com **Auto**. O teste dos ajustes compilados cobre espanhol da Espanha e da América Latina, chinês simplificado e tradicional, português e o uso do inglês como alternativa. [Testes de idioma](log/integration.md#idioma-automático-do-jogo-no-windows)
 

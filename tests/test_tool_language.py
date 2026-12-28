@@ -20,8 +20,8 @@ UTF8 = {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
 
 class ToolLanguageTests(unittest.TestCase):
     def test_supported_languages_and_fallback(self):
-        raw = "Conteúdo do jogo base não corresponde às variantes verificadas do perfil. Selecione um pacote compatível ou uma pasta já extraída."
-        expected = {"en": "The base game content", "es": "El contenido del juego base", "pt-BR": "Conteúdo do jogo base"}
+        raw = "O launcher não reconhece o conteúdo deste pacote do jogo base. Extraia uma nova cópia do seu console ou, em Arquivos do jogo, escolha Pasta já extraída."
+        expected = {"en": "The launcher does not recognize", "es": "El launcher no reconoce", "pt-BR": "O launcher não reconhece"}
         for code in ("en", "es", "pt-BR", "fr", "", "es-MX"):
             with self.subTest(code=code):
                 result = messages.translate(raw, code)
@@ -41,6 +41,11 @@ class ToolLanguageTests(unittest.TestCase):
             if code == "en":
                 self.assertIn(f"({path} differs from 4.0.1)", translated)
                 self.assertIn("Step 1/1: Booster Course Pass import", translated)
+        for found, english in (("a atualização", "the update"), ("de outro título (0100000000010000)", "from another title (0100000000010000)")):
+            raw = f"ValueError: O arquivo escolhido como jogo base é {found}. Selecione o pacote do jogo base em Arquivos do jogo."
+            translated = messages.translate(raw, "en")
+            self.assertIn(f"The file chosen as the base game is {english}.", translated)
+            self.assertEqual(messages.translate(translated, "pt-BR"), raw)
         raw = "DLC: falta o arquivo Instalar (ou a variante .ncz) no NSP/NSZ do Booster Course Pass 0100152000023001 v65536."
         self.assertEqual(messages.translate(messages.translate(raw, "en"), "pt-BR"), raw)
         self.assertIn("Instalar", messages.translate(raw, "es"))

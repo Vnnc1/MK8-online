@@ -96,6 +96,7 @@ static void mk8_rt_retain(const RtState *rt) { CHECK(!rt->ncolor && !rt->depth);
 static void mk8_rt_release(const RtState *rt) { CHECK(!rt->ncolor && !rt->depth); }
 NvnDescPool *mk8_descriptor_retain(NvnDescPool *pool) { CHECK(!pool); return NULL; }
 void mk8_descriptor_release(NvnDescPool *pool) { CHECK(!pool); }
+static VkFormat mk8_spare_depth(void) { return VK_FORMAT_UNDEFINED; } /* pass_depth.py: old Intel drivers only. */
 static void mk8_executor_owners_reset(void) {} /* No descriptor pools are owned by the fixture. */
 static void vk_end_pass(void) {}
 static bool mk8_cr_live; /* toolchain/conditional_gpu.py: GPU render enables are outside this test. */

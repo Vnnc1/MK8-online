@@ -15,9 +15,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// The game servers, as their own sites and the Infinity directory give them.
-const INFINITY: &str = "deluxekartmp.infinitymp.dev:443";
-const RUSTENDO: &str = "edge.srv1.rustendo.network:443";
+/// The game servers, as their own sites and the Infinity directory give them. The first name that exists is measured:
+/// Infinity's server has had both of these. On 2026-12-27 it was at the first, and the second no longer existed.
+const INFINITY: &[&str] = &[
+    "deluxekartmp.anarqz.dev:443",
+    "deluxekartmp.infinitymp.dev:443",
+];
+const RUSTENDO: &[&str] = &["edge.srv1.rustendo.network:443"];
 /// Connections per server; the fastest counts (the others can wait on Wi-Fi or another download).
 const TRIES: usize = 3;
 const TIMEOUT: Duration = Duration::from_secs(3);
@@ -46,13 +50,13 @@ pub struct Latency(Arc<Inner>);
 
 struct Inner {
     file: PathBuf,
-    infinity: String,
-    rustendo: String,
+    infinity: Vec<String>,
+    rustendo: Vec<String>,
     state: Mutex<State>,
 }
 
 /// A test address from the environment: only this computer.
-fn local_override(variable: &str, official: &str) -> String {
+fn local_override(variable: &str, official: &[&str]) -> Vec<String> {
     std::env::var(variable)
         .ok()
         .filter(|address| {
@@ -60,15 +64,18 @@ fn local_override(variable: &str, official: &str) -> String {
                 .strip_prefix("127.0.0.1:")
                 .is_some_and(|port| port.parse::<u16>().is_ok())
         })
-        .unwrap_or_else(|| official.to_owned())
+        .map_or_else(
+            || official.iter().map(ToString::to_string).collect(),
+            |address| vec![address],
+        )
 }
 
-/// The fastest of [`TRIES`] connections to `address`, in milliseconds; `None` when it does not answer.
-fn round_trip(address: &str) -> Option<u32> {
-    let target: SocketAddr = address
-        .to_socket_addrs()
-        .ok()?
-        .min_by_key(|a| !a.is_ipv4())?;
+/// The fastest of [`TRIES`] connections to the first of `names` that exists, in milliseconds; `None` when it does not
+/// answer.
+fn round_trip(names: &[String]) -> Option<u32> {
+    let target: SocketAddr = names
+        .iter()
+        .find_map(|name| name.to_socket_addrs().ok()?.min_by_key(|a| !a.is_ipv4()))?;
     (0..TRIES)
         .filter_map(|_| {
             let start = Instant::now();
@@ -108,7 +115,7 @@ impl Latency {
         )
     }
 
-    fn with(local: &Path, infinity: String, rustendo: String) -> Self {
+    fn with(local: &Path, infinity: Vec<String>, rustendo: Vec<String>) -> Self {
         Self(Arc::new(Inner {
             file: local.join("server-advice.json"),
             infinity,
@@ -212,7 +219,8 @@ mod tests {
             .local_addr()
             .unwrap()
             .to_string();
-        let latency = Latency::with(&dir, open, closed);
+        // A name that does not exist (no port: refused without asking the DNS) gives way to the next one.
+        let latency = Latency::with(&dir, vec!["moved.invalid".into(), open], vec![closed]);
         let first = latency.status();
         assert_eq!(first["measured"], false);
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -237,6 +245,7 @@ mod tests {
     #[test]
     fn only_this_computer_replaces_the_servers() {
         assert_eq!(local_override("MK8_LATENCY_TEST_UNSET", INFINITY), INFINITY);
+        assert_eq!(round_trip(&["moved.invalid".into()]), None);
         std::env::set_var("MK8_LATENCY_TEST_REMOTE", "203.0.113.9:443");
         assert_eq!(
             local_override("MK8_LATENCY_TEST_REMOTE", RUSTENDO),
@@ -245,7 +254,7 @@ mod tests {
         std::env::set_var("MK8_LATENCY_TEST_LOCAL", "127.0.0.1:4000");
         assert_eq!(
             local_override("MK8_LATENCY_TEST_LOCAL", RUSTENDO),
-            "127.0.0.1:4000"
+            ["127.0.0.1:4000"]
         );
     }
 }

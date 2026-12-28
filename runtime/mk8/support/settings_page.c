@@ -72,6 +72,7 @@ static uint64_t cursor_owner, button;
 static unsigned cursor_visibility;
 static _Atomic bool controller_preview, controller_visible;
 static _Atomic unsigned controller_applet_players, controller_entry_players;
+static _Atomic bool one_player;
 static unsigned controller_rows;
 static _Atomic bool controller_required;
 static _Atomic bool controller_ready_button;
@@ -165,7 +166,7 @@ RT_ON_RESET(settings_page_reset) {
     controller_mouse_down=controller_character_shortcut=false;
     controller_armed=controller_click=-1; controller_hover=-2;
     top=top_root=restore_nav=panes->scrollbar=0; available=requested=from_button=race_players=overlay_wrench=false;
-    split_pause=false;
+    split_pause=one_player=false;
     panes->dialog=panes->dialog_cursor=panes->cursor_animation=panes->back_animation=0;
     restart_prompt=restart_wait=restart_pressed=exit_pressed=false;
     buttons = suppressed = fixed_buttons = raw_buttons = 0; wheel=0;
@@ -370,6 +371,8 @@ unsigned mk8_settings_race_players(void) { return atomic_load(&race_players); }
 bool mk8_settings_split_pause(void) { return atomic_load(&split_pause); }
 bool mk8_settings_shared_race(void) { return mk8_settings_race_players() >= 2; }
 bool mk8_settings_solo_race(void) { return mk8_settings_race_players() == 1; }
+// One player on this machine by the game's own count: from the start, in the menus of a one-player mode, in its races.
+bool mk8_settings_one_player(void) { return atomic_load(&one_player); }
 
 // The native 4.0.1 pane tree uses intrusive child links and centers on a 1280×720 canvas.
 static uint64_t camera_pane(uint64_t parent, const char *name, uint64_t end) {
@@ -2646,6 +2649,8 @@ void mk8_settings_page_frame(uint64_t manager) {
     bool camera_supported=false, paused=false;
     uint64_t presence=0;
     unsigned players=race_scene_players(manager,&camera_supported,&presence,&paused);
+    uint64_t menu=players ? 0 : menu_state(manager,end);
+    one_player=players==1 || (menu && LD32(menu+0x1fa4)==1);
     if(paused!=split_pause) split_pause=paused;
     infinity_race_report(players!=0);
     if (mk8_camera_menu_enabled() && !update_camera_menu(manager,camera_supported ? players : 0,end)) {

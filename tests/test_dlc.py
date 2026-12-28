@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "toolchain"))
 import dlc
 import import_dlc
+from import_mk8 import HEADER
 from native import DEFAULT_COMPILER, WINDOWS, cflags, compiler_env
 from test_import_mk8 import package
 
@@ -154,7 +155,7 @@ class DlcImportTests(unittest.TestCase):
                     patch.object(import_dlc, "require_space"), patch.object(import_dlc.subprocess, "run", side_effect=run):
                 missing = dict(archive)
                 del missing[b"meta.cnmt.nca"]
-                missing[b"0" * 32 + b".ncz"] = bytes(import_dlc.HEADER + 16)
+                missing[b"0" * 32 + b".ncz"] = bytes(HEADER + 16)
                 missing[b"1" * 32 + b".cnmt.nca"] = b"metadados alternativos autorais"
                 for i in range(31):
                     missing[f"f{i:031x}.nca".encode()] = b"conteudo adicional autoral"

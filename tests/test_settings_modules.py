@@ -172,10 +172,13 @@ class SettingsModulesTests(unittest.TestCase):
             positions = page.evaluate("""() => {
                 const main = document.querySelector('main').getBoundingClientRect();
                 const footer = document.querySelector('#settings-actions').getBoundingClientRect();
-                return [main.bottom, footer.top, footer.bottom, innerHeight];
+                const hints = document.querySelector('#pad-hints').getBoundingClientRect();
+                return [main.bottom, footer.top, footer.bottom, hints.top, hints.bottom, innerHeight];
             }""")
             self.assertAlmostEqual(positions[0], positions[1], delta=1)
             self.assertAlmostEqual(positions[2], positions[3], delta=1)
+            self.assertGreater(positions[4], positions[3])
+            self.assertAlmostEqual(positions[4], positions[5], delta=1)
         expect(page.locator('#config-preview')).to_have_css('position', 'static')
         page.locator('[data-tab="play"]').click()
         expect(page.locator('#settings-actions')).to_be_hidden()
@@ -510,10 +513,10 @@ class SettingsModulesTests(unittest.TestCase):
         page.evaluate('() => refresh()')
         expect(link).to_be_visible(timeout=2000)
         expect(resolution).to_have_value('50%')
-        # (Playwright does not report an <option> as disabled while its <select> is enabled.)
-        fsr4 = page.locator('#config-field-upscaler option[value="fsr4"]')
-        expect(fsr4).to_have_js_property('disabled', True)
-        expect(fsr4).to_have_js_property('hidden', True)
+        # (WebKitGTK would list hidden options, greyed out: #396.)
+        expect(page.locator('#config-field-upscaler option')).to_have_count(2)
+        self.assertEqual(page.locator('#config-field-upscaler option').evaluate_all('all => all.map(o => o.value)'),
+                         ['bilinear', 'fsr1'])
         link.click()
         expect(page.locator('#fsr-upscaling')).to_be_visible()
         expect(page.locator('[data-tab="fsr"]')).to_have_attribute('aria-selected', 'true')

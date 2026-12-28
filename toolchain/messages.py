@@ -41,7 +41,7 @@ def nested(source, index):
         return index in (2, 4)
     return index == 0 and (source.startswith((
         "Preparação interrompida:", "Preparação completa:", "Importação anterior incompleta (",
-        "A importação anterior está incompleta (", "Falha de integridade no pacote ",
+        "A importação anterior está incompleta (", "Falha de integridade no pacote ", "O arquivo escolhido como ",
         "{0} O Booster Course Pass", "{0} Execute uma preparação completa", "Falha na importação ("))
         or source in ("ValueError: {0}", "RuntimeError: {0}", "Erro: {0}", "erro: {0}"))
 

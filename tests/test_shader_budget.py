@@ -102,6 +102,21 @@ int main(int argc, char **argv) {
         return samples[30] < 10 ? 0 : 13;
     }
     if (argc > 1 && !strcmp(argv[1], "default")) return mk8_shader_budget_ms() == 4 ? 0 : 11;  /* unset: 4 ms */
+    if (argc > 1 && !strcmp(argv[1], "mode")) {
+        /* a variable set to 0 is off, and none selects the mode that also skips what is drawn once */
+        if (shader_mode_from(NULL, NULL) != SHADERS_PREFETCH || shader_mode_from("0", "0") != SHADERS_PREFETCH ||
+            shader_mode_from("", "") != SHADERS_PREFETCH || shader_mode_from(NULL, "1") != SHADERS_PREFETCH) return 50;
+        return shader_mode_from("1", NULL) == SHADERS_SYNC && shader_mode_from("1", "0") == SHADERS_SYNC ? 0 : 51;
+    }
+    if (argc > 1 && !strcmp(argv[1], "no wait")) {
+        /* LARECOMP_ASYNC_SHADERS=1: a draw redrawn each frame does not wait, one into a probe still does */
+        JobQueue *q = jobq_create(1);
+        BuildJob a = {0};
+        jobq_submit(q, &a, slow, (void *)(uintptr_t)60);
+        if (mk8_shader_budget_ms() != 0 || mk8_job_ready(q, &a)) return 52;
+        target(&probe_t);
+        return mk8_job_ready(q, &a) && atomic_load(&a.state) == JOB_DONE ? 0 : 53;
+    }
     if (argc > 1 && !strcmp(argv[1], "split")) {
         NvnTexture color = {.backend = &probe_b, .target = 1, .flags = 8, .format = 63};
         NvnTexture depth = {.backend = &probe_b, .target = 1, .flags = 8, .format = 52};
@@ -197,8 +212,11 @@ int main(int argc, char **argv) {
             subprocess.run([str(exe)], check=True, timeout=30,
                            env=dict(os.environ, MK8_SHADER_WAIT_MS='8'))
             subprocess.run([str(exe), 'off'], check=True, timeout=30, env=dict(os.environ, MK8_SHADER_WAIT_MS='-1'))
-            unset = {k: v for k, v in os.environ.items() if k != 'MK8_SHADER_WAIT_MS'}
+            unset = {k: v for k, v in os.environ.items() if k not in ('MK8_SHADER_WAIT_MS', 'LARECOMP_ASYNC_SHADERS')}
             subprocess.run([str(exe), 'default'], check=True, timeout=30, env=unset)
+            subprocess.run([str(exe), 'default'], check=True, timeout=30, env=unset | {'LARECOMP_ASYNC_SHADERS': '0'})
+            subprocess.run([str(exe), 'mode'], check=True, timeout=30, env=unset)
+            subprocess.run([str(exe), 'no wait'], check=True, timeout=30, env=unset | {'LARECOMP_ASYNC_SHADERS': '1'})
 
     def test_boundaries_are_checked(self):
         with tempfile.TemporaryDirectory() as folder:

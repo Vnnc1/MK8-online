@@ -20,8 +20,9 @@ class GenerateRetryTests(unittest.TestCase):
         """outcomes: module -> list of return codes, one per gen.py run (0 = generated)."""
         runs = []
 
-        def run(args, cwd=None, check=False):
+        def run(args, cwd=None, check=False, env=None):
             name, stage = args[2], Path(args[5])
+            self.assertEqual(env['PYTHONPATH'], str(generator.EMULATOR))  # (#509: never the installed Unicorn)
             runs.append(name)
             code = outcomes[name].pop(0)
             stage.mkdir(parents=True)

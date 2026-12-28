@@ -14,7 +14,7 @@ import time
 
 from build import atomic_json, file_record, sha
 from build_lock import exclusive_build
-from import_mk8 import CHUNK, HEADER, Entry, entries, ncz_chunks, write_verified_member
+from import_mk8 import CHUNK, Entry, entries, ncz_chunks, ticket_titles, unpacked_size, write_verified_member
 from repair import is_link
 from storage import GIB, require_space
 
@@ -111,30 +111,8 @@ def attach(candidate, local):
         candidate["files"][label] = file_record(path)
 
 
-def unpacked_size(entry, name):
-    """Size of the NCA a member decodes to; None when an NCZ header is unreadable."""
-    if name.endswith(b".nca"):
-        return entry.size
-    entry.pos = HEADER
-    head = entry.read(16)
-    if len(head) != 16:
-        return None
-    magic, count = struct.unpack("<8sQ", head)
-    if magic != b"NCZSECTN" or not 0 < count <= 64:
-        return None
-    total = HEADER
-    for _ in range(count):
-        section = entry.read(64)
-        if len(section) != 64:
-            return None
-        total += struct.unpack_from("<QQ", section)[1]
-    return total
-
-
 def package_titles(index):
-    titles = sorted({name[:16].decode() for name in index
-                     if name.endswith(b".tik") and re.fullmatch(rb"[0-9a-fA-F]{32}\.tik", name)})
-    return ", ".join(f"{title} ({KNOWN_TITLES.get(title.lower(), 'outro título')})" for title in titles)
+    return ", ".join(f"{title} ({KNOWN_TITLES.get(title.lower(), 'outro título')})" for title in ticket_titles(index))
 
 
 def log_package_members(index):

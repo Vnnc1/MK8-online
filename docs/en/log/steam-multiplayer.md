@@ -1,5 +1,11 @@
 # Technical log — Steam and multiplayer
 
+## Server suggestion after Infinity's server moved — 2026-12-27
+
+The launcher times a connection to each online server and suggests the faster one. It knew Infinity's server as `deluxekartmp.infinitymp.dev`. By 27 December the server was back at its first name, `deluxekartmp.anarqz.dev`, and the other one no longer existed. The launcher therefore told everyone that only Rustendo had answered and should work better for them. Playing was not affected, because the launcher finds the server through Infinity's directory.
+
+It now measures the first of the two names that exists. From the test PC in Brazil, Infinity answers in 60 ms and Rustendo in 160 ms, so the launcher suggests Infinity again.
+
 ## Optional Steam integration (#446, #469)
 
 To play without starting Spacewar, turn off **Steam integration** under **Settings → Launcher settings**. Restart the launcher after changing this option. The switch defaults to on. Turning it off blocks automatic connections, friend queries, rooms and invites even when the steam-enabled marker exists.

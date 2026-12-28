@@ -2,11 +2,11 @@
 
 [Inicio](../../README.es.md) · [English](../en/GUIDE.md) · [Português (Brasil)](../pt-BR/GUIDE.md)
 
-Esta guía corresponde a la [versión 0.9.2](../../README.es.md#descarga). Los manuales completos están en [inglés](../en/GUIDE.md) y [portugués](../pt-BR/GUIDE.md).
+Esta guía corresponde a la [versión 0.9.3](../../README.es.md#descarga). Los manuales completos están en [inglés](../en/GUIDE.md) y [portugués](../pt-BR/GUIDE.md).
 
 - **Empezar** — [Preparar el juego](#preparar-el-juego) · [Mii](#mii) · [Primera carrera](#primera-carrera)
 - **Jugar con amigos** — [Pantalla dividida](#pantalla-dividida) · [Infinity](#infinity) · [Rustendo](#rustendo) · [Steam o LAN](#steam-o-lan)
-- **Personalizar** — [DLC](#booster-course-pass) · [Mods](#mods) · [Privacidad](#discord-rich-presence)
+- **Personalizar** — [Mando en el launcher](#el-launcher-con-un-mando) · [DLC](#booster-course-pass) · [Mods](#mods) · [Privacidad](#discord-rich-presence)
 - **Ayuda** — [Partidas y copias de seguridad](#partidas-y-copias-de-seguridad) · [Solución de problemas](#solución-de-problemas) · [Enviar un informe](#enviar-un-informe)
 
 ## Preparar el juego
@@ -30,8 +30,12 @@ Con Discord abierto y el uso compartido de actividad permitido, otros usuarios p
 ## Primera carrera
 
 1. Para jugar sin cuenta, abre **Jugar**, pulsa la flecha junto a **Iniciar juego** y elige **Iniciar sin conexión**.
-2. En la pantalla de título, pulsa un botón del mando del primer jugador o **K** para usar el teclado. Elige el modo de un jugador.
+2. En la pantalla de título, pulsa un botón del mando del primer jugador o **K** para usar el teclado. Elige el modo de un jugador. Si juegas solo y el primer jugador quedó en el teclado, pulsa un botón del mando en un menú o durante la carrera para usarlo. El teclado sigue funcionando.
 3. Con el teclado, **K** confirma y acelera, **J** vuelve atrás y frena, **A/D** giran, **Q** usa objetos, **E** derrapa y **Enter** pausa. Abre los ajustes con **F1** en el menú principal.
+
+## El launcher con un mando
+
+Muévete con la cruceta o la palanca izquierda. **A** selecciona o ajusta, **B** vuelve, **LB/RB** cambian de pestaña y **LT/RT** cambian de subpestaña. La barra inferior muestra los botones del último mando utilizado. En PlayStation, **×** selecciona y **○** vuelve. En Switch, **B** selecciona y **A** vuelve. Para elegir los botones que muestra, o para desactivar la navegación y ocultar la barra, abre **Configuración → Configuración del launcher**.
 
 ## Pantalla dividida
 
@@ -47,11 +51,11 @@ Desactiva CTGP Deluxe. En **Jugar**, selecciona el servidor y pulsa **Iniciar ju
 
 ### Infinity
 
-Abre **En línea → Infinity → Iniciar sesión con Discord**. Al entrar te unes al servidor de Discord de Infinity. Tu cuenta debe tener al menos siete días y debes permanecer en ese servidor. Comprueba que el código coincida en el navegador y el launcher, acepta las reglas y elige un nombre si se te pide. Si el servidor está lleno, espera o pulsa **Salir de la cola**.
+Abre **En línea → Infinity → Iniciar sesión con Discord**. Al entrar te unes al servidor de Discord de Infinity. Tu cuenta debe tener al menos siete días y debes permanecer en ese servidor. Si no se abre ningún navegador, elige **Copiar enlace** y pega la dirección en uno. Comprueba que el código coincida en el navegador y el launcher, acepta las reglas y elige un nombre si se te pide. Si el servidor está lleno, espera o pulsa **Salir de la cola**.
 
 ### Rustendo
 
-Necesitas una cuenta con correo confirmado en [rustendo.network](https://rustendo.network). Elige **En línea → Rustendo → Iniciar sesión en Rustendo**. Completa el inicio de sesión en el navegador y pulsa **Jugar en Rustendo**. El servicio es experimental.
+Necesitas una cuenta con correo confirmado en [rustendo.network](https://rustendo.network). Elige **En línea → Rustendo → Iniciar sesión en Rustendo**. Completa el inicio de sesión en el navegador y pulsa **Jugar en Rustendo**. Si no se abre ningún navegador, elige **Copiar enlace** y pega la dirección en uno. El servicio es experimental.
 
 ### Steam o LAN
 

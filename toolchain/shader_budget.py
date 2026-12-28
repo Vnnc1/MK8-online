@@ -22,10 +22,30 @@ driver's leftover memory reached the screen: on an Intel UHD 620 under Windows (
 13/12/2026) the first frame of the course fly-over showed blue and magenta stripes in 2 of 5 Mario Kart Stadium
 entries. Such a draw now waits in full; once a pass (a draw's or a clear's) has begun on every target, the budget
 applies again, and a skipped draw only leaves the previous contents.
+
+LARECOMP_ASYNC_SHADERS=1 is this budget at 0 ms. Upstream's skip mode, which it used to select with any value, 0
+included, also skips the targets drawn once: the colour table and the light probes stayed empty, so the menu videos,
+the characters and the whole race were black (#508).
 """
 
 VK_FIELD = """    bool mk8_begun;  // MK8 (toolchain/shader_budget.py): a render pass has begun on it (its first-write clear ran)
 } TexBackend;"""
+
+MODE_OLD = """int shader_mode_from(const char *no_prefetch, const char *async) {
+    if (async) return SHADERS_SKIP;
+    if (no_prefetch) return SHADERS_SYNC;
+    return SHADERS_PREFETCH;
+}
+"""
+
+MODE_NEW = """// MK8 (toolchain/shader_budget.py): on with any value but 0. LARECOMP_ASYNC_SHADERS is a wait limit of 0 ms (exec.c), not
+// upstream's skip mode, which left the targets the game draws once empty (#508).
+static bool mk8_env_on(const char *e) { return e && *e && strcmp(e, "0"); }
+bool mk8_shaders_no_wait(void) { return mk8_env_on(getenv("LARECOMP_ASYNC_SHADERS")); }
+int shader_mode_from(const char *no_prefetch, const char *async) {
+    return mk8_env_on(no_prefetch) && !mk8_env_on(async) ? SHADERS_SYNC : SHADERS_PREFETCH;
+}
+"""
 
 WAIT_FOR = """
 // MK8 (toolchain/shader_budget.py): wait for a queued or running job at most max_ms; 1 when it is done.
@@ -57,6 +77,7 @@ BUDGET = """
 int mk8_job_wait_for(BuildJob *j, double max_ms);
 uint64_t vk_frame_counter(void);
 int build_inflight(void);
+bool mk8_shaders_no_wait(void);
 static uint64_t mk8_sb_skips;
 static double mk8_shader_budget_ms(void) {
     static double v = -2, burst = -2;
@@ -69,6 +90,7 @@ static double mk8_shader_budget_ms(void) {
         if (g_vk.props.vendorID == 0x8086 && g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)
             fallback = -1;
 #endif
+        if (mk8_shaders_no_wait()) fallback = 0;  // LARECOMP_ASYNC_SHADERS=1
         v = e && *e ? atof(e) : fallback;
     }
     // MK8 (toolchain/shader_budget.py): optional burst grace for diagnosis. A course entry queues hundreds of builds
@@ -216,6 +238,7 @@ def prepare(runtime):
         return  # already prepared
     # (every boundary is checked before anything is written)
     waits = replace(text, "void build_test_delay(void) {\n", WAIT_FOR + "\nvoid build_test_delay(void) {\n")
+    waits = replace(waits, MODE_OLD, MODE_NEW)
     budget = replace(current, ANCHOR, BUDGET + ANCHOR)
     for old, new in SITES:
         budget = replace(budget, old, new)

@@ -2,6 +2,97 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Cena 3D preta com `LARECOMP_ASYNC_SHADERS` definida — 27/12/2026
+
+A [#508](https://github.com/Vnnc1/MK8-online/issues/508) (Steam Deck OLED) mostrava personagens e karts pretos, vídeos do menu pretos e a corrida preta sob um HUD normal. O relato lista `LARECOMP_ASYNC_SHADERS=0` entre as opções testadas. O upstream liga essa opção com qualquer valor, até 0, e então pula todo desenho cujo shader ainda está compilando. O MK8 desenha algumas texturas uma única vez: a tabela de cores 8×8×8 dos vídeos e da corrida, e os cubos de luz 32×32 dos modelos. Puladas uma vez, ficam vazias.
+
+Com essa variável, as três telas pretas do relato apareceram também em uma Intel UHD, portanto não vêm do driver da AMD. Ainda não se sabe se o relato também as tinha sem a variável.
+
+O `toolchain/shader_budget.py` agora lê 0 como desligado, também em `LARECOMP_NO_SHADER_PREFETCH`. `LARECOMP_ASYNC_SHADERS=1` virou o limite de espera em 0 ms, que ainda espera pelas texturas desenhadas uma vez. Com 0 e com 1, o vídeo, o personagem e a corrida saíram certos a partir de um cache de shaders vazio.
+
+## Resolução dinâmica pelo tempo de GPU — 27/12/2026
+
+Os logs dos jogadores mostravam a regra antiga oscilando. Em uma Radeon 820M a 1600×900 ([#464](https://github.com/Vnnc1/MK8-online/issues/464)), o tamanho mudou 24 vezes em cerca de quatro minutos entre 864, 648 e 432 linhas, e cada tentativa de subir custou um trecho a 45–57 FPS. Um Intel N97 ([#302](https://github.com/Vnnc1/MK8-online/issues/302)) desceu até a metade com a GPU quase parada.
+
+A regra agora está em `runtime/mk8/graphics/dynamic_resolution.c`, chamada por `toolchain/dynamic_resolution.py` (substitui o `dynres_median.py`). Com a opção Dinâmica escolhida, o renderizador lê os dois marcadores de tempo da GPU em cada envio e informa quanto tempo a GPU trabalhou no quadro.
+
+- **Descer:** quando a maioria dos quadros atrasa em duas janelas seguidas de meio segundo (abaixo de uns 51 FPS basta uma) e a GPU trabalhou em pelo menos metade desse tempo, vai direto ao tamanho cujo tempo previsto de GPU cabe no quadro. Um quadro atrasado por causa do processador não reduz mais a resolução.
+- **Subir:** um décimo da tela por vez, quando o tempo medido prevê folga. Sem os marcadores da GPU, experimenta um tamanho por um período e volta se os quadros atrasarem.
+- **Memória:** um tamanho que falhou em menos de uma volta fica registrado, e a espera pela próxima tentativa dobra a cada vez. A corrida seguinte começa com metade dessa espera. O menu e as pistas guardam um tamanho cada, então a troca acontece atrás da tela de carregamento.
+- **Limites:** de 100% a 50% da opção Igual à tela, como antes, agora em passos de um décimo.
+
+Contra o Relógio em um i3-10110U com Intel UHD (driver 101.2145), cache de shaders aquecido, sem mais nada em execução. Quadros 2.600 a 5.200 em Mario Kart Stadium e 2.600 a 4.300 em Wario’s Gold Mine. As linhas novas incluem também o FSR 1 em uma passada e os passos da cena descritos aqui:
+
+| Pista e janela | Regra | FPS | Quadro mais longo | GPU ocupada por quadro | Tamanho desenhado |
+| --- | --- | --- | --- | --- | --- |
+| Stadium, 1280×720 | 0.9.2 | 59,5 e 59,5 | 57 e 113 ms | 11,2 e 11,0 ms | 768×432 em uns 70% do tempo, senão 1152×648 |
+| Stadium, 1280×720 | Nova | 60,0 e 60,0 | 25 e 31 ms | 10,3 e 9,2 ms | 1152×648 |
+| Stadium, 1920×1080 | 0.9.2 | 58,6 e 59,7 | 129 e 56 ms | 15,6 e 15,4 ms | 768×432 em uns 85% do tempo, senão 1152×648 |
+| Stadium, 1920×1080 | Nova | 59,6 e 60,0 | 29 e 42 ms | 11,9 e 11,1 ms | de 1152×648 a 1536×864 |
+| Gold Mine, 1920×1080 | 0.9.2 | 55,8 | 31 ms | 17,0 ms | 768×432 |
+| Gold Mine, 1920×1080 | Nova | 58,9 | 149 ms | 11,6 ms | 1344×756, depois 1152×648 |
+
+Na média, a imagem tem cerca de 1,7 vez os pixels de antes na janela de 1280×720 e mais que o dobro em 1920×1080, e os quadros chegam mais no tempo. Desde a abertura do jogo, o tamanho mudou de 7 a 13 vezes com a regra antiga e de 0 a 6 vezes com a nova. (1152×648 é o que a opção Igual à tela desenha em uma janela de 1280×720.) No quadro de 149 ms, o Windows segurou a apresentação da janela por 132 ms. O mesmo aconteceu uma vez na 0.9.2, em 97 dos 113 ms.
+
+`MK8_TRACE_DYNRES=1` registra as entradas e `MK8_DYNRES_GPU=0` volta a usar só o tempo dos quadros. `tests/test_dynamic_resolution.py` executa a regra real em um modelo de corrida com GPU fraca, média e forte, processador lento, quedas curtas, várias corridas seguidas e mudança de janela.
+
+## A cena 3D muda de tamanho em passos — 27/12/2026
+
+O MK8 tem uma resolução dinâmica própria para a cena 3D. A cada quadro, compara o tempo de GPU com 90% de 16,7 ms e move um pouco uma escala entre 0,75 e 1. No console, outro tamanho é só outra visão da mesma memória. Aqui, cada tamanho exige imagens novas para todos os alvos da cena, então uma GPU perto dessa carga as recriava o tempo todo. Os relatos dos jogadores mostram de 1.600 a 7.800 alvos substituídos por minuto ([#302](https://github.com/Vnnc1/MK8-online/issues/302), [#412](https://github.com/Vnnc1/MK8-online/issues/412), [#418](https://github.com/Vnnc1/MK8-online/issues/418), [#461](https://github.com/Vnnc1/MK8-online/issues/461), [#491](https://github.com/Vnnc1/MK8-online/issues/491)), contra 20 a 40 onde a escala fica parada em um dos extremos ([#460](https://github.com/Vnnc1/MK8-online/issues/460), [#464](https://github.com/Vnnc1/MK8-online/issues/464)).
+
+O `runtime/mk8/graphics/scene_steps.c` mantém a medição, a meta e a faixa do jogo. Ele move a escala em vigésimos, e só quando a mudança compensa:
+
+- **Descer** quando os movimentos do próprio controlador somam um passo, direto para o tamanho que cumpre a meta.
+- **Subir** quando um tamanho maior teria cumprido a meta por um segundo. Se uma subida não durar, a próxima espera mais.
+- **Quadros atrasados** também contam. A meta do jogo não inclui o que um PC faz em volta da cena: a imagem é ampliada para a janela, e o processador e a GPU se revezam em parte. Em uma Intel UHD, os quadros atrasavam com 84% de carga, o que deixa a corrida toda mais lenta, e o controlador não reagia. Agora a cena também diminui, nunca abaixo dos 0,75 do próprio jogo, quando os quadros atrasam porque o jogo espera a GPU. Um processador lento, uma tela lenta, um engasgo isolado e os 30 FPS de três e quatro jogadores não mudam nada.
+
+Wario’s Gold Mine em um i3-10110U com Intel UHD (driver 101.2145), janela de 1280×720, cache de shaders aquecido, sem mais nada em execução, da largada ao quadro 4.300 (3.700 em Igual à tela):
+
+| Resolução interna | Tamanho da cena | Corridas | FPS | Quadro mais longo | Alvos substituídos |
+| --- | --- | --- | --- | --- | --- |
+| 1344×756 | O do próprio jogo | 3 | 44,5 a 45,7 | 66 a 124 ms | 3.966 a 4.806 |
+| 1344×756 | Passos, só pela carga | 1 | 48,4 | 58 ms | 60 |
+| 1344×756 | Passos e quadros atrasados | 4 | 54,9 a 59,7 | 21 a 55 ms | 57 a 59 |
+| Igual à tela (1152×648) | O do próprio jogo | 1 | 57,6 | 25 ms | 81 |
+| Igual à tela (1152×648) | Passos e quadros atrasados | 1 | 59,8 | 28 ms | 59 |
+
+As duas corridas da última linha de 1344×756 que começaram com o notebook frio deram 59,6 e 59,7 FPS. As outras, 57,1 e 54,9, vieram logo depois de uma e de cinco corridas.
+
+Mario Kart Stadium em Igual à tela foi de 59,2 para 59,6 FPS. Nas capturas, o HUD é igual e a cena 3D fica um pouco menos nítida, como quando o próprio jogo a diminui.
+
+O `toolchain/scene_steps.py` acrescenta a chamada na cópia de compilação do `main_160.c`, cujo SHA-256 é conferido. `MK8_SCENE_STEPS=0` devolve a escala do próprio jogo, `MK8_SCENE_SCALE=<0.75–1>` fixa uma para medições e `MK8_TRACE_SCENE=1` registra a carga, o tempo do quadro e a escala a cada 120 quadros. O `tests/test_scene_steps.py` executa a regra real em um modelo do controlador do jogo.
+
+## FSR 1 em uma passada nas GPUs integradas — 27/12/2026
+
+O FSR 1 da AMD faz duas passadas de tela cheia no tamanho da janela, e uma terceira copia o resultado para ela. O custo depende só da janela, então, em uma GPU integrada, o filtro que amplia a imagem consumia boa parte do que a resolução menor economizava.
+
+`toolchain/fsr1_lite.py` troca as três por uma, desenhada direto na janela. Ela suaviza os degraus ao longo das bordas, dá nitidez com o mesmo limite do FSR 1 e não deixa nenhum pixel passar dos vizinhos em mais de 4%, então bordas fortes não ganham halo. Só é usada em GPUs integradas. As dedicadas mantêm as passadas da AMD, que custam um décimo de milissegundo nelas. `MK8_FSR1_LITE=0` volta às da AMD e `1` usa a nova em qualquer GPU. O `game.log` registra a escolha.
+
+Em uma Intel UHD, só o filtro foi de 3,7 para 0,7 ms em uma janela de 1280×720 e de 8,4 para 1,6 ms em 1920×1080.
+
+MK8 4.0.1, i3-10110U com Intel UHD, Contra o Relógio em Mario Kart Stadium, quadros 1500–4300, cache aquecido, uma execução de cada:
+
+| Interna → janela | FSR 1 | FPS | Trabalho da GPU por quadro | Espera pela GPU por quadro |
+| --- | --- | --- | --- | --- |
+| 1152×648 → 1280×720 | AMD, duas passadas | 57,2 | 14,4 ms | 4,6 ms |
+| 1152×648 → 1280×720 | Uma passada | 58,9 | 10,5 ms | 1,5 ms |
+| 960×540 → 1920×1080 | AMD, duas passadas | 58,5 | 15,6 ms | 2,2 ms |
+| 960×540 → 1920×1080 | Uma passada | 59,1 | 8,1 ms | 0,1 ms |
+
+Em seis imagens de corrida, a semelhança estrutural com o resultado da AMD é de 0,97 em 768×432 e 0,98 em 1152×648. Comparadas aos mesmos quadros desenhados na resolução da janela, as duas ficam em 0,844. O bilinear marca mais nessa medida (0,854) porque não dá nitidez, mas deixa os degraus. `tests/test_fsr1_lite.py` executa o próprio código do shader no processador: o halo, a nitidez de uma borda fraca e os degraus de bordas inclinadas contra o bilinear.
+
+## Drivers Intel antigos fechavam o jogo na primeira cena 3D (#340, #426, #503) — 27/12/2026
+
+Todos os relatos com violação de acesso em `igvk64.dll` no menu vieram dos drivers do Windows 31.0.101.1660, 101.2115 ou 101.2135, sempre lendo o endereço 0x68 dentro de `vkCmdBeginRendering`. O 101.2145 roda o jogo nas mesmas GPUs.
+
+**Causa.** Esses drivers anotam no command buffer que um passe tem profundidade e só apagam a anotação quando o buffer é reiniciado. Um passe posterior sem profundidade busca então uma view de profundidade na posição seguinte às suas cores, que ainda guarda o que um passe anterior deixou ali. O primeiro quadro 3D do menu desenha seis faces de cubo em um passe, depois passes com profundidade e depois um passe de 288×163 com duas cores: a terceira posição ainda tinha uma face de cubo. Entre o `igvk64.dll` do 101.2135 e o do 101.2145, o único código diferente é uma instrução, e ela apaga essa anotação.
+
+**Reprodução.** Em uma Intel UHD com o 101.2145, essa instrução foi removida só da cópia do driver na memória do processo de teste. O menu passou a fechar como nos relatos, no mesmo endereço (`igvk64.dll+5cfab9`) e com a mesma leitura. O relatório de falha agora descreve o passe que estava começando (`toolchain/pass_report.py`) e apontou o passe de duas cores.
+
+**Correção.** Nos drivers Intel do Windows anteriores ao 101.2145, `runtime/mk8/graphics/pass_depth.c` dá a cada passe sem profundidade um anexo reserva de 16 bits, que nunca é testado nem gravado, e os pipelines desenhados ali declaram o formato dele. Ainda sem a instrução, o menu e uma corrida inteira em Mario Kart Stadium (4.300 quadros) terminaram. A GPU trabalhou 10,63 ms por quadro com os anexos e 10,57 ms sem eles. Os outros drivers continuam como antes. `MK8_PASS_DEPTH=1` liga em qualquer um e `0` desliga.
+
+O 101.1660 e o 101.2115 falham na mesma leitura da mesma função, então a correção deve valer para eles. Ela não foi executada em um PC com nenhum dos três. O FSR 3 tem outra falha no 101.2115, dentro da biblioteca da AMD, então atualizar o driver continua sendo a melhor escolha.
+
 ## Heap importado e limite de armazenamento do Vulkan (#491)
 
 Na Intel Graphics (8086:7d67), a importação padrão de 1 GiB excedia `maxStorageBufferRange` em quatro bytes. A camada de validação Khronos 1.4.370 apontou a [VUID 00333](https://docs.vulkan.org/refpages/latest/refpages/source/VkWriteDescriptorSet.html#VUID-VkWriteDescriptorSet-descriptorType-00333) no menu mesmo com as opções experimentais desligadas. O host agora limita o intervalo do descritor de armazenamento em `gmem_desc`. As leituras de vértices e índices continuam usando a importação completa. O caminho por endereço de dispositivo mantém o tamanho original.
@@ -16,7 +107,7 @@ Windows, MK8 4.0.1, GeForce RTX 5070 Ti Laptop, 16:9 original, renderização em
 
 ## Resolução dinâmica
 
-`dynres_median.py` aplica o limite das texturas e o arredondamento do renderizador nos dois eixos ao escolher o próximo passo. Só uma mudança de tamanho inicia a espera de 1,5 segundo. A mediana, os limites nominais de 50–100%, as escalas fixas e os testes de folga continuam iguais.
+(A regra foi substituída em 27/12/2026, veja acima.) `dynres_median.py` aplicava o limite das texturas e o arredondamento do renderizador nos dois eixos ao escolher o próximo passo. Só uma mudança de tamanho inicia a espera de 1,5 segundo. A mediana, os limites nominais de 50–100%, as escalas fixas e os testes de folga continuam iguais.
 
 Em Mario Kart Stadium para quatro em 1080p, a Intel no Windows mudou o fator pedido oito vezes para duas mudanças de tamanho. Com a correção, os quatro ajustes mudaram o tamanho (1080 → 864 → 648 → 864 → 1080 linhas). O Ubuntu com a GTX 1650 SUPER chegou ao mesmo mínimo de 432 linhas em três passos em vez de seis. Essas corridas usaram a resolução dinâmica e são separadas da comparação de FPS na resolução nativa.
 
@@ -38,7 +129,7 @@ Um jogador relatou uma imagem muito pixelada com o FSR 1. O runtime arredondava 
 | 2560×1440 | 1920×1080 | 1920×1080 | 1152×648 | 1344×756 |
 | 3840×2160 | 2688×1512 | 2880×1620 | 1920×1080 | 1920×1080 |
 
-A imagem de 1920×1080 do jogo e a cena de 1440×810 continuam em pixels inteiros. Igual à tela, Dinâmica e os múltiplos mantêm o passo de 0,2. Os presets Médio e Leve usam 75% e 50%, então desenham mais pixels do que antes e podem ficar mais lentos em uma GPU fraca. `tests/test_percent_resolution.py` executa o cálculo real da escala. Não verificado em corrida: a imagem, a taxa de quadros e emendas entre camadas nas novas escalas (0,3 não mostrou nenhuma em uma pista em 14/12/2026). O relato não informou a tela nem a opção usada, então esta é uma causa provável, não confirmada.
+A imagem de 1920×1080 do jogo e a cena de 1440×810 continuam em pixels inteiros. Igual à tela e os múltiplos mantêm o passo de 0,2 (Dinâmica também, até 27/12/2026). Os presets Médio e Leve usam 75% e 50%, então desenham mais pixels do que antes e podem ficar mais lentos em uma GPU fraca. `tests/test_percent_resolution.py` executa o cálculo real da escala. Não verificado em corrida: a imagem, a taxa de quadros e emendas entre camadas nas novas escalas (0,3 não mostrou nenhuma em uma pista em 14/12/2026). O relato não informou a tela nem a opção usada, então esta é uma causa provável, não confirmada.
 
 ## Resolução interna com dois jogadores (#441)
 
@@ -74,7 +165,7 @@ No Ubuntu 24.04 via WSL em `b4d01ee6`, o teste da trava de texturas passava ao C
 
 ## Falha na inicialização no Windows (#340) — 14/12/2026
 
-Quatro relatórios da 0.7.1 registraram violação de acesso em igvk64.dll na Intel UHD 8086:8a56. O launcher agora reconhece o PC do host na última exceção para os códigos 0xc0000409 e 0xc0000005. A presença do driver em outro ponto da pilha é insuficiente. Mensagens fatais explícitas têm prioridade. O launcher compilado identificou os quatro casos em inglês, espanhol e português brasileiro com os últimos 32.000 bytes de cada log do jogo. Os testes também cobrem o nome do módulo em maiúsculas e uma última exceção truncada. A causa da falha continua em aberto.
+Quatro relatórios da 0.7.1 registraram violação de acesso em igvk64.dll na Intel UHD 8086:8a56. O launcher agora reconhece o PC do host na última exceção para os códigos 0xc0000409 e 0xc0000005. A presença do driver em outro ponto da pilha é insuficiente. Mensagens fatais explícitas têm prioridade. O launcher compilado identificou os quatro casos em inglês, espanhol e português brasileiro com os últimos 32.000 bytes de cada log do jogo. Os testes também cobrem o nome do módulo em maiúsculas e uma última exceção truncada. A causa foi encontrada em 27/12/2026, veja acima.
 
 ## Tela dividida: corridas com 5–8 jogadores seguem a opção de 60 FPS em tela dividida — 2026-12-09
 

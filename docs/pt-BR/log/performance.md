@@ -2,6 +2,19 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Agrupar os envios dos cálculos da GPU: sem ganho — 27/12/2026
+
+O cálculo adiado envia o trabalho à GPU depois de cada despacho, cerca de 14 envios por quadro. Agrupá-los (`MK8_CW_SUBMIT_EVERY=100000`, 2 por quadro) parecia uma economia fácil de processador. Não foi. Wario’s Gold Mine em um i3-10110U com Intel UHD, uma corrida por caso:
+
+| Caso | Um envio por despacho | Agrupados |
+| --- | --- | --- |
+| 1152×648, a GPU é o limite | 53,5 FPS | 53,4 FPS |
+| 384×216, as quatro threads | 59,7 FPS | 60,1 FPS |
+| 384×216, duas threads | 60,0 FPS | 60,2 FPS |
+| 384×216, uma thread | 59,8 FPS | 59,1 FPS |
+
+As diferenças ficam dentro do ruído, então o padrão continua.
+
 ## Tempos de quadro no Windows (#460)
 
 MK8 4.0.1, Copa Cogumelo a 200 cc, RTX 5070 Ti Laptop, 1×, janela de 1280×720, sem geração nem salto de quadros. Usamos `scripts/test-race.py` com tempos de quadro e excluímos as capturas e os três quadros de cada lado. As taxas medem a apresentação. Não medimos o relógio da corrida nem comparamos com o console.
@@ -255,7 +268,7 @@ O limite é a própria GPU ou CPU. A alavanca é manter 60 FPS.
 Os quadros longos caem todos nos primeiros 5 s da pista (sobrevoo de apresentação). No meio da corrida a compilação assíncrona de shaders e o prefetch seguram o ritmo, mesmo com 53 intervalos compilando.
 
 **Resolução dinâmica:**
-- **Mediana em vez de média** (`toolchain/dynres_median.py`). Sem tempo de GPU no Vulkan, ela decidia pela média de 30 quadros, e um quadro de carregamento a fazia oscilar: 8 trocas em 50 s numa GPU folgada. Cada troca realoca os render targets, o que é outro engasgo. Com a mediana, foram 0 trocas, com o mesmo FPS.
+- **Mediana em vez de média** (`toolchain/dynres_median.py`, substituída em 27/12/2026 por uma regra que usa o tempo da GPU). Sem tempo de GPU no Vulkan, ela decidia pela média de 30 quadros, e um quadro de carregamento a fazia oscilar: 8 trocas em 50 s numa GPU folgada. Cada troca realoca os render targets, o que é outro engasgo. Com a mediana, foram 0 trocas, com o mesmo FPS.
 - **Ponto de partida em GPUs integradas** (`toolchain/auto_resolution.py`). Enquanto o `mk8d.ini` não tem a linha `resolution`, a sessão começa em Dinâmica. O launcher grava só o que o jogador mudou, então essa linha indica uma escolha. O `game.log` registra a decisão. Ao salvar as configurações, o jogo grava a escolha, que passa a aparecer no launcher e no F1. Uma resolução escolhida pelo jogador, inclusive Match display, é mantida.
 
 ## Resumo de desempenho no game.log — 07/12/2026
@@ -519,7 +532,7 @@ Nas três execuções: saída 0, sem `FATAL`/exceção/perda de dispositivo e p9
 
 **Não validado:** GPU de 4 GB ou integrada, onde o ganho importa mais; telas fora da corrida (menus, MKTV, multijogador); sessões de várias horas.
 
-**Hipótese descartada.** A resolução variável não vem da medição de GPU. Com `MK8_TIMESTAMP_TOP_GPU=1` (início e fim medidos na GPU, em vez de misturar relógio do host e GPU), `race-grand-prix-a_yjfgwl` usou os mesmos ~6 tamanhos de alvo que o padrão (`x0sdgcp3`), com a mesma VRAM e 60 FPS. O padrão não muda.
+**Relógio dos marcadores.** (Corrigido em 27/12/2026: a resolução da cena acompanha, sim, o tempo de GPU que o jogo lê. Este teste só mostra que o relógio usado não faz diferença.) Com `MK8_TIMESTAMP_TOP_GPU=1` (início e fim medidos na GPU, em vez de misturar relógio do host e GPU), `race-grand-prix-a_yjfgwl` usou os mesmos ~6 tamanhos de alvo que o padrão (`x0sdgcp3`), com a mesma VRAM e 60 FPS. O padrão não muda.
 
 **Cache de vértices por idade (`toolchain/vertex_cache_age.py`, padrão; `MK8_VCACHE_IDLE_S=<s>`, 60 por padrão, 0 desliga).**
 - **Como funciona:** a cada ~10 s, `vc_flush` marca a submissão pendente e descarta as faixas sem uso desde a marca de ~60 s antes. O descarte passa por `vc_drop`, que só libera o buffer depois que a GPU termina as submissões que podiam lê-lo. A varredura para antes de encher a lista de descarte, para não esperar a GPU.
@@ -675,7 +688,7 @@ Pendente para esta classe de PC:
 1. Sem a importação, um draw que lê vértices escritos por um dispatch de compute espera a GPU na CPU: cerca de 60.000 esperas por corrida e 550 a 660 ms de espera a cada 2 s. Isso limita as execuções em 50% a cerca de 56 fps. Um buffer no lado da GPU para saída de compute lida como vértice eliminaria essas esperas.
 2. Testar a importação do heap em outra iGPU Intel com 16 GB ou mais, e deixá-la desligada na Intel no Windows se for igualmente lenta lá.
 3. Entradas de pista com cache frio (4 a 6 s): pré-aquecer pipelines (`MK8_PIPELINE_WARM`) ou distribuir um cache para CPUs de 2 núcleos.
-4. Timestamps de GPU para a resolução dinâmica no Vulkan, para ela não baixar a resolução quando o limite é a CPU.
+4. Timestamps de GPU para a resolução dinâmica no Vulkan, para ela não baixar a resolução quando o limite é a CPU. (Feito em 27/12/2026.)
 5. 0,8 a 1,3 GB enviados a cada 2 s pelas cópias por draw dos storage buffers.
 
 ## Resultados de compute na GPU sem importar o heap — 2026-12-13

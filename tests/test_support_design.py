@@ -112,8 +112,8 @@ class SupportDesignTests(unittest.TestCase):
         expect(credits.get_by_role('heading', name='Créditos')).to_be_visible()
         expect(page.locator('#play #support-credits')).to_have_count(0)
         expect(credits.get_by_role('link')).to_have_count(10)
-        for username in ('Gohanlevi7', 'sx-nn'):
-            link = credits.get_by_role('link', name=username, exact=True)
+        for username, display in (('Gohanlevi7', 'Gohanlevi7'), ('sx-nn', 'SX-NN')):
+            link = credits.get_by_role('link', name=display, exact=True)
             target = f'https://github.com/{username}'
             page.context.route(target, lambda route: route.fulfill(body='Contributor'))
             with page.expect_popup() as popup:

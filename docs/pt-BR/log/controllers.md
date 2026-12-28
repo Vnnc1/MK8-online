@@ -2,6 +2,21 @@
 
 [Índice](README.md) · [English](../../en/log/controllers.md)
 
+## O controle volta a ser o jogador 1 depois do título (#422, #480) — 27/12/2026
+
+Dois relatos dizem que só o teclado funciona, embora o controle seja reconhecido. Uma tecla pressionada na tela de título tem esse efeito: o teclado vira o jogador 1 e o controle passa para outra vaga. Com um jogador local, ninguém joga nessa vaga, e o controle parecia morto até o jogador voltar ao título. Um controle conectado depois do título tinha o mesmo problema. Os relatos não têm um log que prove que são este caso.
+
+Agora o próximo botão desse controle dá a ele o jogador 1 enquanto a contagem do próprio jogo indicar um jogador local, nos menus e na corrida. As teclas continuam valendo junto, então um teclado que também aparece como controle nunca deixa o jogo sem comando. Analógicos, gatilhos e o botão home não contam. Com dois ou mais jogadores locais nada muda. Um controle que recebeu o jogador 1 na tela de controles mantém a vaga enquanto estiver desconectado. Se o jogador abrir depois um modo multijogador, a tela de entrada oferece o teclado ao jogador 2.
+
+**Verificado.** O runtime foi conduzido no jogo real com um controle virtual, sem entrada física.
+
+| Contra o Relógio em Mario Kart Stadium | Antes | Agora |
+| --- | --- | --- |
+| **K** no título, controle depois | para na tela de Mii, todos os botões ignorados | o primeiro botão assume o jogador 1 e fecha a tela de Mii, depois o controle inicia a corrida e dirige |
+| Teclado até a corrida, controle na corrida | não testado | o primeiro botão assume o jogador 1 e o kart acelera |
+
+Com dois jogadores locais, teclado e controle ficaram cada um na sua vaga. De volta ao menu de um jogador, o controle assumiu o jogador 1, e escolher dois jogadores de novo pediu o jogador 2 e ofereceu o teclado. Um teste compilado cobre a regra e os limites dela: controle perdido ou trocado, metade de um par de Joy-Con, um Joy-Con sozinho e a tela de entrada. Ainda não testado: um controle físico.
+
 ## Atribuição de controles na seleção de personagens (#475) — 24/12/2026
 
 Com cinco a oito jogadores locais, a seleção de personagens não tem o identificador habitual das peças do veículo. O atalho de atribuição agora tolera a ausência do layout dos pilotos por um quadro enquanto a contagem confirmada permanece igual. Ao voltar e escolher menos jogadores, o jogo pode reutilizar os controles sem abrir o aviso do sistema de novo. Nesse caso, a seleção local lê do jogo a contagem atual de dois a quatro jogadores.

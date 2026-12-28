@@ -145,7 +145,8 @@ static bool mk8_applet_key(const SDL_Event *e) {
 }
 
 static Uint64 mk8_applet_p1_buttons(void) {
-    Uint64 buttons = mk8_editor.keyboard == 0 ? key_buttons : 0;
+    // Keys beside P1's controller answer for P1 until another player joins with them.
+    Uint64 buttons = mk8_editor.keyboard <= 0 && mk8_assigned_keyboard() == 0 ? key_buttons : 0;
     Mk8JoinDevice *left = mk8_edit_device(mk8_editor.slots[0][0]);
     if (!left) return buttons;
     Mk8JoinDevice *right = mk8_edit_device(mk8_editor.slots[0][1]);
@@ -227,6 +228,7 @@ void mk8_edit_pump(void) {
         if (mk8_edit_command(MK8_EDIT_CLEAR,mk8_applet_clear_row,0)) ++mk8_applet_clear_row;
         return;
     }
+    if (mk8_editor.keyboard == 0 && mk8_editor.slots[0][0]) mk8_editor.keyboard = -1;  // (P1 has a controller)
     mk8_applet_keyboard_free = mk8_editor.keyboard < 0;
     int row = 0;
     while (row < players && (mk8_editor.slots[row][0] || row == mk8_editor.keyboard)) ++row;

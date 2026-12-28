@@ -108,6 +108,10 @@ class LauncherTests(unittest.TestCase):
         status.update(candidate=True)
         page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
         page.route("**/api/mii/active", lambda route: route.fulfill(json={"ok": True, "data": "Piloto"}))
+        # (which server answers faster from this network must not decide the test)
+        servers = {"measuring": False, "measured": True, "infinity_ms": 20, "rustendo_ms": 40, "best": "infinity", "new": False}
+        page.route("**/api/servers/latency", lambda route: route.fulfill(json={"ok": True, "data": servers}))
+        page.evaluate("checkServers()")
         launches = []
 
         def play(route):
@@ -1020,7 +1024,12 @@ class LauncherTests(unittest.TestCase):
 
     def page(self,index=0,viewport=None):
         page=self.browser.new_page(locale="pt-BR", viewport=viewport or {"width":1365,"height":1024})
-        self.addCleanup(page.close)
+        def close():
+            if not page.is_closed():
+                # A status request still inside a test's route would raise its error in the next test.
+                page.unroute_all(behavior='wait')
+                page.close()
+        self.addCleanup(close)
         page.route('**/api/mii/composer/download', lambda route: route.fulfill(json={
             'ok':True,'data':{'state':'failed','detail':'Download indisponível no teste offline.'}}))
         page.goto(self.urls[index]);page.wait_for_load_state("networkidle")

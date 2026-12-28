@@ -131,6 +131,16 @@ static void check_title_manual_layout(void) {
     detach_title_pad(PRO); detach_title_pad(PAIR_L); detach_title_pad(SOLO_L); detach_title_pad(SOLO_R);
 }
 
+static SDL_Joystick *attach_replacement(SDL_JoystickID *id) {
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type=SDL_JOYSTICK_TYPE_GAMEPAD; d.vendor_id=0x1209; d.product_id=1; d.name="Replacement pad";
+    d.naxes=SDL_GAMEPAD_AXIS_COUNT; d.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
+    *id=SDL_AttachVirtualJoystick(&d);
+    SDL_Joystick *replacement=SDL_OpenJoystick(*id); assert(replacement); pump();
+    return replacement;
+}
+
 static void check_solo_replacement(void) {
     attach(PRO); pump();
     title_ready(true); button(sticks[PRO],SDL_GAMEPAD_BUTTON_NORTH,true);
@@ -138,12 +148,8 @@ static void check_solo_replacement(void) {
     solo_race=true;
     detach_title_pad(PRO);
     assert(!pad && mk8_assigned_keyboard()==0);
-    SDL_VirtualJoystickDesc d;
-    SDL_INIT_INTERFACE(&d);
-    d.type=SDL_JOYSTICK_TYPE_GAMEPAD; d.vendor_id=0x1209; d.product_id=1; d.name="Replacement pad";
-    d.naxes=SDL_GAMEPAD_AXIS_COUNT; d.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
-    SDL_JoystickID id=SDL_AttachVirtualJoystick(&d);
-    SDL_Joystick *replacement=SDL_OpenJoystick(id); assert(replacement); pump();
+    SDL_JoystickID id;
+    SDL_Joystick *replacement=attach_replacement(&id);
     assert(pad && SDL_GetGamepadID(pad)==id && mk8_assigned_keyboard()==-1);
     button(replacement,SDL_GAMEPAD_BUTTON_SOUTH,true);
     assert(guest_buttons(0) && !guest_buttons(1));
@@ -791,6 +797,100 @@ static void check_keyboard_prerace(void) {
     assert(guest_buttons(0)&(1ull<<BIND_A));
     applet_key_state(SDL_SCANCODE_RETURN,false);
     detach_title_pad(PRO); detach_title_pad(SOLO_L); detach_title_pad(SOLO_R);
+}
+
+static void press(SDL_Joystick *stick,SDL_GamepadButton which) {
+    button(stick,which,true); button(stick,which,false);
+}
+
+static void keyboard_title(void) {
+    title_ready(true); title_key(SDL_SCANCODE_K,false); title_accepted();
+    assert(!pad && mk8_assigned_keyboard()==0);
+}
+
+// After a key press at the title the pad waits in another seat, until its player uses it where nobody else plays.
+static void check_player_one_claim(void) {
+    attach(PRO); pump(); keyboard_title();
+    assert(title_pad_seat(ids[PRO])==1);
+    press(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST);  // Two local players: that seat is the second one's.
+    assert(!pad && title_pad_seat(ids[PRO])==1);
+    one_player=true;
+    host_captures=true; press(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST); host_captures=false;
+    press(sticks[PRO],SDL_GAMEPAD_BUTTON_GUIDE);
+    assert(SDL_SetJoystickVirtualAxis(sticks[PRO],SDL_GAMEPAD_AXIS_LEFTX,24000)); pump();  // (a stick may drift)
+    assert(SDL_SetJoystickVirtualAxis(sticks[PRO],SDL_GAMEPAD_AXIS_LEFTX,0)); pump();
+    assert(!pad && title_pad_seat(ids[PRO])==1);
+    button(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST,true);  // This press already counts.
+    assert(title_pad_seat(ids[PRO])==0 && (guest_buttons(0)&(1ull<<BIND_A)) && !guest_connected(1));
+    button(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST,false);
+    assert(!guest_buttons(0)); check_pulse(0,0,PRO);
+    applet_key_state(SDL_SCANCODE_K,true); assert(guest_buttons(0)&(1ull<<BIND_A));
+    applet_key_state(SDL_SCANCODE_K,false); assert(!guest_buttons(0));
+    // Player 1 has a controller now, and the next one is a second player's.
+    SDL_JoystickID other;
+    SDL_Joystick *second=attach_replacement(&other); press(second,SDL_GAMEPAD_BUTTON_EAST);
+    assert(title_pad_seat(ids[PRO])==0 && title_pad_seat(other)==1);
+    SDL_CloseJoystick(second); assert(SDL_DetachVirtualJoystick(other)); pump();
+    one_player=false;
+
+    // The keys answer for Player 1 at the join prompt until a second player joins with them.
+    int result;
+    SDL_Thread *worker=open_prerace_applet(2,1);
+    assert(mk8_controller_join_keyboard());
+    applet_key_state(SDL_SCANCODE_J,true); pump(); assert(mk8_applet_request!=2);
+    SDL_WaitThread(worker,&result); applet_key_state(SDL_SCANCODE_J,false);
+    assert(!result && title_pad_seat(ids[PRO])==0 && mk8_assigned_keyboard()==0);
+    worker=open_prerace_applet(2,1);
+    title_key(SDL_SCANCODE_RETURN,false); pump();
+    assert(mk8_edit_view(NULL,0,NULL)==MK8_EDIT_READY && !mk8_controller_join_keyboard());
+    applet_key_state(SDL_SCANCODE_K,true); pump(); applet_key_state(SDL_SCANCODE_K,false);
+    assert(mk8_applet_request==2);
+    button(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST,true); pump(); SDL_WaitThread(worker,&result);
+    assert(result==2 && title_pad_seat(ids[PRO])==0 && mk8_assigned_keyboard()==1);
+    button(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST,false);
+    assert(mk8_assign_layout(NULL,0,false));  // Joining fixed the seats. Go back to automatic ones.
+    worker=open_prerace_applet(2,1);
+    second=attach_replacement(&other); shoulders(second); pump();
+    assert(mk8_edit_view(NULL,0,NULL)==MK8_EDIT_READY && mk8_controller_join_keyboard());
+    applet_key_state(SDL_SCANCODE_K,true); pump(); assert(mk8_applet_request!=2);
+    SDL_WaitThread(worker,&result); applet_key_state(SDL_SCANCODE_K,false);
+    assert(result==2 && title_pad_seat(other)==1 && mk8_assigned_keyboard()==-1);
+    SDL_CloseJoystick(second); assert(SDL_DetachVirtualJoystick(other)); pump();
+    assert(mk8_assign_layout(NULL,0,false));
+
+    // Lost in the menu and back as another device, on a cable instead of Bluetooth.
+    title_ready(true); press(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST); title_accepted();
+    one_player=true; detach_title_pad(PRO);
+    second=attach_replacement(&other);
+    assert(!pad && (mk8_reserved_seats&1) && title_pad_seat(other)==1);
+    press(second,SDL_GAMEPAD_BUTTON_START);
+    assert(title_pad_seat(other)==0 && mk8_assigned_keyboard()==0 && !mk8_reserved_seats);
+    attach(PRO); pump(); press(sticks[PRO],SDL_GAMEPAD_BUTTON_EAST);
+    assert(title_pad_seat(other)==0 && title_pad_seat(ids[PRO])==1);
+    // A seat that was assigned waits for its own controller.
+    SDL_JoystickID slots[1 + EXTRA_PADS][2]={{ids[PRO]},{other}};
+    assert(mk8_assign_layout(slots,-1,false)); detach_title_pad(PRO);
+    press(second,SDL_GAMEPAD_BUTTON_EAST); assert(!pad && title_pad_seat(other)==1);
+    SDL_CloseJoystick(second); assert(SDL_DetachVirtualJoystick(other)); pump();
+    assert(mk8_assign_layout(NULL,0,false));
+
+    // As at the title, SL or SR takes a single Joy-Con and a face button takes the pair.
+    attach(PAIR_L); pump(); keyboard_title();
+    assert(title_pad_seat(ids[PAIR_L])==1);
+    press(sticks[PAIR_L],SDL_GAMEPAD_BUTTON_EAST); assert(!pad);
+    press(sticks[PAIR_L],SDL_GAMEPAD_BUTTON_LEFT_SHOULDER); assert(title_pad_seat(ids[PAIR_L])==0);
+    attach(PAIR_R); pump(); keyboard_title();
+    assert(title_pad_seat(ids[PAIR_L])!=title_pad_seat(ids[PAIR_R]));
+    for (int i=0;i<2;i++) {  // Two seats at first, then one pair.
+        press(sticks[i ? PAIR_L : PAIR_R],SDL_GAMEPAD_BUTTON_SOUTH);
+        assert(SDL_GetGamepadID(pad)==ids[PAIR_L] && SDL_GetGamepadID(mk8_partner[0])==ids[PAIR_R]);
+        check_motion(0,PAIR_R,true);
+        if (!i) keyboard_title();
+    }
+    assert(mk8_live_seats()==1);
+    keyboard_title(); attach(SOLO_R); pump();  // Player 2 keeps the pair, and a third half is alone.
+    press(sticks[SOLO_R],SDL_GAMEPAD_BUTTON_SOUTH); assert(!pad);
+    detach_title_pad(PAIR_L); detach_title_pad(PAIR_R); detach_title_pad(SOLO_R);
 }
 
 static void check_all_reconnect(const char *scenario) {

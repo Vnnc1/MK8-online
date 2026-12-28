@@ -1,5 +1,11 @@
 # Registro técnico — Steam e multijogador
 
+## Sugestão de servidor depois da mudança do servidor do Infinity — 27/12/2026
+
+O launcher mede o tempo de uma conexão com cada servidor online e sugere o mais rápido. Ele conhecia o servidor do Infinity como `deluxekartmp.infinitymp.dev`. Em 27 de dezembro o servidor já estava de volta ao primeiro nome, `deluxekartmp.anarqz.dev`, e o outro não existia mais. Por isso o launcher dizia a todos que só o Rustendo tinha respondido e que ele deveria funcionar melhor. Jogar não foi afetado, porque o launcher encontra o servidor pelo diretório do Infinity.
+
+Agora ele mede o primeiro dos dois nomes que existir. Do PC de teste, no Brasil, o Infinity responde em 60 ms e o Rustendo em 160 ms, então o launcher volta a sugerir o Infinity.
+
 ## Integração opcional com a Steam (#446, #469)
 
 Em **Configurações → Configurações do launcher**, desative **Integração com a Steam** para jogar sem abrir o Spacewar. Reinicie o launcher após alterar essa opção. A opção vem ativada. Desativá-la bloqueia conexões automáticas, consultas de amigos, salas e convites, mesmo com o marcador steam-enabled.

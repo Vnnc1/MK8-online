@@ -44,13 +44,36 @@ pub fn effective(local: &Path) -> String {
     if !saved.is_empty() {
         return saved;
     }
-    #[cfg(windows)]
-    let primary = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() } & 0x3ff;
-    #[cfg(not(windows))]
-    let primary = 0x09;
-    from_primary_language(primary).into()
+    system().into()
 }
 
+/// The system language, with the same fallback.
+#[cfg(windows)]
+pub fn system() -> &'static str {
+    from_primary_language(
+        unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() } & 0x3ff,
+    )
+}
+
+#[cfg(not(windows))]
+pub fn system() -> &'static str {
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+        .map_or("en", |value| from_locale(&value))
+}
+
+/// A POSIX locale such as `pt_BR.UTF-8`.
+#[cfg(any(not(windows), test))]
+fn from_locale(value: &str) -> &'static str {
+    match value.split(['_', '-', '.', '@']).next() {
+        Some("pt") => "pt-BR",
+        Some("es") => "es",
+        _ => "en",
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
 fn from_primary_language(primary: u16) -> &'static str {
     match primary {
         0x16 => "pt-BR",
@@ -104,6 +127,15 @@ mod tests {
         assert_eq!(from_primary_language(0x09), "en");
         assert_eq!(from_primary_language(0x0a), "es");
         assert_eq!(from_primary_language(0x07), "en");
+        for (locale, language) in [
+            ("pt_BR.UTF-8", "pt-BR"),
+            ("pt", "pt-BR"),
+            ("es_MX", "es"),
+            ("C.UTF-8", "en"),
+            ("de_DE@euro", "en"),
+        ] {
+            assert_eq!(from_locale(locale), language, "{locale}");
+        }
         let root =
             std::env::temp_dir().join(format!("mk8-language-effective-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();

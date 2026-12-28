@@ -1,5 +1,50 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Tradução do jogo fechando em alguns PCs (#424, #509) — 27/12/2026
+
+Na [#509](https://github.com/Vnnc1/MK8-online/issues/509) (0.9.2, uma versão de teste do Windows 11) a preparação parou em 9% com a mesma falha da [#424](https://github.com/Vnnc1/MK8-online/issues/424): o `gen.py` terminou com 0xC0000409. Desta vez o módulo já tinha sido traduzido de novo sozinho, então a nova tentativa criada na #424 não resolveu. Essa segunda execução fechou cerca de 3 segundos depois de começar, cedo demais para faltar memória, e nenhum dos dois relatos mostra uma linha sequer de resultado dos três módulos.
+
+O tradutor segue as tabelas de salto do jogo executando algumas instruções no emulador Unicorn, que as compila para código de máquina. Aqui o primeiro uso acontece aos 2,9 segundos do `main`. Tudo o mais que não é Python nesse processo também roda no processo pai, que não fechou. A falha está, portanto, no emulador naqueles PCs. O que a dispara lá não é conhecido: com código em tempo de execução proibido em um processo de teste, o Unicorn falha de outro jeito.
+
+O `toolchain/recompiler/emulator` agora executa essas instruções em Python puro, com o nome que o `gen.py` importa. Valores que vêm de registradores de ponto flutuante não são calculados: contam como desconhecidos, e um endereço, uma condição ou um destino que precise de um deles deixa a tabela sem resolver, o que é mais lento, mas correto.
+
+- **Mesmo resultado:** as quatro traduções de uma build (`main`, `sdk`, `subsdk0` e o `main` de 5 a 8 jogadores) geraram os mesmos 725 arquivos, byte a byte, que com o Unicorn neste PC.
+- **Tempo:** o `main` levou 21,6 segundos em vez de 26,4 em um i3-10110U. O uso de memória não mudou (1,1 GB).
+- **Testes:** o `tests/test_jump_table_emulator.py` roda codificações aleatórias de cada tipo de instrução nos dois e compara registradores, flags e memória. Cerca de 256 mil foram iguais, e 12 de 12 versões erradas do interpretador foram pegas.
+
+Não testado em um PC em que o Unicorn fecha.
+
+## Cópias de cartucho e pacotes errados na importação (#279, #506) — 27/12/2026
+
+A [#279](https://github.com/Vnnc1/MK8-online/issues/279) e a [#506](https://github.com/Vnnc1/MK8-online/issues/506) mostram a mesma mensagem: o conteúdo do jogo base não corresponde às variantes verificadas. O importador procurava o NCA do programa pelo nome, e o nome de um NCA vem do hash dele. Uma cópia de cartucho tem outro cabeçalho e, por isso, outro nome. Convertida para NSP, era recusada antes de qualquer conferência do conteúdo.
+
+Quando falta o nome conhecido, o `toolchain/import_mk8.py` agora usa o único NCA com o tamanho exato, tanto no jogo base quanto na atualização. Daí em diante segue o caminho de um dump reconvertido ([#144](https://github.com/Vnnc1/MK8-online/issues/144)): o LibHac confere os dados durante a extração, e cada arquivo extraído precisa conferir com o `4.0.1-files.sha256.gz`. Nenhuma conferência foi afrouxada.
+
+- **Arquivos trocados:** se o jogo base e a atualização foram escolhidos um no campo do outro, cada um é usado no seu lugar.
+- **Pacote errado:** a mensagem diz o que foi escolhido, por exemplo “O arquivo escolhido como jogo base é a atualização”. Ela aparece antes de qualquer reconstrução, e o log lista os NCAs do pacote com os tamanhos.
+
+Testado com pacotes próprios e identificando pacotes originais do jogo base e da atualização 4.0.1, como estão e com os nomes alterados na memória. Não foi testado com uma cópia real de cartucho. A #506 não tem log, então o pacote dela pode ter outra causa.
+
+## Links de login, permissões da pasta de dados e falhas da Intel — 27/12/2026
+
+**Link de login (#507).** No Linux, o launcher pedia ao `xdg-open` para abrir o navegador e não conferia o resultado. Onde ele falha, o botão **Entrar** parecia não fazer nada. Agora o launcher tenta em seguida o `gio open` e, dentro do Distrobox, o navegador do sistema hospedeiro. Enquanto o login da Rustendo ou da Infinity espera pelo navegador, a página também mostra o endereço com o botão **Copiar link**, inclusive no Windows. Um teste em Rust passa o endereço de um programa inexistente e de outro que falha para o seguinte. Os programas do Linux em si não foram executados.
+
+**Erros ao abrir (#499).** Quando o launcher não conseguia criar ou gravar uma de suas pastas, a mensagem era só "Permission denied (os error 13)". Agora ela diz qual é a pasta, no idioma do sistema. No Linux também explica a causa mais comum: abrir o launcher uma vez com `sudo` deixa a pasta com o administrador, e `sudo chown -R` a devolve. As traduções têm teste. As pastas de quem relatou não foram vistas.
+
+**Lista de ampliação no Linux (#396).** Lá, FSR 3, FSR 4 e DLSS são escolhidos na página **FSR** do launcher, e a lista em **Imagem** os escondia. O WebKitGTK, que desenha o launcher no Linux, mostra opções escondidas em cinza, então pareciam recursos impossíveis de ligar. Agora elas ficam fora da lista, e uma escolha salva antes só permanece até ser trocada. A página foi testada no Chromium. O que o WebKitGTK mostra foi deduzido do relato.
+
+**Falhas em drivers Intel (#340, #426, #503).** O jogo agora contorna a falha que os drivers Intel antigos do Windows tinham no menu ([registro de gráficos](graphics.md)). Se ele ainda fechar dentro de `igvk64.dll`, a mensagem informa a versão instalada quando ela é anterior à 31.0.101.2145 e pede essa ou uma mais nova.
+
+## Navegação com controle
+
+2026-12-27 — A página lia o controle a cada quadro, mesmo sem nenhum conectado e ao lado do jogo. Isso ocupava de 5% a 7% de um núcleo em um i3-10110U. Agora só faz isso com um controle conectado, a navegação ligada, o launcher em foco e nenhum jogo aberto. No resto do tempo, olha quatro vezes por segundo, o que ocupa cerca de 1%. O `tests/launcher-gamepad.cjs` conta as leituras em cada estado.
+
+Após os testes em Rust, a CI do Windows executa `tests/launcher-gamepad.cjs` no Edge sem interface gráfica com o launcher de depuração. PRs que pulam a etapa do Windows também pulam essa verificação.
+
+2026-12-27 — No Edge para Windows, o launcher de depuração passou nas regressões com controles simulados. B volta dos detalhes do GameBanana aos resultados antes de fechar a janela. A seta para baixo sai do menu em 400 e 820 px. Manter B pressionado ao tocar A aciona Voltar uma vez. A seta para baixo move o foco mesmo com A pressionado. Pressionar A no segundo controle ativa o botão em foco imediatamente e soltar a direção no primeiro controle não gera outro clique. O resultado do GameBanana mantém o contorno de foco após pressionar B. Após eventos simulados de perda de foco ou mudança de visibilidade, o controle precisa voltar ao estado neutro. O teste simula o catálogo e o download dos recursos Mii.
+
+2026-12-24 — Execute `node tests/launcher-gamepad.cjs` com Playwright instalado e `MK8_LAUNCHER_EXE` apontando para o launcher compilado. O teste usa uma pasta temporária e simula a API Gamepad do navegador. Verifica as dicas, a navegação direcional, a seleção de cor e a troca com LB/RB entre as configurações do jogo e do launcher, Nome do Mii e Personalizar Mii, Arquivos do jogo e Preparar jogo, os três atalhos de Jogar e os serviços online. Com os atalhos fechados, RB abre Saves e LB abre Conteúdo adicional. LT/RT alternam as subabas em Configurações do jogo, Personalizar Mii e Conteúdo adicional. Todas as dicas permanecem visíveis ao trocar de painel ou desconectar o controle. As configurações do launcher salvam a opção de navegação e o estilo dos botões em launcher-controller.json. Desativar a navegação oculta a barra e interrompe a entrada pelo controle no launcher. O teste também alterna entre controles simulados de PlayStation e Nintendo e verifica a desconexão. As dicas usam o nome ou o identificador do fabricante informado pelo navegador. Dispositivos desconhecidos e controles virtuais de Xbox usam os símbolos do Xbox. A entrada de texto ainda exige teclado. O launcher ignora a navegação pelo controle na abertura do jogo, durante a partida e ao mapear botões.
+
 ## Verificações dos pacotes da 0.9.2
 
 O assistente de instalação do Windows exibiu as quatro telas em inglês, português brasileiro e espanhol. Tanto a instalação limpa quanto a atualização pelo instalador publicado da 0.9.1 mantiveram o idioma selecionado após reiniciar. A atualização preservou um save de teste e a opção de manter o DLC desativado. A desinstalação da cópia de teste manteve os dados.

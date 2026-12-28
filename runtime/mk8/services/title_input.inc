@@ -126,6 +126,51 @@ static void mk8_title_choose(SDL_JoystickID left, SDL_JoystickID right) {
     pthread_mutex_unlock(&mk8_title_lock);
 }
 
+static int mk8_joycon_half(SDL_JoystickID id) {  // 1 = left, 2 = right, 0 = a whole controller
+    Uint16 product = SDL_GetGamepadProductForID(id);
+    return SDL_GetGamepadVendorForID(id) == 0x057e && (product == 0x2006 || product == 0x2007) ? product - 0x2005 : 0;
+}
+
+// After the title. A key press there gives Player 1 to the keyboard and moves the controller to another seat, and a
+// controller that comes later gets another seat too. With one local player nobody plays on that seat, so the controller
+// looked dead (#422, #480). Its next button takes Player 1, and the keys keep working.
+static void mk8_claim_player_one(const SDL_Event *e, bool captured) {
+    if (e->type != SDL_EVENT_GAMEPAD_BUTTON_DOWN || captured || !mk8_title_focused || pad || mk8_editor.rows ||
+        atomic_load(&mk8_applet_request) || !mk8_settings_one_player() || !mk8_title_manual_input()) return;
+    SDL_JoystickID id = e->gbutton.which, slots[1 + EXTRA_PADS][2];
+    int button = e->gbutton.button, seat = 0, other = 0;
+    if (button == SDL_GAMEPAD_BUTTON_GUIDE || button == SDL_GAMEPAD_BUTTON_TOUCHPAD) return;
+    bool automatic_extras = !mk8_explicit_slots || mk8_title_extra_seats;
+    // An assigned seat and half of a pair wait for the controller that was lost.
+    if ((mk8_reserved_seats & 1) && (!automatic_extras || mk8_seat_grips[0][1].attached)) return;
+    for (int i = 0; i <= EXTRA_PADS; ++i) {
+        SDL_Gamepad *primary = *mk8_primary_slot(i);
+        slots[i][0] = primary ? SDL_GetGamepadID(primary) : 0;
+        slots[i][1] = mk8_partner[i] ? SDL_GetGamepadID(mk8_partner[i]) : 0;
+        if (slots[i][0] == id || slots[i][1] == id) seat = i;
+    }
+    if (!seat) return;
+    memcpy(slots[0], slots[seat], sizeof slots[0]);
+    int half = slots[0][1] ? 0 : mk8_joycon_half(id);
+    if (half && !(mk8_join_chord() & (1u << button))) {
+        // As at the title: SL or SR takes one Joy-Con, a face button takes the only two.
+        if (button > SDL_GAMEPAD_BUTTON_NORTH) return;
+        for (int i = 1; i <= EXTRA_PADS; ++i) {
+            if (i == seat || !slots[i][0] || slots[i][1] || !mk8_joycon_half(slots[i][0])) continue;
+            if (other || mk8_joycon_half(slots[i][0]) == half) return;
+            other = i;
+        }
+        if (!other) return;
+        slots[0][half - 1] = id;
+        slots[0][2 - half] = slots[other][0];
+        slots[other][0] = 0;
+    }
+    memset(slots[seat], 0, sizeof slots[seat]);
+    if (!mk8_assign_layout(slots, mk8_assigned_keyboard(), false)) return;
+    mk8_title_extra_seats = automatic_extras;
+    LOG("[input] a button press gives player 1 to the controller of player %d\n", seat + 1);
+}
+
 // Only the last prelude frame can straddle the guest update that enables input.
 void mk8_title_after_events(void) {
     extern bool menu_input_captured(void);
@@ -209,6 +254,7 @@ bool mk8_title_event(const SDL_Event *e, bool captured) {
         mk8_title_focused = e->type == SDL_EVENT_WINDOW_FOCUS_GAINED;
     if (captured || !mk8_title_focused) mk8_title_pending.visit = 0;
     int state = mk8_title_state;
+    if (state == MK8_TITLE_OFF) mk8_claim_player_one(e, captured);
     if (!mk8_title_observing || (!mk8_claim_waiting(state) && state != MK8_TITLE_ARMED) ||
         mk8_observed_visit != mk8_title_visit) return false;
     bool focused = mk8_title_focused && !captured;

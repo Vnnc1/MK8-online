@@ -3,7 +3,7 @@
 The runtime rounds every render scale down to a multiple of 0.2. For the percentages that lost a large part of the
 image: on a 1080p screen 75% drew at 60% and 50% at 40%, and at 1366x768 50% drew at 28% (384x216). They now go to the
 nearest multiple of 0.1, a tie to the lower one. MK8's 1920x1080 image and its 1440x810 scene still scale to whole
-pixels. Match display, Dynamic and the multiples keep the 0.2 step.
+pixels. Match display and the multiples keep the 0.2 step; Dynamic has steps of its own (dynamic_resolution.py).
 """
 
 OLD = '''        sx = fmax(0.2, floor(sx * 5.0 + 1e-6) / 5.0);

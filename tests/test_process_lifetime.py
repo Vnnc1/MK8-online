@@ -102,13 +102,14 @@ class LifetimeTests(unittest.TestCase):
             if not source.is_file():
                 self.skipTest('Prepared SDL/Vulkan required for launch preflight')
             target = self.fixture.parent/name
-            shutil.copyfile(source,target)
+            # An earlier test already copied it here, and a virus scanner can still have that copy open.
+            if not target.is_file(): shutil.copyfile(source,target)
             manifest['files'][name]=identity(target)
         for source in (TOOLS/'deps/dlls').glob('*.dll'):
             if any(source.name.lower() == name.lower() for name in manifest['files']):
                 continue
             target=self.fixture.parent/source.name
-            shutil.copyfile(source,target)
+            if not target.is_file(): shutil.copyfile(source,target)
             manifest['files'][source.name]=identity(target)
         saves=data/'user-no-mii'
         (saves/'save').mkdir(parents=True)
@@ -409,11 +410,11 @@ class LifetimeTests(unittest.TestCase):
             if not source.is_file():
                 self.skipTest('Prepared SDL/Vulkan required for the launch preflight')
             target = self.fixture.parent/name
-            shutil.copyfile(source, target)
+            if not target.is_file(): shutil.copyfile(source, target)
             manifest['files'][name] = identity(target)
         for source in (TOOLS/'deps/dlls').glob('*.dll'):
             target = self.fixture.parent/source.name
-            shutil.copyfile(source, target)
+            if not target.is_file(): shutil.copyfile(source, target)
             manifest['files'][source.name] = identity(target)
         # Refuse before spawning or rotating logs when the local loader is missing.
         (self.fixture.parent/'vulkan-1.dll').rename(self.fixture.parent/'vulkan-1.hidden')

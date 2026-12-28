@@ -6,6 +6,7 @@ import os
 from importlib.metadata import PackageNotFoundError, version
 import json
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -22,6 +23,9 @@ PATCH = "9b5ca1863da58ddfa3012591878ef6704cc1f39525d50b6c4252c550233a83b5"
 CONTROL = "796606c9e2b371b4a3692fb7125dc01f143b26de237a4969f73db5dfe60ba1ce"
 SIZES = {**dict.fromkeys(BASE_VARIANTS, 7242874880), PATCH: 4848707072, CONTROL: 1521152}
 ROMFS_BUDGET = 12 * GIB
+# What a package holds, by the title its tickets name, as the messages call it.
+TITLES = {"0100152000022000": "o jogo base", "0100152000022800": "a atualização",
+          "0100152000023001": "o Booster Course Pass"}
 # SHA-256, size and path of every file a verified 4.0.1 import extracts (exefs/, control/, romfs/).
 FILE_MANIFEST = ROOT / "games/mk8d/profiles/4.0.1-files.sha256.gz"
 HEADER = 0x4000
@@ -72,6 +76,30 @@ def entries(stream, size, package=None):
             raise ValueError(TRUNCATED[package])
         result[name] = (start + offset, length)
     return result
+
+
+def unpacked_size(entry, name):
+    """Size of the NCA a member decodes to; None when an NCZ header is unreadable."""
+    if name.endswith(b".nca"):
+        return entry.size
+    entry.pos = HEADER
+    head = entry.read(16)
+    if len(head) != 16:
+        return None
+    magic, count = struct.unpack("<8sQ", head)
+    if magic != b"NCZSECTN" or not 0 < count <= 65536:
+        return None
+    total = HEADER
+    for _ in range(count):
+        section = entry.read(64)
+        if len(section) != 64:
+            return None
+        total += struct.unpack_from("<QQ", section)[1]
+    return total
+
+
+def ticket_titles(index):
+    return sorted({name[:16].decode() for name in index if re.fullmatch(rb"[0-9a-fA-F]{32}\.tik", name)})
 
 
 def decoded_blocks(entry, size):
@@ -145,15 +173,59 @@ def ncz_chunks(entry, size):
                 i += 1
 
 
-def base_content(index):
-    matches = [digest for digest in BASE_VARIANTS
-               if any(digest[:32].encode() + extension in index for extension in (b".nca", b".ncz"))]
-    if not matches:
-        raise ValueError("Conteúdo do jogo base não corresponde às variantes verificadas do perfil. "
-                         "Selecione um pacote compatível ou uma pasta já extraída.")
-    if len(matches) != 1:
+def named_member(index, digest):
+    stem = digest[:32].encode()
+    return next((name for name in (stem + b".nca", stem + b".ncz") if name in index), None)
+
+
+def unpacked_sizes(stream, index):
+    return {name: unpacked_size(Entry(stream, *index[name]), name) for name in sorted(index)
+            if name.endswith((b".nca", b".ncz"))}
+
+
+def locate(stream, index, *digests):
+    """[(digest, member)] of pinned NCAs in a package, or None. An NCA is named after its hash, so a cartridge copy
+    converted to NSP has other names (#279, #506): then the only NCA of the exact size is taken, and prepare()
+    checks every extracted file, as in a reconverted dump (#144)."""
+    found, sizes = [], None
+    for digest in digests:
+        member = named_member(index, digest)
+        if member is None:
+            sizes = unpacked_sizes(stream, index) if sizes is None else sizes
+            same = [name for name, size in sizes.items() if size == SIZES[digest]]
+            if len(same) != 1:
+                return None
+            member = same[0]
+        found.append((digest, member))
+    return found
+
+
+def base_content(stream, index):
+    known = [digest for digest in BASE_VARIANTS if named_member(index, digest)]
+    if len(known) > 1:
         raise ValueError("Pacote base ambíguo: contém mais de uma variante de programa suportada.")
-    return matches[0]
+    return locate(stream, index, (known or BASE_VARIANTS)[0])
+
+
+def update_content(stream, index):
+    return locate(stream, index, PATCH, CONTROL)
+
+
+def wrong_package(stream, index, own):
+    """The error for a package without the content of title `own`. Tickets, when there are any, tell what it is."""
+    sizes = unpacked_sizes(stream, index)
+    print(f"Importação: entradas NCA/NCZ no pacote ({len(sizes)}): "
+          + ", ".join(f"{name.decode(errors='replace')} ({size} bytes)" for name, size in list(sizes.items())[:32]), flush=True)
+    titles = [title.lower() for title in ticket_titles(index)]
+    other = TITLES.get(titles[0], f"de outro título ({titles[0].upper()})") if titles and own not in titles else None
+    if own == "0100152000022000":
+        return ValueError(f"O arquivo escolhido como jogo base é {other}. Selecione o pacote do jogo base em Arquivos do jogo."
+                          if other else
+                          "O launcher não reconhece o conteúdo deste pacote do jogo base. Extraia uma nova cópia do seu "
+                          "console ou, em Arquivos do jogo, escolha Pasta já extraída.")
+    return ValueError(f"O arquivo escolhido como atualização é {other}. Selecione o pacote da atualização 4.0.1 em Arquivos do jogo."
+                      if other else
+                      "O pacote da atualização não é o da versão 4.0.1. Selecione o pacote da atualização 4.0.1 em Arquivos do jogo.")
 
 
 class ContentMismatch(ValueError):
@@ -164,14 +236,11 @@ def package_label(digest):
     return "do jogo base" if digest in BASE_VARIANTS else "da atualização 4.0.1"
 
 
-def write_nca(stream, index, digest, target, *, reconverted=False):
+def write_nca(stream, index, digest, target, *, member=None, reconverted=False):
     """Reconstruct one pinned NCA. Returns None when it is byte-identical, or the member name when
     `reconverted` accepts a same-size NCA whose hash differs (#144: standard-crypto/re-encrypted dumps
     rewrite the header and key area); the caller then verifies every extracted file against FILE_MANIFEST."""
-    stem = digest[:32].encode()
-    member = next((name for name in (stem + b".nca", stem + b".ncz") if name in index), None)
-    if member is None:
-        raise ValueError("Conteúdo do MK8 base ou da atualização 4.0.1 ausente no pacote.")
+    member = member or named_member(index, digest)
     try:
         same = write_verified_member(stream, index, member, SIZES[digest], digest, target, other_hash=reconverted)
     except ContentMismatch as error:
@@ -332,18 +401,26 @@ def prepare(config, local, validate_game_identity):
         output.mkdir(parents=True)
         a, b = (stack.enter_context(path.open("rb")) for path in (base, patch))
         base_index, patch_index = entries(a, base.stat().st_size, "base"), entries(b, patch.stat().st_size, "update")
-        base_digest = base_content(base_index)
+        if not base_content(a, base_index) and base_content(b, patch_index) and update_content(a, base_index):
+            print("Importação: os arquivos do jogo base e da atualização estavam trocados; cada um será usado no seu "
+                  "lugar.", flush=True)
+            base, patch, a, b, base_index, patch_index = patch, base, b, a, patch_index, base_index
+        base_found, patch_found = base_content(a, base_index), update_content(b, patch_index)
+        if not base_found:
+            raise wrong_package(a, base_index, "0100152000022000")
+        if not patch_found:
+            raise wrong_package(b, patch_index, "0100152000022800")
         title_keys = [*tickets(a, base_index), *tickets(b, patch_index)]
         print("Importação: reconstruindo os arquivos NCA dos pacotes.", flush=True)
         files = [scratch / name for name in ("base.nca", "patch.nca", "control.nca")]
         # The three NCAs at once, each through its own file handle (Zstandard, AES and SHA-256 release the GIL):
         # the base no longer waits for the update.
-        jobs = list(zip((base, patch, patch), (base_index, patch_index, patch_index), (base_digest, PATCH, CONTROL), files))
+        jobs = list(zip((base, patch, patch), (base_index, patch_index, patch_index), base_found + patch_found, files))
 
         def rebuild(job):
-            package, index, digest, file = job
+            package, index, (digest, member), file = job
             with package.open("rb") as stream:
-                return digest, write_nca(stream, index, digest, file, reconverted=True)
+                return digest, write_nca(stream, index, digest, file, member=member, reconverted=True)
 
         with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
             reconverted = [(digest, member) for digest, member in pool.map(rebuild, jobs) if member]

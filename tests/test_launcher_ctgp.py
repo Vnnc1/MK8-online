@@ -173,6 +173,8 @@ class LauncherCtgpTests(unittest.TestCase):
         screenshots.mkdir(parents=True, exist_ok=True)
         page.locator("#ctgp-card").screenshot(path=str(screenshots / "launcher-ctgp-card.png"))
         page.locator("#language").select_option("pt-BR")
+        # The next test opens the same data folder: wait until the choice is saved.
+        expect(page.locator("html")).to_have_attribute("lang", "pt-BR")
 
 
 if __name__ == "__main__":

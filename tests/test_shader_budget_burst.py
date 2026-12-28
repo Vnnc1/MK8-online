@@ -26,6 +26,7 @@ static uint64_t g_frame;
 #define VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU 1
 static struct { struct { unsigned vendorID, deviceType; } props; } g_vk;
 int build_inflight(void) { return g_inflight; }
+int mk8_shaders_no_wait(void) { return 0; }
 uint64_t vk_frame_counter(void) { return g_frame; }
 /*BUDGET*/
 int main(int argc, char **argv) {

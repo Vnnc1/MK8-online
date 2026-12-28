@@ -52,12 +52,17 @@ fn nested(source: &str, index: usize) -> bool {
             || source.starts_with("Importação anterior incompleta (")
             || source.starts_with("A importação anterior está incompleta (")
             || source.starts_with("Falha de integridade no pacote ")
+            || source.starts_with("O arquivo escolhido como ")
             || source.starts_with("{0} O Booster Course Pass")
             || source.starts_with("{0} Execute uma preparação completa")
             || source.starts_with("Falha na importação (")
             || matches!(
                 source,
-                "ValueError: {0}" | "RuntimeError: {0}" | "Erro: {0}" | "erro: {0}"
+                "ValueError: {0}"
+                    | "RuntimeError: {0}"
+                    | "Erro: {0}"
+                    | "erro: {0}"
+                    | "O Launcher não pôde iniciar: {0}"
             ))
 }
 
@@ -232,6 +237,14 @@ mod tests {
         assert_eq!(
             translated,
             "ValueError: DLC: file does not match the profile: Instalar"
+        );
+        assert_eq!(source(&translated), raw);
+        // (#506) The package chosen by mistake is named in the player's language.
+        let raw = "ValueError: O arquivo escolhido como jogo base é a atualização. Selecione o pacote do jogo base em Arquivos do jogo.";
+        let translated = translate("en", raw);
+        assert!(
+            translated.contains("base game is the update."),
+            "{translated}"
         );
         assert_eq!(source(&translated), raw);
         let raw = "DLC: arquivo não corresponde ao perfil: C:\\Instalar\\{1}.nca";

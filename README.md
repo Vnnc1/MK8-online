@@ -14,7 +14,7 @@ Play **Mario Kart 8 Deluxe** natively on Windows or Linux. The launcher uses sta
 
 ## Download
 
-**[Release 0.9.2][release]** · [Release notes](docs/releases/0.9.2.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
+**[Release 0.9.3][release]** · [Release notes](docs/releases/0.9.3.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
 
 | System | Choose a download |
 | --- | --- |
@@ -23,7 +23,7 @@ Play **Mario Kart 8 Deluxe** natively on Windows or Linux. The launcher uses sta
 
 On **Windows**, run the installer. For portable mode, extract the ZIP to a writable folder and open `Launcher.exe`. Keep `portable.txt` beside it.
 
-On **Linux**, follow the [Linux setup guide](docs/en/LINUX.md) or the [Steam Deck instructions](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). Linux support is experimental in 0.9.2.
+On **Linux**, follow the [Linux setup guide](docs/en/LINUX.md) or the [Steam Deck instructions](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). Linux support is experimental in 0.9.3.
 
 **First time here?** [Skip to Quick start](#quick-start) or open the [user guide](docs/en/GUIDE.md).
 
@@ -47,6 +47,7 @@ If you see several folders under `game-data`, let the launcher check for duplica
 - Create a Mii, import a save or add the Booster Course Pass.
 - Play online with Infinity, Rustendo or friends on Steam.
 - Use ultrawide up to 32:9 with one local driver in supported races, including Worldwide VS. Frame generation can raise the displayed frame rate to 120 FPS.
+- Use the [launcher with a controller](docs/en/GUIDE.md#the-launcher-with-a-controller).
 - Assign controllers in the game. Use a keyboard and mouse, paired or split Joy-Cons, Switch Pro, DualSense, Xbox, Steam Controller or other compatible USB controllers. Windows also supports pairing a Wii U Pro Controller or Wii Remote Plus.
 - Switch between first-person and third-person views for each player.
 - Race on CTGP Deluxe courses in 4.0.1. Turn CTGP off to play online.
@@ -68,7 +69,7 @@ If you see several folders under `game-data`, let the launcher check for duplica
 ### Start your first race
 
 1. In **Mii profile**, [create a Mii or import a `.charinfo` file](docs/en/GUIDE.md#mii). Wait for the profile to finish preparing.
-2. To play without an account in 0.9.2, open **Play**, click the arrow next to **Start game** and choose **Start offline**.
+2. To play without an account in 0.9.3, open **Play**, click the arrow next to **Start game** and choose **Start offline**.
 
 ## Play with friends
 
@@ -88,12 +89,12 @@ If you see several folders under `game-data`, let the launcher check for duplica
 | Toggle [Discord Rich Presence](docs/en/GUIDE.md#discord-rich-presence) (on by default) | Settings → Launcher settings |
 
 <details>
-<summary><strong>What’s new in 0.9.2?</strong></summary>
+<summary><strong>What’s new in 0.9.3?</strong></summary>
 
-- With **5–8 local players**, press **+** on Player 1’s controller at character selection to reassign controllers. Switching to fewer players now shows the correct number of rows.
-- **Auto** follows the Windows display language.
-- The launcher reports game exit details, releases the build folder between operations and checks for duplicate game data after runtime updates.
-- Vulkan now handles incompatible pipeline caches, GPU buffer limits and timeouts more safely.
+- **Dynamic** resolution follows the time the GPU spends on each frame, so the picture is sharper on integrated graphics. FSR 1 costs less there.
+- On Windows, the game works around a fault in Intel graphics drivers older than 31.0.101.2145 that closed it at the first 3D scene.
+- You can use the launcher with a controller. In the game, if you play alone and Player 1 is on the keyboard, just press a button on the controller.
+- Preparing the game no longer uses the component that closed on some PCs with error 3221226505. It accepts cartridge copies converted to NSP and names a wrong package.
 
 </details>
 
@@ -117,8 +118,8 @@ For stutters on Windows, select **Support → Debug mode → Performance**. Ment
 
 This independent project has no affiliation with or endorsement from Nintendo or Valve. The license grants no rights to Nintendo’s code, assets or trademarks. Mario Kart and other names belong to their respective owners.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.2
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.2/MK8-online-0.9.2-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.3
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-linux-x86_64.tar.gz

@@ -507,6 +507,14 @@
                 <radialGradient id="config-pad-stick" cx=".4" cy=".35"><stop stop-color="#444852"/><stop offset=".75" stop-color="#2a2d34"/><stop offset="1" stop-color="#181a1f"/></radialGradient>
               </defs>
               <ellipse cx="220" cy="250" rx="150" ry="10" fill="#000" opacity=".3"/>
+              <g class="config-pad-shoulder">
+                <g fill="url(#config-pad-rubber)" stroke="#585d66" stroke-width="1.3">
+                  <rect x="108" y="10" width="44" height="32" rx="10"/>
+                  <rect x="288" y="10" width="44" height="32" rx="10"/>
+                </g>
+                <text data-pad-trigger="left" x="130" y="24">LT</text>
+                <text data-pad-trigger="right" x="310" y="24">RT</text>
+              </g>
               <!-- Bumpers -->
               <g fill="url(#config-pad-rubber)" stroke="#585d66" stroke-width="1.3">
                 <path d="M90 66 C94 42 114 34 152 38 L164 58 L90 66 Z"/>
@@ -853,6 +861,13 @@
                 <button id="infinity-cancel" type="button" class="ghost" hidden>Cancelar login</button>
                 <button id="infinity-logout" type="button" hidden>Sair do Infinity</button>
               </div>
+              <div id="infinity-link" class="sign-in-link" hidden>
+                <label for="infinity-url">O navegador não abriu? Copie este link e abra nele:</label>
+                <div class="row">
+                  <input id="infinity-url" type="text" readonly spellcheck="false">
+                  <button id="infinity-copy" type="button">Copiar link</button>
+                </div>
+              </div>
               <p class="hint">O login cria sua conta e coloca você no servidor do Infinity no Discord. Para jogar, aceite as regras e continue no servidor. Sua conta do Discord precisa ter pelo menos 7 dias.</p>
               <p class="hint" id="infinity-links"><a href="https://discord.gg/ZQqmRuD4MJ" target="_blank" rel="noopener noreferrer">Discord do Infinity</a> · <a href="https://id.infinitymp.dev/privacy" target="_blank" rel="noopener noreferrer">Política de privacidade</a></p>
             </div>
@@ -884,6 +899,13 @@
                 <button id="rustendo-cancel" type="button" class="ghost" hidden>Cancelar login</button>
                 <button id="rustendo-play" type="button" class="primary" hidden>Jogar no Rustendo</button>
                 <button id="rustendo-logout" type="button" hidden>Sair do Rustendo</button>
+              </div>
+              <div id="rustendo-link" class="sign-in-link" hidden>
+                <label for="rustendo-url">O navegador não abriu? Copie este link e abra nele:</label>
+                <div class="row">
+                  <input id="rustendo-url" type="text" readonly spellcheck="false">
+                  <button id="rustendo-copy" type="button">Copiar link</button>
+                </div>
               </div>
               <p class="hint">Para jogar no Rustendo, crie uma conta em rustendo.network e confirme seu e-mail.</p>
             </div>
@@ -1008,7 +1030,7 @@
             <h2 id="support-credits-title">Créditos</h2>
             <p><span>Criado por</span><a href="https://github.com/Vnnc1" target="_blank" rel="noopener noreferrer">Vnnc1</a></p>
             <p><span>Desenvolvimento</span><a href="https://github.com/Vnnc1" target="_blank" rel="noopener noreferrer">Vnnc1</a><a href="https://github.com/PlugNChug" target="_blank" rel="noopener noreferrer">PlugNChug</a></p>
-            <p><span>Contribuições</span><a href="https://github.com/tbarnavon" target="_blank" rel="noopener noreferrer">tbarnavon</a><a href="https://github.com/yurimg31" target="_blank" rel="noopener noreferrer">yurimg31</a><a href="https://github.com/SoyArtemis" target="_blank" rel="noopener noreferrer">SoyArtemis</a><a href="https://github.com/lorenzo-zurini" target="_blank" rel="noopener noreferrer">lorenzo-zurini</a><a href="https://github.com/mitch030504" target="_blank" rel="noopener noreferrer">mitch030504</a><a href="https://github.com/Gohanlevi7" target="_blank" rel="noopener noreferrer">Gohanlevi7</a><a href="https://github.com/sx-nn" target="_blank" rel="noopener noreferrer">sx-nn</a></p>
+            <p><span>Contribuições</span><a href="https://github.com/tbarnavon" target="_blank" rel="noopener noreferrer">tbarnavon</a><a href="https://github.com/yurimg31" target="_blank" rel="noopener noreferrer">yurimg31</a><a href="https://github.com/SoyArtemis" target="_blank" rel="noopener noreferrer">SoyArtemis</a><a href="https://github.com/lorenzo-zurini" target="_blank" rel="noopener noreferrer">lorenzo-zurini</a><a href="https://github.com/mitch030504" target="_blank" rel="noopener noreferrer">mitch030504</a><a href="https://github.com/Gohanlevi7" target="_blank" rel="noopener noreferrer">Gohanlevi7</a><a href="https://github.com/sx-nn" target="_blank" rel="noopener noreferrer">SX-NN</a></p>
           </aside>
           <footer>MK8 online é um projeto da comunidade, sem vínculo com a Nintendo.</footer>
         </section>
@@ -1024,5 +1046,12 @@
 
   <script src="/vendor/ffl/ffl-emscripten.cjs"></script>
 <script type="module" src="/mii-composer.js"></script>
+  <div id="pad-hints" data-enabled="__PAD_ENABLED__" data-layout="__PAD_LAYOUT__" hidden>
+    <span><kbd>✜ / LS</kbd> <span class="pad-move">Navegar</span><span class="pad-adjust">Ajustar</span></span>
+    <span><kbd data-hint="a" data-user-content>A</kbd> <span class="pad-move">Selecionar</span><span class="pad-adjust">Concluir</span></span>
+    <span><kbd data-hint="b" data-user-content>B</kbd> Voltar</span>
+    <span class="pad-tabs"><kbd data-hint="lb" data-user-content>LB</kbd> <kbd data-hint="rb" data-user-content>RB</kbd> <span>Abas</span></span>
+    <span class="pad-subtabs"><kbd data-hint="lt" data-user-content>LT</kbd> <kbd data-hint="rt" data-user-content>RT</kbd> <span>Subabas</span></span>
+  </div>
 </body>
 </html>

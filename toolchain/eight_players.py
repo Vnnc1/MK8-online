@@ -24,6 +24,8 @@ import shutil
 import subprocess
 import sys
 
+from recompiler.generate import generator_environment
+
 SEATS = 8
 UPSTREAM_PADS = '#define EXTRA_PADS 3\n'
 
@@ -92,7 +94,8 @@ def generate_variant(source, exefs, generated, profile, python=sys.executable):
     stage.parent.mkdir(parents=True, exist_ok=True)
     print('Etapa: gerando os pontos de 5-8 jogadores em main.', flush=True)
     subprocess.run([python, tools/'gen.py', 'main', exefs/'main', profile['modules']['main'], stage,
-                    '--simd', profile['simd'], '--patches', GEN_PATCHES], cwd=tools, check=True)
+                    '--simd', profile['simd'], '--patches', GEN_PATCHES], cwd=tools, check=True,
+                   env=generator_environment())
     if target.exists():
         shutil.rmtree(target)
     stage.rename(target)

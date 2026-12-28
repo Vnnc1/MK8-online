@@ -14,33 +14,8 @@ from host import prepare_host_sources  # noqa: E402
 from native import DEFAULT_COMPILER, TARGET_FLAGS, cc, compiler_env  # noqa: E402
 
 DRIVER = r'''
-#include <assert.h>
 #include <stdio.h>
 double mk8_ultrawide_present_mode(void) { return 0; }
-static void dynamic(int w, int h, double dt, int changes) {
-    OutScale last, o;
-    double now = 0;
-    g_settings.res_mode = RES_DYNAMIC;
-    g_dyn = 1;
-    g_last_t = g_dyn_cool_until = 0;
-    g_dyn_good = 0;
-    for (int up = 0; up <= 1; ++up) {
-        int count = 0;
-        for (int i = 0; i < 1200; ++i) {
-            double before = g_dyn, cool = g_dyn_cool_until;
-            now += up ? .016 : dt;
-            output_scale(w, h, true, now, up ? 5 : -1, &o);
-            if (before != g_dyn) {
-                assert(now >= cool && g_dyn_cool_until > now);
-                assert(g_dyn >= .5 && g_dyn <= 1);
-                assert(up ? (o.sx > last.sx || o.sy > last.sy) : (o.sx < last.sx || o.sy < last.sy));
-                ++count;
-            } else assert(g_dyn_cool_until == cool);
-            last = o;
-        }
-        assert(count == changes);
-    }
-}
 int main(void) {
     static const int sizes[][2] = {{1280,720},{1366,768},{1600,900},{1920,1080},{2560,1440},{3840,2160}};
     static const int modes[] = {RES_MATCH, RES_Q75, RES_Q50, RES_Q25, 1, 2};
@@ -52,10 +27,6 @@ int main(void) {
             if (o.sx != o.sy) return 1;
             printf("%d %d %.4f\n", sizes[i][1], m, o.sy);
         }
-    dynamic(1920, 1080, .019, 3);  // 1.0 -> .8 -> .6 -> .4 and back
-    dynamic(1280, 720, .025, 2);
-    dynamic(640, 360, .025, 0);
-    dynamic(2560, 1080, .019, 5);
     return 0;
 }
 '''

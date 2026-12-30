@@ -1,4 +1,5 @@
 #include "rt.h"
+#include "../net/auto_lan_menu.h"
 #include "settings_values.h"
 #include "../ui/settings_children.h"
 #include "controller_edit.h"
@@ -77,15 +78,26 @@ static Mk8Setting catalogue[SETTINGS_CATEGORIES][13];
 static int counts[]={13,4,2,5,2,2,2,2};
 static bool in_main=true;
 static bool native_style=true, auto_lan;
+static enum Mk8LanFocus lan_focus;
+void mk8_auto_lan_focus(enum Mk8LanFocus focus) { lan_focus=focus; }
 static enum Mk8TitlePhase title_active;
 bool mk8_auto_lan_requested(void) { return auto_lan; }
 static unsigned lan_room_players;
 unsigned mk8_guest_lan_editor_players(uint64_t manager) { (void)manager; return lan_room_players; }
 void mk8_auto_lan_menu_tick(uint64_t manager) { (void)manager; }
-bool mk8_online_rustendo(void) { return false; }
+static bool rustendo;
+bool mk8_online_rustendo(void) { return rustendo; }
+static bool ctgp_pack;
+bool mk8_ctgp_rustendo(void) { return ctgp_pack && rustendo; }
+static unsigned closed_notices;
+void mk8_online_message(int status) { assert(status==-7); ++closed_notices; }
 static bool reporting;
+static bool ctgp_race;
+bool mk8_ctgp_friends_race(void) { return ctgp_race; }
 bool mk8_online_infinity(void) { return reporting; }
-void mk8_online_tick(bool entry, bool home, bool cancel) { (void)entry; (void)home; (void)cancel; }
+static bool network_home, cup_home;
+void mk8_online_tick(bool entry, bool home, bool cancel) { (void)entry; network_home=home; (void)cancel; }
+bool mk8_cup_online_tick(bool entry, bool home) { cup_home=home; return entry; }
 void mk8_title_input_phase(enum Mk8TitlePhase phase) { title_active=phase; }
 static unsigned race_input_players;
 static int eight_enabled;
@@ -147,8 +159,9 @@ bool mk8_settings_values_main_menu(void) { return in_main; }
 void mk8_settings_values_context(bool value) { in_main=value; }
 uint64_t plat_now_ns(void) { return now; }
 Cpu *kernel_current_cpu(void) { return &cpu; }
-static uint64_t rpc_root;
+static uint64_t rpc_root, match_session;
 uint64_t test_read(uint64_t p) {
+    if(p==MAIN_BASE+0x135fba0) return match_session;
     if(p==MAIN_BASE+0x135bb20) return rpc_root;
     if(p==MAIN_BASE+0x1358c70) return game_root;
     if(p==MAIN_BASE+0x133ebd0+0x20) return root_node;
@@ -187,7 +200,20 @@ bool mk8_settings_values_request(int op,int id,int value) {
     assert(0); return false;
 }
 static unsigned value_sounds;
+static unsigned closes, opens;
+static bool reject_request;
 void guest_call(Cpu *c,uint64_t address) {
+    if(address==MAIN_BASE+0x999784 || address==MAIN_BASE+0x9996a8) {
+        bool close=address==MAIN_BASE+0x999784;
+        assert(c->x[0]==match_session && !c->x[1] && c->x[8]==c->sp && !(c->sp&15));
+        assert(LD32(match_session+0x100)!=1);
+        if(reject_request) { ST32(c->x[8],1); return; }
+        ST32(match_session+0x100,1);
+        ST32(match_session+0x120,close ? 7 : 6);
+        ST32(c->x[8],0);
+        if(close) ++closes; else ++opens;
+        return;
+    }
     if(address==0x70008ad8e8ull) {
         const char *name=(void *)(uintptr_t)LD64(c->x[1]+8); unsigned row;
         if(!strcmp(name,"N_Settings")) c->x[0]=HEAP_BASE+12200;
@@ -761,6 +787,10 @@ static void check_shared_race(uint64_t manager) {
     int cancels=cancel_sounds;
     finish_queue_full=true; save_state=0; mk8_settings_page_frame(manager);
     assert(raced_course(race)==27);
+    ctgp_race=true;
+    now+=1000000000; infinity_race_report(true); assert(!raced_course(race));
+    ctgp_race=false;
+    now+=1000000000; infinity_race_report(true); assert(raced_course(race)==27);
     check_race_report(race);
     reporting=false;
     assert(!mk8_settings_page_active() && save_state==1 && finish_mode==SETTINGS_DETACHED);
@@ -1420,6 +1450,77 @@ static void check_controller_footer(uint64_t manager) {
     assert(last_edit==MK8_EDIT_CANCEL);
     native_style=true;
 }
+static void check_ctgp_participation(uint64_t m,uint64_t lobby,uint64_t state,uint64_t end) {
+    const uint64_t s=HEAP_BASE+20000, conn=s+640, page=s+1024;
+    match_session=s;
+    ST32(s+0xd0,1); ST32(s+0xd4,2); ST64(s+0xe0,5); ST64(s+0xe8,5);
+    ST64(s+0x148,conn); ST32(s+0x160,42);
+    ST64(conn,MAIN_BASE+0x12da5d8); ST8(conn+0x10,1);
+    ST64(s+0x48,s+1536); ST64(s+1536,MAIN_BASE+0x12de6f8);
+    ST64(s+0x50,s+1792); ST64(s+1792,MAIN_BASE+0x12de638);
+    register_page(m,page,0x127f598,0x4b);
+    cpu.sp=GUEST_HI-16;
+    Cpu saved=cpu;
+    ctgp_participation(m,page,end); // vanilla
+    ctgp_pack=true; rustendo=false; ctgp_participation(m,page,end); // Infinity
+    rustendo=true;
+    ST32(state+0x1fac,0); ctgp_participation(m,page,end); // Worldwide
+    ST32(state+0x1fac,1); ST64(s+0xe8,6); ctgp_participation(m,page,end); // guest
+    ST64(s+0xe8,5); ST8(s+0x142,2); ST64(s+0x158,conn); ST32(s+0x168,42);
+    ctgp_participation(m,page,end); // no third connection slot
+    ST8(s+0x142,0); ST8(lobby+0x193,0); ctgp_participation(m,page,end); // still voting
+    ST8(lobby+0x193,1); ST32(s+0x100,1); ctgp_participation(m,page,end); // busy
+    assert(!closes && !opens);
+    ST32(s+0x100,2); ctgp_participation(m,page,end);
+    ctgp_participation(m,page,end);
+    assert(closes==1 && !opens && !memcmp(&cpu,&saved,sizeof cpu));
+    ST32(s+0x100,2); ctgp_participation(m,page,end);
+    register_page(m,page,0x1288c38,0x70);
+    ST8(lobby+0x193,0); ctgp_participation(m,page,end); // results
+    assert(closes==1 && !opens);
+    register_page(m,page,0x127efa8,0x49);
+    ST32(page+0x120,3); ctgp_participation(m,page,end);
+    assert(!opens);
+    ST32(page+0x120,4);
+    uint64_t seats=lobby+0x1b8;
+    ST64(seats,0); ST64(seats+0x30,0); ST64(seats+11*0x30,0);
+    ctgp_participation(m,page,end);
+    assert(!opens); // the roster has not been rebuilt
+    ST64(seats,1); ST64(seats+0x30,1); ST64(seats+11*0x30,2);
+    ctgp_participation(m,page,end);
+    assert(opens==1);
+    ST32(s+0x100,3); ST32(s+0x104,1);
+    ctgp_participation(m,page,end); ctgp_participation(m,page,end);
+    assert(opens==1); // no per-frame retries
+    now+=2000000000ull; ctgp_participation(m,page,end);
+    ST32(s+0x100,2); ST32(s+0x104,0); ctgp_participation(m,page,end);
+    assert(opens==2 && !participation.room);
+    register_page(m,page,0x127f598,0x4b);
+    ST8(lobby+0x193,1); ctgp_participation(m,page,end);
+    ST32(s+0x100,2); ST32(s+0x160,43); ST8(lobby+0x193,0);
+    register_page(m,page,0x1282c50,0x4f); ctgp_participation(m,page,end);
+    assert(closes==2 && opens==2 && !participation.room); // different room
+    ST8(s+0x142,1); ST64(s+0x150,conn); ST32(s+0x164,44); ST64(s+0x148,0);
+    register_page(m,page,0x127f598,0x4b);
+    ST8(lobby+0x193,1); reject_request=true; ctgp_participation(m,page,end);
+    reject_request=false; ctgp_participation(m,page,end);
+    assert(closes==2 && !participation.pending && participation.room==44);
+    now+=2000000000ull; ctgp_participation(m,page,end);
+    ST32(s+0x100,2); ctgp_participation(m,page,end);
+    ST8(lobby+0x193,0); register_page(m,page,0x1282c50,0x4f);
+    ST32(page+0x120,3); ctgp_participation(m,page,end);
+    ST32(s+0x120,6); ST32(s+0x100,1); // MK8 reopens the room after the series
+    ctgp_participation(m,page,end);
+    ST32(page+0x120,4);
+    ST32(s+0x100,2); ctgp_participation(m,page,end);
+    assert(closes==3 && opens==2 && !participation.room);
+    ST32(s+0x100,3); ST32(s+0x120,4); ST32(s+0x104,0x6c55);
+    ctgp_participation(m,page,end);
+    assert(!closed_notices);
+    ST32(s+0x104,0x6c53); ctgp_participation(m,page,end); ctgp_participation(m,page,end);
+    assert(closed_notices==1);
+    ctgp_pack=false; match_session=now=cpu.sp=0;
+}
 static void check_lobby_humans(void) {
     uint64_t end=HEAP_BASE+sizeof memory, online=HEAP_BASE+1024, room=HEAP_BASE+4096;
     game_root=MAIN_BASE+0x133ebd0;
@@ -1433,6 +1534,27 @@ static void check_lobby_humans(void) {
     assert(lobby_humans(end)==1);
     ST64(second,1); ST8(second+9,1); ST64(last,2);
     assert(lobby_humans(end)==3);
+    uint8_t players[12][10];
+    uint64_t m=HEAP_BASE+6000, services=m+4800, service=m+4904, state=m+5000;
+    rpc_root=m+4704;
+    ST64(rpc_root+8,services); ST64(rpc_root+0x10,m);
+    ST64(services+0x30,service); ST64(service,MAIN_BASE+0x1265cf0); ST64(service+0x30,state);
+    ST32(state+0x1fac,1); reporting=rustendo=false;
+    assert(!mk8_friends_roster(players)); // No service
+    reporting=true;
+    assert(!mk8_friends_roster(players)); // Infinity has no CTGP partition yet.
+    reporting=false; rustendo=true;
+    assert(mk8_friends_roster(players)==3 && players[1][9]==1 && players[2][0]==2);
+    ST32(state+0x1fac,0);
+    assert(!mk8_friends_roster(players)); // Worldwide
+    ST32(state+0x1fac,1);
+    assert(mk8_friends_roster(NULL)==3);
+    ST8(state+0x1f99,1);
+    assert(!mk8_friends_roster(players)); // LAN
+    ST8(state+0x1f99,0); ST8(room+0x193,1);
+    assert(!mk8_friends_roster(players));
+    check_ctgp_participation(m,room,state,end);
+    ST8(room+0x193,0); rustendo=false; rpc_root=0;
     ST64(first,0); assert(lobby_humans(end)==2);
     ST64(first,1); ST8(second+9,0); assert(!lobby_humans(end));
     for(unsigned i=0;i<12;i++) ST64(first+i*0x30,i+1);
@@ -1521,12 +1643,17 @@ int main(void) {
     check_presence_pages();
     uint64_t title_manager=HEAP_BASE+20000,title_page=HEAP_BASE+25000;
     ST64(title_manager+0xc68,title_page);
+    ST64(title_manager+0x30,HEAP_BASE+22000); ST64(title_page+0x20,title_manager);
+    ST64(HEAP_BASE+22000+56*8,title_page); ST32(title_page+0xe8,56);
+    ST64(title_page,MAIN_BASE+0x12760e0);
+    mk8_settings_page_frame(title_manager); assert(network_home && !cup_home);
+    ST64(HEAP_BASE+22000+32*8,title_page); ST32(title_page+0xe8,32);
     ST64(title_page,MAIN_BASE+0x127cb38);
     native_style=false;
     // The stock title can buffer an advance in its entrance animation. Returning
     // from the main menu can add subphase 3 before the ordinary interactive phase.
     ST32(title_page+0x120,3); ST32(title_page+0x124,0);
-    mk8_settings_page_frame(title_manager); assert(title_active==MK8_TITLE_PRELUDE);
+    mk8_settings_page_frame(title_manager); assert(title_active==MK8_TITLE_PRELUDE && network_home && cup_home);
     ST32(title_page+0x124,1);
     auto_lan=true; mk8_settings_page_frame(title_manager); assert(!title_active);
     auto_lan=false; mk8_settings_page_frame(title_manager); assert(title_active==MK8_TITLE_ENTRANCE);
@@ -1537,6 +1664,17 @@ int main(void) {
     ST32(title_page+0x120,4); ST32(title_page+0x124,0);
     mk8_settings_page_frame(title_manager); assert(title_active==MK8_TITLE_PROMPT);
     auto_lan=true; mk8_settings_page_frame(title_manager); assert(!title_active);
+    assert(lan_focus==MK8_LAN_FOCUS_NONE);
+    ST64(title_page,MAIN_BASE+0x1277a68); ST32(title_page+0xe8,59);
+    mk8_settings_page_frame(title_manager); assert(lan_focus==MK8_LAN_FOCUS_NONE);
+    ST64(HEAP_BASE+22000+59*8,title_page);
+    mk8_settings_page_frame(title_manager); assert(lan_focus==MK8_LAN_MII);
+    ST32(title_page+0x120,6);
+    mk8_settings_page_frame(title_manager); assert(lan_focus==MK8_LAN_FOCUS_NONE);
+    ST32(title_page+0x120,4); ST64(title_page,MAIN_BASE+0x127c840);
+    ST32(title_page+0xe8,33); ST64(HEAP_BASE+22000+33*8,title_page);
+    mk8_settings_page_frame(title_manager); assert(lan_focus==MK8_LAN_TOP);
+    ST64(title_page,MAIN_BASE+0x127cb38); ST32(title_page+0xe8,32);
     auto_lan=false; ST32(title_page+0x124,1);
     mk8_settings_page_frame(title_manager); assert(!title_active);
     ST32(title_page+0x124,0); ST32(title_page+0x120,3);

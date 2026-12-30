@@ -763,6 +763,7 @@
                 <button type="button" class="ghost" data-log="ctgp-log">Ver log</button>
               </div>
               <p id="ctgp-detail" class="hint" role="status"></p>
+              <p id="ctgp-room-hint" class="hint" hidden>Salas privadas do CTGP em Online → Steam. Também é possível jogar pela rede local sem a Steam.</p>
               <pre id="ctgp-log" class="log" aria-label="Log do CTGP" hidden></pre>
               <details class="fine">
                 <summary>Detalhes do CTGP</summary>
@@ -916,13 +917,26 @@
             </div>
             <div class="online-block">
               <h2>Sua sala</h2>
+              <p id="ctgp-room-info" class="hint" hidden></p>
               <p id="steam-detail" class="hint" hidden></p>
-              <fieldset id="steam-create" class="row" aria-describedby="steam-state steam-detail" disabled>
+              <fieldset id="steam-create" class="row" aria-describedby="steam-state steam-detail ctgp-room-info" disabled>
                 <button id="steam-host" type="button">Criar sala</button>
                 <button id="steam-host-manual" type="button">Criar sala manual</button>
               </fieldset>
+              <details id="ctgp-lan" hidden>
+                <summary>Jogar na rede local sem a Steam</summary>
+                <form id="ctgp-lan-form" class="row sign-in-link">
+                  <button id="ctgp-lan-host" type="button">Criar sala local</button>
+                  <input id="ctgp-lan-invite" placeholder="Código da sala" aria-label="Código da sala" required autocomplete="off" spellcheck="false" />
+                  <button id="ctgp-lan-join" type="submit">Entrar</button>
+                </form>
+              </details>
               <div id="steam-room" hidden>
                 <p id="peers" role="status"></p>
+                <div id="ctgp-lan-code" class="row sign-in-link" hidden>
+                  <input id="ctgp-lan-url" aria-label="Código da sala" readonly />
+                  <button id="ctgp-lan-copy" type="button">Copiar código</button>
+                </div>
                 <div class="row">
                   <button id="play-online" type="button" disabled>Jogar na sala</button>
                   <button id="steam-overlay" type="button">Convidar pela Steam</button>

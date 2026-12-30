@@ -37,6 +37,7 @@ class MultiplayerDesignTests(unittest.TestCase):
         self.browser = self.pw.chromium.launch()
         self.addCleanup(self.browser.close)
         self.page = self.browser.new_page(locale='pt-BR', viewport={'width':1440,'height':1000})
+        self.page.add_init_script("navigator.getGamepads = () => []")
         self.errors, self.actions = [], []
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
         self.friends = dict(persona='Piloto de teste', room=None, invites=[dict(lobby='123',friend='Ana')], friends=[
@@ -135,6 +136,59 @@ class MultiplayerDesignTests(unittest.TestCase):
             expect(page.locator('#steam-invites').get_by_role('button',name='Aceitar')).to_be_visible()
             expect(page.locator('#steam-rooms').get_by_role('button',name='Entrar (2P)')).to_have_count(0)
             expect(page.locator('#steam-direct-upgrade')).to_be_visible() if not capable else expect(page.locator('#steam-direct-upgrade')).to_be_hidden()
+
+    def test_private_ctgp_rooms_keep_other_layouts_offline_and_offer_a_lan_code(self):
+        page = self.page
+        for path in ('session/host', 'session/join'):
+            page.route('**/api/' + path, self.action)
+        expect(page.locator('#ctgp-lan')).to_be_hidden()
+        self.status['ctgp'].update(enabled=True, installed=True, state='ready', layout='added', private_rooms=False)
+        page.evaluate('refresh()')
+        expect(page.locator('#steam-host')).to_be_disabled()
+        expect(page.locator('#ctgp-room-info')).to_contain_text('1.1.1')
+        self.status['ctgp'].update(private_rooms=True)
+        for enabled in (False, True):
+            self.status['dlc'].update(enabled=enabled)
+            page.evaluate('refresh()')
+            expect(page.locator('#steam-host')).to_be_enabled()
+            expect(page.locator('#ctgp-lan')).to_be_visible()
+            for lang, text in [('en', '64 CTGP courses'), ('es', '64 pistas de CTGP'), ('pt-BR', '64 pistas do CTGP')]:
+                page.locator('#language').select_option(lang)
+                expect(page.locator('#ctgp-room-info')).to_contain_text(text)
+        self.status['ctgp'].update(layout='base', private_rooms=True)
+        self.status['dlc'].update(enabled=True)
+        page.evaluate('refresh()')
+        expect(page.locator('#steam-host')).to_be_disabled()
+        self.status['dlc'].update(enabled=False)
+        self.status['tracks_enabled'] = True
+        page.evaluate('refresh()')
+        expect(page.locator('#steam-host')).to_be_disabled()
+        expect(page.locator('#ctgp-lan')).to_be_hidden()
+        self.status['tracks_enabled'] = False
+        page.evaluate('refresh()')
+        expect(page.locator('#steam-host')).to_be_enabled()
+        for lang, text in [('en', '48 courses'), ('es', '48 pistas'), ('pt-BR', '48 pistas')]:
+            page.locator('#language').select_option(lang)
+            expect(page.locator('#ctgp-room-info')).to_contain_text(text)
+        self.offline = True
+        page.evaluate('loadSteam()')
+        expect(page.locator('#steam-host')).to_be_disabled()
+        page.locator('#ctgp-lan summary').click()
+        page.locator('#ctgp-lan-host').click()
+        expect(page.locator('#notice')).to_contain_text('interceptada')
+        self.assertEqual(self.actions[-1], ('session/host', {'private_ctgp': True}))
+        self.status['session'].update(hosting=True, connected=True, ctgp_lan=True, slot=0, participants=1, room_code='MK8P-test')
+        page.evaluate('refresh()')
+        expect(page.locator('#ctgp-lan-url')).to_have_value('MK8P-test')
+        expect(page.locator('#steam-overlay')).to_be_hidden()
+        expect(page.locator('#leave')).to_be_enabled()
+        self.status['session'].update(hosting=False, connected=False, ctgp_lan=False, slot=None, participants=0, room_code=None)
+        page.evaluate('refresh()')
+        expect(page.locator('#ctgp-lan-url')).to_have_value('')
+        page.locator('#ctgp-lan-invite').fill('MK8P-test')
+        with page.expect_response('**/api/session/join'):
+            page.locator('#ctgp-lan-join').click()
+        self.assertEqual(self.actions[-1], ('session/join', {'invite': 'MK8P-test', 'private_ctgp': True}))
 
     def test_hosting_offline_invites_and_steam_retry(self):
         page = self.page

@@ -1,15 +1,19 @@
 // Automatic host room creation for Steam rooms. Guests open the native room browser directly.
 #include <stdatomic.h>
 #include <stdbool.h>
+#include "../net/auto_lan_menu.h"
 
 static _Atomic int mk8_auto_menu, mk8_auto_vlan;
+static _Atomic enum Mk8LanFocus mk8_lan_focus;
+
+void mk8_auto_lan_focus(enum Mk8LanFocus focus) { mk8_lan_focus = focus; }
 
 void mk8_auto_lan_movie(const char *path) {
     if (path && strstr(path, "MovieMenu")) mk8_auto_menu = 1;
 }
 void mk8_auto_lan_vlan_up(void) { mk8_auto_vlan = 1; }
 #define AUTO_BEACON_PORT 47999
-enum { AUTO_NONE, AUTO_MENU, AUTO_VLAN };
+enum { AUTO_NONE, AUTO_MENU, AUTO_PROFILE, AUTO_TOP, AUTO_VLAN };
 #define AUTO_A (1ull << 0)
 #define AUTO_LSTICK (1ull << 4)
 #define AUTO_L (1ull << 6)
@@ -18,7 +22,7 @@ enum { AUTO_NONE, AUTO_MENU, AUTO_VLAN };
 
 typedef struct {
     int wait;          // event that must have happened (AUTO_NONE: only the delay)
-    uint32_t delay;    // frames after the event / the previous step
+    uint32_t delay;    // frames after MovieMenu or the previous step
     uint32_t timeout;  // frames to wait for the event before giving up
     uint64_t buttons;  // 0: nothing pressed (a marker step)
     uint32_t hold;
@@ -27,11 +31,9 @@ typedef struct {
 
 static const AutoStep auto_common[] = {
     {AUTO_MENU, 330, 36000, AUTO_A, 6, "title"},
-    // The title opens the Mii picker, whose first item is the active local profile.
-    // DOWN here selected the preset below it ("Player"), not a main-menu option.
-    {AUTO_NONE, 156, 0, 0, 0, "Mii: keep active profile"},
-    {AUTO_NONE, 90, 0, AUTO_A, 6, "Mii: confirm active profile"},
-    {AUTO_NONE, 300, 0, AUTO_L | AUTO_R, 20, "LAN: hold L+R"},
+    // A saved Mii skips the picker. An extra A on the main menu selects Single Player.
+    {AUTO_PROFILE, 246, 900, AUTO_A, 6, "Mii: confirm active profile"},
+    {AUTO_TOP, 300, 900, AUTO_L | AUTO_R, 20, "LAN: hold L+R"},
     {AUTO_NONE, 0, 0, AUTO_L | AUTO_R | AUTO_LSTICK, 6, "LAN: left stick"},
     {AUTO_NONE, 0, 0, AUTO_L | AUTO_R, 64, "LAN: release"},
     {AUTO_NONE, 200, 0, AUTO_DOWN, 6, "LAN menu: down"},
@@ -99,7 +101,10 @@ static void mk8_auto_lan_frame(uint64_t frame) {
     size_t count = common + sizeof auto_host / sizeof *auto_host;
     if (step >= count) return;
     const AutoStep *s = step < common ? &auto_common[step] : &auto_host[step - common];
+    enum Mk8LanFocus focus = mk8_lan_focus;
     int happened = s->wait == AUTO_NONE || (s->wait == AUTO_MENU && mk8_auto_menu) ||
+                   (s->wait == AUTO_PROFILE && (focus == MK8_LAN_MII || focus == MK8_LAN_TOP)) ||
+                   (s->wait == AUTO_TOP && focus == MK8_LAN_TOP) ||
                    (s->wait == AUTO_VLAN && mk8_auto_vlan);
     if (!happened) {
         if (frame - since > s->timeout) {
@@ -109,17 +114,18 @@ static void mk8_auto_lan_frame(uint64_t frame) {
         }
         return;
     }
-    if (s->wait != AUTO_NONE && s->delay) {  // (the delay counts from the event, seen this frame)
+    if (s->wait == AUTO_MENU) {
         static size_t seen = (size_t)-1;
         if (seen != step) { seen = step; since = frame; }
     }
     if (frame - since < s->delay) return;
-    if (s->buttons) {
+    bool skip = s->wait == AUTO_PROFILE && focus == MK8_LAN_TOP;
+    if (s->buttons && !skip) {
         extern uint64_t g_test_buttons, g_test_buttons_until;
         g_test_buttons = s->buttons;
         g_test_buttons_until = frame + s->hold;
     }
-    LOG("[mk8:auto-lan] %s (frame %llu)\n", s->what, (unsigned long long)frame);
+    LOG("[mk8:auto-lan] %s (frame %llu)\n", skip ? "Mii: already selected" : s->what, (unsigned long long)frame);
     busy_until = frame + s->hold;
     since = frame + s->hold;
     if (++step == count) {

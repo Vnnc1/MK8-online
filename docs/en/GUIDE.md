@@ -185,7 +185,7 @@ Return to the game's main menu to disconnect. You can then keep playing locally,
 - **Worldwide** — Select **Online Play** in the game. To set up an account ahead of time, open **Online** in the launcher and choose [Infinity](#infinity-account) or [Rustendo](#rustendo-account).
 - **With Steam friends** — [Create or join a room](#steam-rooms-with-friends) in the launcher. The game uses [LAN Play](#lan-play) for these rooms.
 
-Turn off CTGP Deluxe and any packs set to **Extra courses** before starting the game to play online. This includes packs containing only Battle arenas.
+Disable **Extra courses** packs, including packs with only Battle arenas, before connecting. In 0.9.3 also disable CTGP Deluxe. Development builds can test [CTGP with friends](#private-ctgp-rooms).
 
 Opening **Online** checks how quickly Infinity in São Paulo and Rustendo in Falkenstein respond. The launcher recommends the faster service. A server's distance matters most when joining rooms. During a race, the distance between players matters more.
 
@@ -225,7 +225,7 @@ Your Rustendo friends show up in the game, but joining a friend's room from the 
 
 ## Steam rooms with friends
 
-Each PC needs the same game version (4.0.1) and DLC setting, CTGP and extra courses off, a Mii and a signed-in Steam account. Turn on **Settings → Launcher settings → Steam integration**. Steam displays **Spacewar**, its test app. The launcher looks for a compatible Steam library in installed games.
+For a standard room, each PC needs the same game version (4.0.1) and DLC setting, CTGP and extra courses off, a Mii and a signed-in Steam account. Turn on **Settings → Launcher settings → Steam integration**. Steam displays **Spacewar**, its test app. The launcher looks for a compatible Steam library in installed games.
 
 1. As host, choose **Online → Steam → Create room**, then **Invite** next to a friend under **Steam friends**, or use **Invite through Steam**. The host's game opens and creates the LAN room.
 2. **Friend:** accept the invite in the launcher (**Accept**), in Steam chat, or with **Join** under the friend's room, and choose **one or two local players**. The game opens the LAN room list and joins; with two players, the second one registers and picks a Mii first.
@@ -238,9 +238,9 @@ If automatic entry stops, keep the Steam room connected. At the main menu hold *
 <details>
 <summary><strong>Missing friends, Steam library errors and Spacewar</strong></summary>
 
-**Known limits.** If your friend's launcher is closed, Steam may try to open Spacewar. Open the launcher and use **Join** instead. A full Steam race on two PCs still needs testing. Two-player LAN tests use a separate connection.
+**Known limits.** If your friend's launcher is closed, Steam may try to open Spacewar. Open the launcher and use **Join** instead. The [two-PC Steam test](log/ctgp-dlc.md#private-ctgp-rooms) used a private CTGP room on the same home network. Reconnecting after a disconnect still needs testing.
 
-**Steam DLL:** the launcher tries the configured DLL, the data folder and the executable folder, then searches installed Steam libraries, moving to the next candidate if one cannot initialize the required interfaces. If it still reports a missing `SteamAPI_SteamFriends_v017`, set `MK8_STEAM_DLL` to the full path of a compatible `steam_api64.dll` (`libsteam_api.so` on Linux) and restart the launcher.
+**Steam library.** The Steam client alone may lack the library the launcher needs. The launcher checks the configured path, the data folder, the executable folder and installed Steam games until it finds a compatible library. If none works or you see a missing `SteamAPI_SteamFriends_v017` error, set `MK8_STEAM_DLL` to the full path of a compatible 64-bit `steam_api64.dll` (Windows) or `libsteam_api.so` (Linux) from a trusted installed game. Restart the launcher.
 
 You can play without opening Spacewar. Turn off **Settings → Launcher settings → Steam integration**. If Steam is already connected, restart the launcher. Turn integration back on to use Steam rooms.
 
@@ -263,7 +263,38 @@ CTGP Deluxe 1.1.1 targets MK8 3.0.3. MK8-online adapts its course resources to 4
    - **Replace the DLC's cups** — 48 courses next to the 48 originals; needs the Booster Course Pass.
 3. In **Play → Additional content → CTGP Deluxe**, turn on the switch after the launcher verifies the import. A new import starts disabled. Turn it off to play the original game. With CTGP on, the game uses its own saves, created once as a copy of yours.
 
-When CTGP Deluxe is enabled, **Start game** opens offline and keeps your DLC setting. CTGP's own menus and random button are unavailable. Time Trial staff ghosts are the original course's. MK8-online does not distribute CTGP.
+**Start offline** keeps your DLC setting and allows other RomFS mods. CTGP's own menus and random button are unavailable. Staff ghosts belong to the original courses. Online ghosts require turning off CTGP so custom times stay local. MK8-online does not distribute CTGP.
+
+### Private CTGP rooms
+
+**Experimental, development build only.** Everyone needs a Mii, game 4.0.1 and the same CTGP Deluxe 1.1.1 files. Rebuild the game if your game library predates mixed course voting. Updating only the runtime keeps the old voting code.
+
+In **Play → Additional content**, disable **Extra courses**, import CTGP and enable it. Choose the same layout on every PC.
+
+- **In 16 new cups** adds all 64 CTGP courses on pages three and four. With the Booster Course Pass enabled on every PC, you can vote for any of 160 courses. With it disabled on every PC, you have 112. Pick a CTGP course directly. On page four, choose one of the first four cups. The remaining slots are empty and can show an old DLC notice. **Random** draws from the game's own courses. Everyone loads the winning player's version, even when two courses share a number.
+- **In place of the base game's cups** keeps the original private-room option with 48 CTGP courses. Disable the Booster Course Pass for this layout.
+
+Open **Online → Steam** on both PCs and choose one method.
+
+- **Steam invites.** Sign in to Steam and enable Steam integration. Keep both launchers open. The host selects **Create room** and invites the other players directly. Accept the invitation in the launcher to start the game. The room does not appear in the friends list.
+- **Same network.** Expand **Play on the same network without Steam**. Select **Host LAN room** and share the code privately. Guests paste the code and select **Join**. Once connected, each player selects **Play in room**. If the host doesn't respond, check whether the host's firewall allows the launcher on your local network or try switching hosts.
+
+The launcher checks the entire pack when connecting and again before launch. On slower storage this can take a few minutes. Wait for everyone to join before starting the race.
+
+Other RomFS mods stay off for the session. Progress goes to the CTGP save. Layouts that replace DLC cups remain offline.
+
+**Friends via Rustendo (experimental).** Update the launcher, prepare the game again and use **In 16 new cups** with the same CTGP files and DLC setting on every PC. Choose **Start game → Online Play**, connect to Rustendo and open **Friends**.
+
+1. The host chooses **Create Room**, displays the five-digit room ID with **−** or **+** and shares it privately.
+2. Have the ID ready. Other players choose **Search by Room ID** and enter the five digits, even if the keyboard asks for a name. Clear any previous ID before entering a new one. This worked on our local Rustendo server when **Join** on the friend's card was unavailable.
+3. Join before the vote ends. On Rustendo, the host closes the room when the winning course is decided. If the room is closed, try **Search by Room ID** again with the same ID when the group returns to course selection or the lobby. A spectator who missed the vote may see the original track.
+4. With at least two racers, turn past the DLC page to vote for a CTGP course. If the group or packs do not match at voting time, the game falls back to the original course. Check the course on the loading screen before counting the result.
+
+**Rustendo room check.** The game sets a password automatically when you host with CTGP enabled. Guests only need the five-digit room ID. If you see `2618-0545`, check that everyone has rebuilt the game, selected the same CTGP pack with 16 added cups and matched the host’s DLC setting. The password checks compatibility. Keep the room ID private.
+
+Public races keep the original courses. Other RomFS mods are off for this launch. With CTGP enabled, only Rustendo is available for Online Play. To use Infinity, turn off CTGP and restart the game. Your default service stays the same.
+
+**If someone disconnects**, their kart can still score points, even without CTGP. Check the finishers before recording league standings. If the host exits mid-race, the group may have to create a new room. Until we test the live Rustendo service, use LAN or Steam for scheduled races.
 
 <details>
 <summary><strong>Updating a pack imported before 0.7.1</strong></summary>
@@ -574,7 +605,7 @@ With the updated runtime, the first qualifying gap between frames over 100 ms an
 
 **The game won’t connect**
 
-Check that you updated the game build and turned off CTGP and extra course packs. Try **Online Play** again. If you see **Continue in the launcher**, [choose an account](#connecting-during-play). If it still fails, report the service and, if known, whether the connection was direct or relayed.
+Update the game build and turn off extra course packs. To isolate a connection problem, also try with CTGP off. Try **Online Play** again. If you see **Continue in the launcher**, [choose an account](#connecting-during-play). If it still fails, report the service and, if known, whether the connection was direct or relayed.
 **The game froze or closed unexpectedly**
 
 If the window is still open, leave it open. [Create a report](#reporting-a-problem) before starting another game. If the launcher already saved a crash ZIP, look under **Support**.

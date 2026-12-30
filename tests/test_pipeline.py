@@ -437,7 +437,8 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
         import shutil
         from native import DEFAULT_COMPILER
         hooks = ('mk8_split_race_full_speed', 'mk8_guest_lan_hold_boot', 'mk8_guest_lan_hide_boot_logo',
-                 'mk8_guest_lan_start', 'mk8_infinity_friend_mii', 'mk8_cup_menu_mode',
+                 'mk8_cup_ballot', 'mk8_cup_swap', 'mk8_cup_winner', 'mk8_ballot_picture',
+                 'mk8_guest_lan_start', 'mk8_infinity_friend_mii', 'mk8_ctgp_room_password', 'mk8_cup_menu_mode',
                  'mk8_course_picture_heap', 'mk8_arena_pages', 'mk8_arena_turn', 'mk8_course_menu_heap')
         with tempfile.TemporaryDirectory() as folder:
             stage = Path(folder)
@@ -462,6 +463,13 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             self.assertTrue(pipeline.guest_has_direct_lan(files))
             self.assertTrue(pipeline.guest_has_infinity_friends(files))
             self.assertTrue(pipeline.guest_has_custom_tracks(files))
+            self.assertTrue(pipeline.guest_has_ctgp_votes(files))
+            self.assertTrue(pipeline.guest_has_ctgp_friends(files))
+            old = library([h for h in hooks if h != 'mk8_ctgp_room_password'])
+            self.assertTrue(pipeline.guest_has_ctgp_votes(old))
+            self.assertFalse(pipeline.guest_has_ctgp_friends(old))
+            for name in ('mk8_cup_ballot', 'mk8_cup_swap', 'mk8_cup_winner', 'mk8_ballot_picture'):
+                self.assertFalse(pipeline.guest_has_ctgp_votes(library([h for h in hooks if h != name])))
             self.assertFalse(pipeline.guest_has_custom_tracks(library(hooks[:-1])))
             self.assertFalse(pipeline.guest_has_custom_tracks(library(hooks[:-2] + hooks[-1:])))
             files = library(hooks[1:3])
@@ -546,7 +554,7 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             controller_layout.write_bytes(common_layout.read_bytes())
             (local/'candidate.json').write_text(json.dumps({'executable': pipeline.file_record(exe),
                 'files': {'gamelib': pipeline.file_record(game)}, 'data_root': str(local/'game-data/test'),
-                'custom_tracks_supported': True, 'gameplay_verified': False}))
+                'custom_tracks_supported': True, 'ctgp_votes_supported': True, 'gameplay_verified': False}))
             def dependencies(*args, **kwargs):
                 (output/'vulkan-1.dll').write_bytes(b'verified loader fixture')
             # Archive derivation has separate authored tests; this fixture checks refresh records.
@@ -563,6 +571,8 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             self.assertEqual(candidate['files']['settings-common-layout'], pipeline.file_record(common_layout))
             self.assertFalse(candidate['split_screen_60fps_supported'])
             self.assertFalse(candidate['custom_tracks_supported'])
+            self.assertFalse(candidate['ctgp_votes_supported'])
+            self.assertFalse(candidate['ctgp_friends_supported'])
             self.assertTrue(candidate['bloom_supported'])
             self.assertTrue(candidate['online_entry_supported'])
             self.assertTrue(candidate['incident_capture_supported'])

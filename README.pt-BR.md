@@ -50,7 +50,7 @@ Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicata
 - Use o [launcher com um controle](docs/pt-BR/GUIDE.md#o-launcher-com-um-controle).
 - Atribua os controles no jogo. Use teclado e mouse, Joy-Cons juntos ou separados, Switch Pro, DualSense, controles Xbox, Steam Controller ou outros controles USB compatíveis. No Windows, também é possível parear o Wii U Pro Controller e o Wii Remote Plus.
 - Alterne entre a primeira e a terceira pessoa para cada jogador.
-- Corra nas pistas do CTGP Deluxe na versão 4.0.1. Desative o CTGP para jogar online.
+- Na versão de desenvolvimento, as [salas privadas do CTGP](docs/pt-BR/GUIDE.md#salas-privadas-do-ctgp) permitem votar nas 64 pistas do CTGP Deluxe, nas 48 originais e nas pistas opcionais do Booster Course Pass. Jogadores no Windows e no Ubuntu concluíram corridas juntos pela rede local e por convite da Steam. Em um servidor local do Rustendo, três jogadores no mesmo PC com Windows concluíram uma corrida pelo menu **Amigos**. As salas do CTGP no Rustendo conferem o pacote e a opção de DLC na entrada, fecham quando sai o resultado da votação e reabrem para a próxima votação. Faltam os testes no serviço público do Rustendo. Desative o CTGP para usar o Infinity. O pareamento público mantém a lista original de pistas.
 - Explore o GameBanana e instale mods de RomFS. Escolha **Usar como → Variante** para pilotos e peças compatíveis. A opção original continua disponível, como na escolha da cor do Yoshi.
 
 ## Primeiros passos

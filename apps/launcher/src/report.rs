@@ -457,6 +457,10 @@ fn fill(
             files.push(name);
         }
     }
+    let mut summary = summary;
+    if let Some(session) = summary.get_mut("session").and_then(Value::as_object_mut) {
+        session.remove("room_code");
+    }
     let mut info = json!({
         "reason": reason,
         "created_unix": stamp(),
@@ -685,7 +689,7 @@ mod tests {
             &local,
             Some(&runtime),
             "test",
-            json!({"build":"idle"}),
+            json!({"build":"idle","session":{"room_code":"MK8P-private","connected":true}}),
             None,
             true,
         )
@@ -707,6 +711,15 @@ mod tests {
             .unwrap();
         let names = String::from_utf8_lossy(&listing.stdout);
         assert!(names.contains("report.json") && names.contains("game.log"));
+        let report = crate::archive_command()
+            .unwrap()
+            .arg("-xOf")
+            .arg(&zip)
+            .arg("report.json")
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&report.stdout).unwrap();
+        assert_eq!(report["launcher"]["session"], json!({"connected":true}));
         assert!(names.contains("vulkan-check.log"));
         assert!(names.contains("launch.log"));
         assert!(names.contains("ctgp.log"));

@@ -57,6 +57,7 @@ class OnlineServerTests(unittest.TestCase):
             time.sleep(0.05)
         self.url = json.loads((folder / "launcher.json").read_text())["url"]
         page = self.browser.new_page(locale="en-US")
+        page.add_init_script("navigator.getGamepads = () => []")
         self.addCleanup(page.close)
         page.goto(self.url)
         return page

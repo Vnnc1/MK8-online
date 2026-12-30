@@ -1,5 +1,5 @@
 // Draw on the presentation layer so this passive hint also works between race scenes.
-static void mk8_draw_race_settings_tip(ImVec2 display, float scale, const char *text, float alpha) {
+static void mk8_draw_race_settings_tip(ImVec2 display, float scale, const char *text, float alpha, bool dialog) {
     if (alpha <= 0 || display.x <= 0 || display.y <= 0) return;
     ImDrawList *draw = ImGui::GetBackgroundDrawList();
     ImFont *font = ImGui::GetFont();
@@ -11,7 +11,8 @@ static void mk8_draw_race_settings_tip(ImVec2 display, float scale, const char *
     ImVec2 label = font->CalcTextSizeA(font_size, FLT_MAX, wrap, text);
     const float width = fminf(max_width, ceilf(label.x + stroke) + 2 * pad_x);
     const float left = floorf((display.x - width) / 2), right = left + width;
-    const float bottom = floorf(display.y * (5.f / 6.f)), top = bottom - label.y - 2 * pad_y;
+    // Leave the native communication dialog's OK button unobstructed.
+    const float bottom = floorf(display.y * (dialog ? .6f : 5.f / 6.f)), top = bottom - label.y - 2 * pad_y;
     auto color = [alpha](int r, int g, int b, float opacity) {
         return IM_COL32(r, g, b, (int)(alpha * opacity + 0.5f));
     };

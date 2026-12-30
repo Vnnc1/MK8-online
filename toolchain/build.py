@@ -469,6 +469,17 @@ def guest_has_custom_tracks(files):
     return required <= (guest_host_imports(files) or set())
 
 
+def guest_has_ctgp_votes(files):
+    # --runtime-only may still be linked to a guest that sends only a course ID.
+    required = {b'mk8_cup_ballot', b'mk8_cup_swap', b'mk8_cup_winner', b'mk8_ballot_picture'}
+    return required <= (guest_host_imports(files) or set())
+
+
+def guest_has_ctgp_friends(files):
+    # A host-only update cannot add the password to an older guest's Friends requests.
+    return b'mk8_ctgp_room_password' in (guest_host_imports(files) or ())
+
+
 def prepare_variant_codec(files, output):
     # The same verified file is the launcher's capability check. An old guest stays stock
     # on --finish and runtime-only updates, even if its new host exports the callback.
@@ -577,6 +588,8 @@ def finish(config, local, executable=None):
                  'split_screen_60fps_supported': guest_has_split_screen_hook(files),
                  'pack_supported': True,  # runtime/mk8/support/romfs_overlay.c: MK8_ROMFS_OVERLAY
                  'cups_supported': True, 'custom_tracks_supported': guest_has_custom_tracks(files),
+                 'ctgp_votes_supported': guest_has_ctgp_votes(files),
+                 'ctgp_friends_supported': guest_has_ctgp_friends(files),
                  'temporal_upscaling_supported': True,
                  'romfs_long_paths_supported': True, 'infinity_supported': guest_has_infinity_friends(files),
                  'online_entry_supported': True, 'live_settings_supported': True,
@@ -651,6 +664,8 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
     candidate['direct_lan_guest_supported'] = guest_has_direct_lan(candidate['files'])
     candidate['cups_supported'] = candidate.get('cups_supported', False)  # (the game library's, kept as it was)
     candidate['custom_tracks_supported'] = guest_has_custom_tracks(candidate['files'])
+    candidate['ctgp_votes_supported'] = guest_has_ctgp_votes(candidate['files'])
+    candidate['ctgp_friends_supported'] = guest_has_ctgp_friends(candidate['files'])
     atomic_json(local/'candidate.json', candidate)
 
 

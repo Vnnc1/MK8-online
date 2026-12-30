@@ -38,6 +38,10 @@ O [navegador de mods do OpenSmash](https://github.com/OpenSmash-Ultimate/OpenSma
 
 O launcher usa as marcas fornecidas da Steam e do Infinity para identificar seus seletores da página Online. A marca do Rustendo foi fornecida pelo mantenedor para o seu seletor.
 
+## Servidor local do Rustendo
+
+Os [testes de salas privadas do CTGP](log/ctgp-dlc.md#salas-privadas-do-ctgp) usaram o [servidor do Rustendo](https://github.com/RustendoNetwork/Backend/tree/03a72bc92b723cea47addf8d6e287abf20f1c31d) em uma máquina local. O servidor não acompanha o launcher.
+
 ## Online pelo Infinity
 
 O online pelo Infinity foi escrito por anarqz para o [InfinityMP](https://github.com/InfinityMP): a conta, as vagas, os amigos e as salas no launcher (`apps/launcher/src/infinity/`), o backend de rede e o menu do Infinity no runtime (`runtime/mk8/net/infinity.h`, `runtime/mk8/net/infinity_friends.h`, `runtime/mk8/support/infinity_race.h`, `runtime/mk8/ui/menu_infinity.h`) e sua etapa de build (`toolchain/infinity.py`). Ele é distribuído aqui sob a GPL-3.0-or-later do projeto. O servidor de jogo é o [DeluxeKartMP](https://github.com/InfinityMP/DeluxeKartMP), construído sobre o [NobodyPlaysLonelyNow](https://github.com/InfinityMP/NobodyPlaysLonelyNow).

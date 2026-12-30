@@ -213,7 +213,10 @@ pub fn join_with_ticket(ticket: &RoomTicket, identity: &str) -> Result<crate::Ga
             }
         }
     }
-    Err("Sem resposta do anfitrião pelo código da sala. Confira a conexão ou tente via Steam / Relay.".into())
+    Err(
+        "O anfitrião não respondeu. Confira a rede ou peça ao outro jogador para criar a sala."
+            .into(),
+    )
 }
 
 #[cfg(test)]

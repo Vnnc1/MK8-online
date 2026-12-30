@@ -27,14 +27,16 @@ ImFont *GetFont() {
     return atlas.Fonts[0];
 }
 unsigned opacity(ImU32 color) { return color>>IM_COL32_A_SHIFT; }
-void check_tip(const char *message,float alpha,ImVec2 display,float scale,bool wraps) {
+void check_tip(const char *message,float alpha,ImVec2 display,float scale,bool wraps,bool dialog=false) {
     const auto &tiles=tip.tiles;
     const auto &labels=tip.labels;
     if(!alpha && tiles.empty()) { CHECK(labels.empty()); return; }
     CHECK(tiles.size()>3);
     const Tile &left=tiles[0], &middle=tiles[1], &right=tiles[2];
     CHECK(left.a.x>=0 && right.b.x<=display.x && left.a.y>=0);
-    CHECK(std::fabs(left.a.x+right.b.x-display.x)<=2 && std::fabs(left.b.y-display.y*5/6)<=1);
+    CHECK(std::fabs(left.a.x+right.b.x-display.x)<=2);
+    if(dialog) CHECK(left.a.y>display.y*.46f && left.b.y<display.y*.68f);
+    else CHECK(std::fabs(left.b.y-display.y*5/6)<=1);
     CHECK(left.b.x==middle.a.x && middle.b.x==right.a.x);
     CHECK(!opacity(left.tl) && !opacity(right.tr));
     CHECK(opacity(left.tr)==opacity(middle.tl) && opacity(middle.tr)==opacity(right.tl));

@@ -396,13 +396,14 @@ fn spawn_game(
     } else {
         ctgp::launch_overlay(local, install)?
     };
-    // Online, the added cups stay off: each machine would decide alone which races are a CTGP cup's (the game sends
-    // course IDs, which the added cups borrow), so all play the game's cups and courses with the pack's files.
-    let cups = match (tracks, &network) {
-        (Some(tracks), None) => tracks.cups_extra.clone(),
-        (_, Some(_)) => String::new(),
-        (None, None) => ctgp::launch_cups(local, install)?,
+    let cups = match tracks {
+        Some(tracks) => tracks.cups_extra.clone(),
+        None => ctgp::launch_cups(local, install)?,
     };
+    let ctgp_votes = network.is_some() && !cups.is_empty();
+    if ctgp_votes && (tracks.is_some() || !install.ctgp_votes_supported) {
+        return Err(ctgp::PRIVATE_ROOM_REQUIRED.into());
+    }
     let writable = probe.unwrap_or(local);
     let saves = writable.join("user-no-mii");
     save_import::recover(writable, save_import::Target::Regular)?;
@@ -447,6 +448,7 @@ fn spawn_game(
             pack.as_deref().unwrap_or_else(|| Path::new("")),
         )
         .env("MK8_CUPS_EXTRA", &cups)
+        .env("MK8_CTGP_VOTE", if ctgp_votes { "1" } else { "0" })
         .arg(install.data_root.join("extracted"))
         .stdin(Stdio::null())
         .stdout(Stdio::from(log.try_clone().map_err(|e| e.to_string())?))
@@ -639,6 +641,8 @@ mod tests {
             pack_supported: false,
             cups_supported: false,
             custom_tracks_supported: false,
+            ctgp_votes_supported: false,
+            ctgp_friends_supported: false,
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
             infinity_supported: false,

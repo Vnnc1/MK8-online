@@ -50,7 +50,7 @@ Si ves varias carpetas en `game-data`, deja que el launcher compruebe si hay dup
 - Usa el [launcher con un mando](docs/es/GUIDE.md#el-launcher-con-un-mando).
 - Asigna los mandos en el juego. Usa teclado y ratón, Joy-Con juntos o por separado, mandos Pro de Nintendo Switch, DualSense, mandos de Xbox, Steam Controller u otros mandos USB compatibles. En Windows también puedes emparejar el mando Pro de Wii U y el Wii Remote Plus.
 - Alterna entre la vista en primera y en tercera persona para cada jugador.
-- Corre en los circuitos de CTGP Deluxe en la versión 4.0.1. Desactiva CTGP para jugar en línea.
+- En la versión en desarrollo, las [salas privadas de CTGP](docs/es/GUIDE.md#salas-privadas-de-ctgp) permiten votar por las 64 pistas de CTGP Deluxe, las 48 originales y las pistas opcionales del Booster Course Pass. Jugadores en Windows y Ubuntu completaron carreras juntos tanto en red local como por invitación de Steam. En un servidor local de Rustendo, tres jugadores en el mismo equipo con Windows completaron una carrera desde **Amigos**. Las salas de CTGP en Rustendo comprueban el paquete y la configuración del DLC al entrar, se cierran al decidirse la pista y se vuelven a abrir para la siguiente votación. Faltan las pruebas en el servicio público de Rustendo. Desactiva CTGP para usar Infinity. El emparejamiento público conserva la lista original de circuitos.
 - Explora GameBanana e instala mods de RomFS. Para los pilotos y las piezas compatibles, elige **Usar como → Variante**. Podrás seguir eligiendo el original, igual que al escoger el color de Yoshi.
 
 ## Primeros pasos

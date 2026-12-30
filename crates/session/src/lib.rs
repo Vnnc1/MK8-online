@@ -329,10 +329,14 @@ impl Host {
         if !self.address.ip().is_unspecified() {
             return Some(self.address);
         }
+        Self::lan_endpoint(self.address.port())
+    }
+
+    pub fn lan_endpoint(port: u16) -> Option<SocketAddr> {
         let route = UdpSocket::bind("0.0.0.0:0").ok()?;
         route.connect("192.0.2.1:9").ok()?;
         let ip = route.local_addr().ok()?.ip();
-        Some(SocketAddr::new(ip, self.address.port()))
+        Some(SocketAddr::new(ip, port))
     }
 
     pub fn invite(&self, advertised: SocketAddr) -> Result<Invite> {

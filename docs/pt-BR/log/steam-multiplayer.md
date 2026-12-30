@@ -23,9 +23,9 @@ O launcher e o runtime trocam um pedido e uma resposta numerados em uma pasta pr
 - Com atraso de 3,8 segundos no servidor local, quem já tinha conta conectada viu a tela de conexão do jogo. Quando era preciso escolher uma conta, apareceu **Continue no launcher**. Somente o número do pedido atual pode acionar esse aviso. Após dez segundos de espera automática, o jogo mostra como cancelar com **B**. O aviso e a resposta final ficam em arquivos separados para que a leitura do aviso no Windows não bloqueie a resposta.
 - No Windows, manter o tíquete antigo do Infinity aberto por 25 ms na volta à fila reproduziu uma desconexão. Em caso de conflito de compartilhamento ou bloqueio do arquivo, o launcher faz até dez novas tentativas com intervalo de 10 ms. Outros erros continuam interrompendo a renovação.
 - Na prévia atualizada para Windows em `ecd6227d`, o jogador relatou que se reconectou ao modo Mundial do Infinity após uma desconexão por inatividade, viu os Miis no globo de votação e voltou a correr.
-- Ainda faltam uma corrida no Rustendo público e uma corrida Steam completa entre dois PCs. Os testes automáticos não incluíram comparação com o console nem qualificação de áudio.
+- Windows e Ubuntu concluíram uma [corrida privada do CTGP pela Steam](ctgp-dlc.md#salas-privadas-do-ctgp) na mesma rede doméstica. Ainda faltam testes de corrida no Rustendo público, pela Steam sem o CTGP e de reconexão à mesma sala. Os testes automáticos não incluíram comparação com o console nem qualificação de áudio.
 
-O launcher e o jogo precisam ser compatíveis com a conexão durante a partida. Se você preparou o jogo com uma versão antiga, refaça a preparação antes de usar o novo fluxo. O início direto com `--play`, o CTGP e as salas conectadas mantêm seus fluxos próprios. As verificações da CI no Windows usam serviços locais e perfis isolados.
+O launcher e o jogo precisam ser compatíveis com a conexão durante a partida. Se você preparou o jogo com uma versão antiga, refaça a preparação antes de usar o novo fluxo. O início direto com `--play` e as salas conectadas mantêm seus fluxos próprios. O [CTGP em copas novas](ctgp-dlc.md#salas-privadas-do-ctgp) só solicita a conexão em Jogar on-line. No Contra o Relógio da versão 4.0.1, a página 56 encerra uma sessão de rede e preserva o modo selecionado na página 54. Ao escolher fantasmas online na página 57 e chegar à página 7 com o CTGP ativo, o jogo exibe o aviso de recordes locais sem solicitar uma vaga. Após voltar ao menu principal, Jogar on-line ainda abre a escolha de serviço. As verificações da CI no Windows usam serviços locais e perfis isolados.
 
 ## Sugestão de servidor depois da mudança do servidor do Infinity — 27/12/2026
 
@@ -194,11 +194,9 @@ Essas APIs continuam no servidor (`scripts/test-multiplayer.py` e os testes usam
 
 **Entrada automática dentro do jogo (experimental):** `runtime/mk8/net/auto_lan.inc`, aplicado por `toolchain/auto_lan.py`.
 
-- Liga com `MK8_AUTO_LAN=host|guest`, que o launcher define só para salas Steam (`game_session::Request.auto_lan`), ou com `1` (o slot 0 hospeda).
-- Aperta os botões pela entrada do próprio jogo (`g_test_buttons`, somada à do jogador). Espera **marcos observados**, e não quadros fixos:
-  - o vídeo do menu (`MovieMenu.mp4`) abrir;
-  - a rede virtual (`vlan`) subir, o que mostra que o jogo entrou no Lobby LAN.
-- Sequência: título → menu → L+R+analógico → Lobby.
+- O launcher define `MK8_AUTO_LAN=host|guest` na entrada automática. Com `1`, o slot 0 hospeda.
+- No 4.0.1, o anfitrião espera `MovieMenu.mp4` e confirma a tela de título. Um save novo abre a seleção de Mii (página 59). Com o Mii salvo, o jogo pode ir direto ao menu principal (página 33), onde um A extra abre o modo de um jogador. Isso ocorreu no Windows e no Ubuntu em salas privadas do CTGP.
+- O anfitrião só confirma a seleção de Mii registrada e ativa e espera o menu principal antes de apertar L+R e clicar no analógico. Se uma das telas não for reconhecida em 900 quadros, o jogador retoma o controle. A entrada no lobby da LAN continua exigindo que a rede virtual (`vlan`) esteja ativa.
 - **Anfitrião:** aperta **Create Room** e transmite pela `vlan`, uma vez por segundo, um aviso numa porta que o jogo não usa (47999). O `vlan.c` consome esse aviso e nunca o entrega ao jogo.
 - **Convidado:** só desce até a sala e aperta A **depois de receber o aviso**. Sem ele, nunca aperta A (numa lista vazia, A criaria uma sala).
 - Qualquer espera esgotada encerra a sequência e o jogador continua à mão. Personagem e regras ficam com o jogador.

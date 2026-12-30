@@ -595,9 +595,13 @@ bool settings_ahead_fast''')
     text = replace(text, 'void menu_toggle(void) { set_open(!g_open.load()); }',
                    'void menu_toggle(void) { if (!g_open.load() && (mk8_block_shared_settings() || mk8_settings_page_toggle())) return; set_open(!g_open.load()); }')
     marker = 'static double notice_until;'
-    text = replace(text, marker, 'static Uint64 notice_started;\nstatic bool notice_fades;\n' + marker)
+    text = replace(text, marker, 'static Uint64 notice_started;\nstatic bool notice_fades, notice_dialog;\n' + marker)
+    marker = 'extern "C" void menu_notice(const char *text, double seconds) {'
+    text = replace(text, marker, '''extern "C" void mk8_notice_at(const char *text, double seconds, bool dialog);
+extern "C" void menu_notice(const char *text, double seconds) { mk8_notice_at(text, seconds, false); }
+extern "C" void mk8_notice_at(const char *text, double seconds, bool dialog) {''')
     marker = '    notice_until = SDL_GetTicks() / 1000.0 + seconds;'
-    text = replace(text, marker, '    notice_fades = false;\n' + marker)
+    text = replace(text, marker, '    notice_fades = false;\n    notice_dialog = dialog;\n' + marker)
     marker = 'static bool notice_active(void) { return SDL_GetTicks() / 1000.0 < notice_until; }'
     text = replace(text, marker, (ROOT / 'runtime/mk8/ui/race_settings_notice.inc').read_text(encoding='utf-8') +
                    '\nstatic bool notice_active(void) {\n'
@@ -607,12 +611,13 @@ bool settings_ahead_fast''')
     text = replace(text, marker, '''        bool claim=mk8_lan_claim_pending.load() && SDL_GetTicks()/1000.0 >= notice_until;
         snprintf(t, sizeof t, "%s", claim ? mk8_menu_label(mk8_menu_language(),mk8_lan_claim_hint) : notice_text);
         bool fading=claim || notice_fades;
+        bool dialog=!fading && notice_dialog;
         float alpha=!claim && fading ? mk8_race_notice_alpha(SDL_GetTicks()-notice_started) : 1.f;''')
     marker = '#ifdef __APPLE__\nvoid menu_render('
     text = replace(text, marker, (ROOT / 'runtime/mk8/ui/race_settings_tip.inc').read_text(encoding='utf-8') + '\n' + marker)
     start = text.index('        float w = fminf(io.DisplaySize.x * 0.8f, 1100 * scale);', text.index('    if (!open && notice_active()) {'))
     end = text.index('        ImGui::End();', start) + len('        ImGui::End();')
-    text = text[:start] + '        mk8_draw_race_settings_tip(io.DisplaySize, scale, t, alpha);' + text[end:]
+    text = text[:start] + '        mk8_draw_race_settings_tip(io.DisplaySize, scale, t, alpha, dialog);' + text[end:]
     marker = 'bool menu_handle_event(const SDL_Event *e) {'
     text = replace(text, marker, 'extern "C" bool mk8_controller_pointer_event(const SDL_Event *);\n'
                    'extern "C" bool mk8_controller_layout_active(void);\n'

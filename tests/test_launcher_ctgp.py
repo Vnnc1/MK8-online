@@ -40,6 +40,7 @@ class LauncherCtgpTests(unittest.TestCase):
 
     def page(self, locale="pt-BR"):
         page = self.browser.new_page(locale=locale)
+        page.add_init_script("navigator.getGamepads = () => []")
         self.addCleanup(page.close)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))

@@ -197,7 +197,11 @@ int main(void) {
     assert(!mk8_infinity_name() && !net_resolve("nncs1-%.n.n.srv.nintendo.net", &ip));
     assert(!mk8_online_connect("203.0.113.5:443bad", "invalid", "", true));
     assert(!mk8_online_connect("203.0.113.5:443", "", "203.0.113.9", false));
+    SET("MK8_CTGP_FRIENDS", "pack");
+    assert(!mk8_online_connect("203.0.113.5:44300", "play.example.net", "", false));
+    assert(!net_real_sockets());
     assert(mk8_online_connect("203.0.113.5:443", "", "203.0.113.9", true));
+    SET("MK8_CTGP_FRIENDS", "");
     assert(mk8_online_rustendo() && !mk8_infinity_name() && net_tls_trust() == NET_TRUST_LOCAL_CA);
     assert(!mk8_online_infinity());
     assert(net_resolve("nncs2-%.n.n.srv.nintendo.net", &ip) && ip == 0xCB007109u);
@@ -336,6 +340,24 @@ class InfinityRuntimeTests(unittest.TestCase):
             with patch.object(infinity, 'FRIEND_LIST_SHA256', digest):
                 text = infinity.patch_guest(unit, Path(tmp)/'out', unit).read_text(encoding='utf-8')
         self.assertEqual(text.count('mk8_infinity_friend_mii(friend_mii)'), 1)
+
+    def test_room_password_only_wraps_the_verified_request_writers(self):
+        import infinity
+        with tempfile.TemporaryDirectory() as tmp:
+            unit = Path(tmp)/'main'/infinity.ROOM_UNIT
+            unit.parent.mkdir()
+            calls = 'f_7000b0a6bc(c);\nf_7000b0ab10(c);\n'
+            unit.write_text(calls, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'verified'):
+                infinity.patch_guest(unit, Path(tmp), unit)
+            with patch.object(infinity, 'ROOM_SHA256', hashlib.sha256(unit.read_bytes()).hexdigest()):
+                text = infinity.patch_guest(unit, Path(tmp), unit).read_text(encoding='utf-8')
+                for create, call in zip((1, 0), calls.splitlines()):
+                    self.assertIn(f'if (mk8_ctgp_room_password(c->x[1], {create})) {call} else ST8(c->x[0] + 8, 1);', text)
+                other = Path(tmp)/'edited.c'
+                other.write_text(calls + calls, encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'writer changed'):
+                    infinity.patch_guest(other, Path(tmp), unit)
 
     def run_harness(self, source, *units, entry=False):
         from host import DEPS

@@ -24,6 +24,7 @@ use std::{
 
 const LOBBY_CREATED_CALLBACK: c_int = 513;
 const LOBBY_ENTER_CALLBACK: c_int = 504;
+const ELOBBY_TYPE_PRIVATE: c_int = 0;
 const ELOBBY_TYPE_FRIENDS_ONLY: c_int = 1;
 const EP2P_SEND_UNRELIABLE_NO_DELAY: c_int = 1;
 const EP2P_SEND_RELIABLE: c_int = 2;
@@ -1258,7 +1259,12 @@ impl SteamRoom {
         if mm.is_null() {
             return Err("ISteamMatchmaking indisponível.".into());
         }
-        let call = unsafe { (api.create_lobby)(mm, ELOBBY_TYPE_FRIENDS_ONLY, 12) };
+        let visibility = if pack.is_empty() {
+            ELOBBY_TYPE_FRIENDS_ONLY
+        } else {
+            ELOBBY_TYPE_PRIVATE
+        };
+        let call = unsafe { (api.create_lobby)(mm, visibility, 12) };
         let LobbyCreated { result, lobby_id } = api.wait_call(call, LOBBY_CREATED_CALLBACK)?;
         if result != 1 || lobby_id == 0 {
             return Err(format!(
@@ -1278,14 +1284,17 @@ impl SteamRoom {
         let key_pack = CString::new(PACK_KEY).unwrap();
         let val_pack = CString::new(if pack.is_empty() { "0" } else { pack })
             .map_err(|_| "Identidade do CTGP inválida.")?;
-        unsafe {
-            (api.set_lobby_data)(mm, lobby_id, key_code.as_ptr(), val_code.as_ptr());
-            (api.set_lobby_data)(mm, lobby_id, key_id.as_ptr(), val_id.as_ptr());
-            (api.set_lobby_data)(mm, lobby_id, key_dlc.as_ptr(), val_dlc.as_ptr());
-            (api.set_lobby_data)(mm, lobby_id, key_pack.as_ptr(), val_pack.as_ptr());
+        let published = unsafe {
+            (api.set_lobby_data)(mm, lobby_id, key_code.as_ptr(), val_code.as_ptr())
+                && (api.set_lobby_data)(mm, lobby_id, key_id.as_ptr(), val_id.as_ptr())
+                && (api.set_lobby_data)(mm, lobby_id, key_dlc.as_ptr(), val_dlc.as_ptr())
+                && (api.set_lobby_data)(mm, lobby_id, key_pack.as_ptr(), val_pack.as_ptr())
+        };
+        if !published {
+            return Err("Não foi possível configurar a sala Steam.".into());
         }
         let friends = unsafe { (api.steam_friends)() };
-        if !friends.is_null() {
+        if pack.is_empty() && !friends.is_null() {
             let k_connect = CString::new("connect").unwrap();
             let v_connect = CString::new(format!("+connect_lobby {}", lobby_id)).unwrap();
             let k_status = CString::new("status").unwrap();
@@ -1456,11 +1465,11 @@ impl SteamRoom {
                     .into_owned())
             };
             let host_identity = metadata(c"mk8_identity")?;
+            check_pack(Some(&metadata(c"mk8_ctgp")?), pack)?;
             if host_identity != identity {
                 return Err("Instalação incompatível com a sala Steam.".into());
             }
             check_dlc(Some(&metadata(c"mk8_dlc")?), dlc)?;
-            check_pack(Some(&metadata(c"mk8_ctgp")?), pack)?;
             let code = match supplied {
                 Some(code) => code,
                 None => SteamCode::decode(&metadata(c"mk8_code")?)?,
@@ -2010,7 +2019,14 @@ mod tests {
 
     #[test]
     fn steam_handshake_rejects_different_game_identities() {
+        let game = format!("mk8-lan-v1:{}", vec!["a".repeat(64); 4].join(":"));
+        let ctgp = format!("{game}:ctgp:{}", "b".repeat(64));
+        let other = format!("{game}:ctgp:{}", "c".repeat(64));
         for (host_id, guest_id, allowed) in [
+            (ctgp.as_str(), ctgp.as_str(), true),
+            (&ctgp, &other, false),
+            (&ctgp, &game, false),
+            (&game, &ctgp, false),
             ("fixture-a", "fixture-a", true),
             ("fixture-b", "fixture-b", true),
             ("fixture-a", "fixture-b", false),

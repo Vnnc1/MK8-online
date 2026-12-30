@@ -10,6 +10,7 @@ static uint32_t infinity_race_course(void) {
 }
 
 extern bool mk8_online_infinity(void);
+extern bool mk8_ctgp_friends_race(void);
 static void infinity_race_report(bool racing) {
     static uint64_t next;
     static uint32_t last;
@@ -20,7 +21,8 @@ static void infinity_race_report(bool racing) {
     if(!mk8_online_infinity()) { last=0; return; }
     const char *path=getenv("RECOMP_INFINITY_RACE");
     if(!path || !*path) return;
-    uint32_t course=racing ? infinity_race_course() : 0;
+    // Infinity only accepts original IDs. Do not advertise the borrowed course.
+    uint32_t course=racing && !mk8_ctgp_friends_race() ? infinity_race_course() : 0;
     if(course==last) return;
     FILE *f=fopen(path,"w");
     if(!f) return;

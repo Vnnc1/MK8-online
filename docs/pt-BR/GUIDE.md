@@ -185,7 +185,7 @@ Volte ao menu principal do jogo para se desconectar. Você pode continuar jogand
 - **Mundial** — Escolha **Jogar on-line** no jogo. Para preparar a conta com antecedência, abra **Online** no launcher e escolha [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo).
 - **Com amigos da Steam** — [Crie uma sala ou entre em uma](#salas-steam-com-amigos) pelo launcher. O jogo usa [LAN Play](#lan-play) para essas salas.
 
-Para jogar online, desative o CTGP Deluxe e os pacotes configurados como **Pistas extras** antes de iniciar o jogo. Isso inclui os pacotes que só adicionam arenas de batalha.
+Desative os pacotes de **Pistas extras** antes de conectar, inclusive os que só acrescentam arenas de batalha. Na versão 0.9.3, desative também o CTGP Deluxe. A versão de desenvolvimento permite testar o [CTGP com amigos](#salas-privadas-do-ctgp).
 
 Ao abrir **Online**, o launcher mede quanto tempo o Infinity em São Paulo e o Rustendo em Falkenstein levam para responder e recomenda o serviço mais rápido. A distância até o servidor pesa mais na entrada em salas. Durante a corrida, a distância entre os jogadores importa mais.
 
@@ -225,7 +225,7 @@ Seus amigos do Rustendo aparecem no jogo, mas entrar na sala de um amigo pela li
 
 ## Salas Steam com amigos
 
-Em cada PC, use a mesma versão do jogo (4.0.1) e configuração de DLC, com o CTGP e as pistas extras desativados, um Mii e uma conta conectada à Steam. Ative **Configurações → Configurações do launcher → Integração com a Steam**. A Steam exibe **Spacewar**, o aplicativo de teste dela. O launcher procura uma biblioteca compatível nos jogos instalados.
+Para uma sala comum, use em cada PC a mesma versão do jogo (4.0.1) e configuração de DLC, com o CTGP e as pistas extras desativados, um Mii e uma conta conectada à Steam. Ative **Configurações → Configurações do launcher → Integração com a Steam**. A Steam exibe **Spacewar**, o aplicativo de teste dela. O launcher procura uma biblioteca compatível nos jogos instalados.
 
 1. Como anfitrião, escolha **Online → Steam → Criar sala**, depois **Convidar** ao lado do amigo em **Amigos da Steam**, ou use **Convidar pela Steam**. O jogo do anfitrião abre e cria a sala LAN.
 2. **Amigo:** aceite o convite no launcher (**Aceitar**), no chat da Steam ou com **Entrar** na sala do amigo e escolha **um ou dois jogadores locais**. O jogo abre a lista de salas LAN e entra; com dois jogadores, o segundo se registra e escolhe o Mii antes.
@@ -238,9 +238,9 @@ Se a entrada automática parar, mantenha a sala da Steam conectada. No menu prin
 <details>
 <summary><strong>Amigos ausentes, erros de biblioteca da Steam e Spacewar</strong></summary>
 
-**Limites conhecidos.** Se o launcher do seu amigo estiver fechado, a Steam pode tentar abrir o Spacewar. Abra o launcher e escolha **Entrar**. Ainda falta testar uma corrida completa pela Steam entre dois PCs. Os testes de LAN com dois jogadores usam outra conexão.
+**Limites conhecidos.** Se o launcher do seu amigo estiver fechado, a Steam pode tentar abrir o Spacewar. Abra o launcher e escolha **Entrar**. O [teste da Steam entre dois PCs](log/ctgp-dlc.md#salas-privadas-do-ctgp) usou uma sala privada do CTGP na mesma rede doméstica. Ainda falta testar a reconexão após uma queda.
 
-**DLL Steam:** o launcher tenta a DLL configurada, a pasta de dados e a pasta do executável e depois procura nas bibliotecas Steam instaladas, passando à próxima candidata se uma não inicializar as interfaces necessárias. Se ainda faltar `SteamAPI_SteamFriends_v017`, aponte `MK8_STEAM_DLL` para o caminho completo de uma `steam_api64.dll` compatível (`libsteam_api.so` no Linux) e reabra o launcher.
+**Biblioteca da Steam.** O cliente da Steam por si só pode não incluir a biblioteca necessária. O launcher procura no caminho configurado, na pasta de dados, na pasta do executável e nos jogos instalados pela Steam até encontrar uma biblioteca compatível. Se nenhuma funcionar ou aparecer um erro de ausência de `SteamAPI_SteamFriends_v017`, defina `MK8_STEAM_DLL` com o caminho completo de uma biblioteca compatível de 64 bits de um jogo instalado de confiança. Use `steam_api64.dll` no Windows ou `libsteam_api.so` no Linux. Reabra o launcher.
 
 Você pode jogar sem abrir o Spacewar. Desative **Configurações → Configurações do launcher → Integração com a Steam**. Se a Steam já estiver conectada, reinicie o launcher. Para usar as salas Steam, ative a integração de novo.
 
@@ -263,7 +263,38 @@ O CTGP Deluxe 1.1.1 foi feito para o MK8 3.0.3. O MK8-online adapta seus recurso
    - **No lugar das copas do DLC** — 48 pistas ao lado das 48 originais; requer o Booster Course Pass.
 3. Em **Jogar → Conteúdo adicional → CTGP Deluxe**, ligue o interruptor depois que o launcher verificar a importação. Uma nova importação começa desativada. Desligue o interruptor para jogar o jogo original. Com o CTGP ligado, o jogo usa saves próprios, criados uma vez como cópia dos seus.
 
-Com o CTGP Deluxe ativado, **Iniciar jogo** abre offline e mantém a configuração da DLC. Os menus próprios e o botão aleatório do CTGP não estão disponíveis. Os fantasmas de staff são os da pista original. O MK8-online não distribui o CTGP.
+**Iniciar offline** mantém a configuração do DLC e permite usar outros mods de RomFS. Os menus próprios e o botão aleatório do CTGP não estão disponíveis. Os fantasmas de staff são os da pista original. Os tempos das pistas modificadas ficam neste dispositivo. Desative o CTGP para usar fantasmas online. O MK8-online não distribui o CTGP.
+
+### Salas privadas do CTGP
+
+**Experimental, apenas na versão de desenvolvimento.** Todos precisam de um Mii, do jogo 4.0.1 e dos mesmos arquivos do CTGP Deluxe 1.1.1. Recompile o jogo se a biblioteca for anterior à votação de pistas de origens diferentes. Atualizar apenas o runtime mantém o código de votação antigo.
+
+Em **Jogar → Conteúdo adicional**, desative as **Pistas extras**, importe o CTGP e ative-o. Escolha a mesma disposição em todos os PCs.
+
+- **Em 16 copas novas** acrescenta as 64 pistas do CTGP na terceira e na quarta páginas. Com o Booster Course Pass ativado em todos os PCs, é possível votar em qualquer uma das 160 pistas. Com ele desativado em todos os PCs, são 112. Escolha a pista do CTGP diretamente. Na quarta página, use uma das quatro primeiras copas. As outras posições estão vazias e podem exibir um aviso antigo de DLC. A opção **Aleatória** sorteia uma das pistas do próprio jogo. Todos carregam a versão escolhida pelo jogador sorteado, mesmo quando duas pistas usam o mesmo número.
+- **No lugar das copas do jogo base** mantém a opção original da sala privada com 48 pistas do CTGP. Desative o Booster Course Pass nessa disposição.
+
+Abra **Online → Steam** nos dois PCs e escolha uma opção.
+
+- **Convite pela Steam.** Entre na Steam e ative a integração. Deixe o launcher aberto nos dois PCs. O anfitrião escolhe **Criar sala** e convida os demais jogadores diretamente. Aceite o convite no launcher para iniciar o jogo. A sala não aparece na lista de amigos.
+- **Mesma rede.** Abra **Jogar na rede local sem a Steam**. Selecione **Criar sala local** e envie o código em particular. Os convidados colam o código e escolhem **Entrar**. Depois da conexão, cada um escolhe **Jogar na sala**. Se o anfitrião não responder, confira se o firewall dele permite o launcher na rede local ou tente trocar de anfitrião.
+
+O launcher confere o pacote inteiro ao conectar e novamente antes de abrir o jogo. Em discos mais lentos, isso pode levar alguns minutos. Espere todos entrarem na sala antes de iniciar a corrida.
+
+Os demais mods de RomFS ficam desativados durante a sessão. O progresso fica no save do CTGP. As disposições que substituem as copas do DLC continuam offline.
+
+**Amigos pelo Rustendo (experimental).** Atualize o launcher, prepare o jogo de novo e use **Em 16 copas novas** com os mesmos arquivos do CTGP e a mesma configuração de DLC em todos os PCs. Escolha **Iniciar jogo → Jogar on-line**, conecte-se ao Rustendo e abra **Amigos**.
+
+1. O anfitrião cria a sala, aperta **−** ou **+** para ver o ID de cinco dígitos e o compartilha em particular.
+2. Tenha o ID em mãos. Os demais jogadores escolhem a busca pelo ID da sala e digitam os cinco números, mesmo se o teclado pedir um nome. Apague o ID anterior antes de digitar outro. No servidor local do Rustendo, a busca funcionou com o botão de entrada desativado no cartão do amigo.
+3. Entre antes do fim da votação. No Rustendo, o anfitrião fecha a sala assim que a pista é definida. Se a sala estiver fechada, tente entrar de novo com o mesmo ID quando o grupo voltar à seleção de pistas ou à sala de espera. Quem entrar como espectador depois da votação poderá ver a pista original.
+4. Com dois ou mais pilotos, avance além da página do DLC para votar em uma pista do CTGP. Se o grupo ou os pacotes não coincidirem na votação, o jogo carrega a pista original. Confira a pista na tela de carregamento antes de contar o resultado.
+
+**Verificação da sala no Rustendo.** O jogo define a senha automaticamente quando você cria uma sala com CTGP ativo. Os convidados só precisam digitar o ID de cinco dígitos. Se aparecer `2618-0545`, confira se todos prepararam o jogo de novo, ativaram o mesmo pacote do CTGP em 16 copas novas e escolheram a mesma opção de DLC. A senha verifica a compatibilidade. Compartilhe o ID da sala só com os convidados.
+
+Nas corridas públicas, o jogo mantém as pistas originais. Os demais mods de RomFS ficam desativados nessa sessão. Com o CTGP ativo, só o Rustendo está disponível no modo online. Para usar o Infinity, desative o CTGP e reinicie o jogo. O serviço padrão continua o mesmo.
+
+**Se alguém perder a conexão**, o kart ainda pode marcar pontos, mesmo sem o CTGP. Confira quem terminou a corrida antes de registrar a classificação de um campeonato. Se o anfitrião sair durante a prova, talvez seja preciso criar outra sala. Até testarmos o serviço público do Rustendo, prefira a LAN ou a Steam para corridas marcadas.
 
 <details>
 <summary><strong>Atualizar um pacote importado antes da 0.7.1</strong></summary>
@@ -574,7 +605,7 @@ Com o runtime atualizado, o primeiro intervalo entre quadros acima de 100 ms e a
 
 **O jogo não conecta**
 
-Confira se atualizou a build do jogo e desativou o CTGP e os pacotes de pistas adicionais. Selecione **Jogar on-line** de novo. Se aparecer **Continue no launcher**, [escolha a conta](#conexão-durante-o-jogo). Se a falha persistir, informe o serviço e, se souber, se usou conexão direta ou relay.
+Atualize a build do jogo e desative os pacotes de pistas adicionais. Para isolar um problema de conexão, teste também com o CTGP desativado. Selecione **Jogar on-line** de novo. Se aparecer **Continue no launcher**, [escolha a conta](#conexão-durante-o-jogo). Se a falha persistir, informe o serviço e, se souber, se usou conexão direta ou relay.
 **O jogo travou ou fechou sozinho**
 
 Se a janela ainda estiver aberta, mantenha-a assim. [Gere um relatório](#relatar-um-problema) antes de abrir outro jogo. Se o launcher já salvou um ZIP da falha, procure em **Suporte**.

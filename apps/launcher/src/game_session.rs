@@ -33,6 +33,8 @@ pub struct Request {
     #[serde(default)]
     pub skip_romfs_mods: bool,
     #[serde(default)]
+    pub ctgp_room: Option<String>,
+    #[serde(default)]
     pub infinity: Option<crate::infinity::Seat>,
     /// Rustendo online play: what Rustendo gave for this game (crate::rustendo).
     #[serde(default)]
@@ -162,18 +164,36 @@ pub fn run() -> Result<i32> {
             crate::romfs_mods::variants::enabled_packs(&request.local)?
         };
     let ctgp = mk8_installer::ctgp::enabled(&request.local)?;
-    if request.network.is_some()
-        || request.online_entry.is_some()
-        || seat.is_some()
-        || rustendo.is_some()
-    {
+    let internet = request.online_entry.is_some() || seat.is_some() || rustendo.is_some();
+    std::env::remove_var("MK8_CTGP_FRIENDS");
+    if request.network.is_some() || internet {
         if !courses.is_empty() {
             return Err(crate::romfs_mods::variants::OFFLINE.into());
         }
-        if ctgp {
-            return Err(
-                "O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.".into(),
-            );
+        if ctgp || request.ctgp_room.is_some() {
+            // Recheck inside the game lock. A linked pack may have changed after the invite.
+            if !request.skip_romfs_mods || !ctgp {
+                return Err(mk8_installer::ctgp::PRIVATE_ROOM_REQUIRED.into());
+            }
+            if request.online_entry.is_some()
+                && request.network.is_none()
+                && request.ctgp_room.is_none()
+                && seat.is_none()
+                && rustendo.is_none()
+            {
+                let identity =
+                    mk8_installer::ctgp::online_identity(&request.local, &request.install)?;
+                std::env::set_var("MK8_CTGP_FRIENDS", identity);
+            } else if internet
+                || request.ctgp_room.is_none()
+                || mk8_installer::ctgp::launch_identity(&request.local, &request.install)?
+                    != request.ctgp_room
+            {
+                return Err(mk8_installer::ctgp::PRIVATE_ROOM_REQUIRED.into());
+            }
+            // Cup diagnostics can change the course mapping after the pack check.
+            std::env::remove_var("MK8_CUPS_RELOCATE");
+            std::env::remove_var("MK8_CUPS_PREVIEW");
         }
     }
     if request.candidate {

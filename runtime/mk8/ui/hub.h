@@ -27,6 +27,8 @@ extern "C" void mk8_menu_play_session(Mk8PlaySession *out) {
     out->romfs = mk8_active_romfs_mods();
     const char *overlay = getenv("MK8_ROMFS_OVERLAY");
     out->modded = overlay && *overlay;
+    const char *pack = getenv("MK8_CTGP_FRIENDS");
+    out->rustendo_only = pack && *pack;
     if (out->infinity) {
         mk8_infinity_status(nullptr, out->username, sizeof out->username);
         if (!*out->username) strcpy(out->username, "...");
@@ -249,8 +251,8 @@ static void mk8_hub_draw(float scale) {
             ImGui::TextWrapped("%s",tr("Steam friends", "Amigos do Steam", "Amigos de Steam"));
             ImGui::TextColored(muted,"%s",tr("Join a room in the launcher, then select LAN Play.", "Entre em uma sala no launcher e selecione LAN.", "Entra en una sala del launcher y elige LAN."));
             ImGui::Spacing();
-            ImGui::TextUnformatted("Infinity / Rustendo");
-            ImGui::TextColored(muted,"%s",tr("Connect in the launcher, then select Online Play.", "Conecte pelo launcher e selecione Jogo online.", "Conéctate en el launcher y elige Juego en línea."));
+            ImGui::TextUnformatted(session.rustendo_only ? "Rustendo" : "Infinity / Rustendo");
+            ImGui::TextColored(muted,"%s",tr("Select Online Play and sign in if prompted.", "Selecione Jogo online e entre na conta se necessário.", "Elige Juego en línea e inicia sesión si se te pide."));
             ImGui::PopTextWrapPos();
             ImGui::Spacing(); ImGui::Separator();
         }

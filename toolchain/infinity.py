@@ -7,6 +7,8 @@ import shutil
 from guest_source import verified_bytes
 
 SOURCE = Path(__file__).resolve().parents[1]/'runtime/mk8/net'
+ROOM_UNIT = 'main_238.c'
+ROOM_SHA256 = '530b97ddc8d07e1976062a55b376fead7e48e4a7afd0962c59b568e8545f805b'
 FRIEND_LIST_UNIT = 'main_178.c'
 FRIEND_LIST_SHA256 = 'd0515d7ffa8ed9f97308741a24352ad51e093725e8fe6173552c4ad011f7c5a6'
 FRIEND_MII_CHECK = '''    c->x[1] = (uint64_t)(c->x[9] + 0x34ull);
@@ -18,18 +20,29 @@ FRIEND_MII_CHECK = '''    c->x[1] = (uint64_t)(c->x[9] + 0x34ull);
 
 
 def patch_guest(src, output, original):
-    """The friend list keeps friends whose Mii the game does not have yet (mk8_infinity_friend_mii)."""
-    if original.name != FRIEND_LIST_UNIT or original.parent.name != 'main':
+    """Bounded MK8 4.0.1 Friends hooks for the friend list and room requests."""
+    if original.parent.name != 'main' or original.name not in (ROOM_UNIT, FRIEND_LIST_UNIT):
         return src
-    verified_bytes(original, FRIEND_LIST_SHA256, 'The friend list requires the verified MK8 4.0.1 generated unit')
-    text = src.read_text(encoding='utf-8')
-    if text.count(FRIEND_MII_CHECK) != 1:
-        raise ValueError('The friend list Mii check changed')
-    text = text.replace(FRIEND_MII_CHECK, '    const uint64_t friend_mii = c->x[9] + 0x34ull;\n' + FRIEND_MII_CHECK +
-                        '    if (!(c->x[0] & 1) && mk8_infinity_friend_mii(friend_mii)) c->x[0] = 1;\n')
+    if original.name == ROOM_UNIT:
+        verified_bytes(original, ROOM_SHA256, 'Room requests require the verified MK8 4.0.1 generated unit')
+        declaration = '_Bool mk8_ctgp_room_password(unsigned long long, _Bool);\n'
+        text = src.read_text(encoding='utf-8')
+        # x0 = NEX writer, x1 = request. Signal the same write failure the game checks after each call.
+        for call, create in (('f_7000b0a6bc(c);', 1), ('f_7000b0ab10(c);', 0)):
+            if text.count(call) != 1:
+                raise ValueError('The matchmake request writer changed')
+            text = text.replace(call, f'if (mk8_ctgp_room_password(c->x[1], {create})) {call} else ST8(c->x[0] + 8, 1);')
+    else:
+        verified_bytes(original, FRIEND_LIST_SHA256, 'The friend list requires the verified MK8 4.0.1 generated unit')
+        declaration = '_Bool mk8_infinity_friend_mii(unsigned long long);\n'
+        text = src.read_text(encoding='utf-8')
+        if text.count(FRIEND_MII_CHECK) != 1:
+            raise ValueError('The friend list Mii check changed')
+        text = text.replace(FRIEND_MII_CHECK, '    const uint64_t friend_mii = c->x[9] + 0x34ull;\n' + FRIEND_MII_CHECK +
+                            '    if (!(c->x[0] & 1) && mk8_infinity_friend_mii(friend_mii)) c->x[0] = 1;\n')
     target = output/'infinity'/src.name
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text('_Bool mk8_infinity_friend_mii(unsigned long long);\n' + text, encoding='utf-8', newline='\r\n')
+    target.write_text(declaration + text, encoding='utf-8', newline='\r\n')
     return target
 
 
@@ -125,6 +138,15 @@ def prepare(runtime):
          '    const char *name = mk8_infinity_name();\n'
          '    if (name) snprintf(c->sni, sizeof c->sni, "%s", name);\n'
          '    NetTrust trust = net_tls_trust();\n    if (trust == NET_TRUST_ANY &&')
+    # A vanilla guest also receives this code when Rustendo rejects a CTGP room password.
+    code = '        snprintf(t, sizeof t, "The game reports error %04u-%04u.", module, desc);\n'
+    edit('services/am.c', code, code +
+         '        if (module == 2618 && desc == 545 && mk8_online_rustendo()) {\n'
+         '            extern void mk8_online_message(int);\n'
+         '            LOG("[am] error applet: %s\\n", t);\n'
+         '            mk8_online_message(-6);\n'
+         '            return;\n'
+         '        }\n')
     edit('services/am.c', '    else if (net_backend_setting() == NET_BACKEND_NEXTENDO)\n',
          '    else if (net_backend_setting() == NET_BACKEND_INFINITY) {\n'
          '        extern const char *mk8_online_error(void);\n'

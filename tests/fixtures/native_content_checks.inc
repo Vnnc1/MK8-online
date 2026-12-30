@@ -149,6 +149,10 @@ static void check_infinity_pages() {
     mk8_online_start_notice();
     assert(notice_count==before);
     visible("Online Play: Infinity or Rustendo.");
+    set_variable("MK8_CTGP_FRIENDS","pack");
+    visible("Online Play: Rustendo");
+    assert(native_frame().find("Infinity")==std::string::npos);
+    set_variable("MK8_CTGP_FRIENDS","");
     assert(native_frame().find("Open Infinity")==std::string::npos);
     visible("Back to game");
     assert(native_frame().find("Nextendo")==std::string::npos);

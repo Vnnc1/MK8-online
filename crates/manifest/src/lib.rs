@@ -55,6 +55,12 @@ pub struct Installation {
     /// The prepared host and guest can keep installed track packs separate from stock courses.
     #[serde(default)]
     pub custom_tracks_supported: bool,
+    /// The linked guest carries each voter's added course through the LAN draw.
+    #[serde(default)]
+    pub ctgp_votes_supported: bool,
+    /// The host checks the Friends roster before resolving CTGP votes on Internet services.
+    #[serde(default)]
+    pub ctgp_friends_supported: bool,
     /// This runtime can apply the launcher-selected temporal upscaler during presentation.
     #[serde(default)]
     pub temporal_upscaling_supported: bool,

@@ -129,6 +129,7 @@ enum Stage {
 
 pub(super) struct Entry {
     pub(super) directory: PathBuf,
+    ctgp: bool,
     id: u64,
     stage: Stage,
     prompted: bool,
@@ -139,7 +140,7 @@ pub(super) struct Entry {
 }
 
 impl Entry {
-    pub(super) fn new(local: &Path) -> Result<Self> {
+    pub(super) fn new(local: &Path, ctgp: bool) -> Result<Self> {
         let root = local.join("online-session");
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -155,6 +156,7 @@ impl Entry {
         })?;
         Ok(Self {
             directory,
+            ctgp,
             id: 0,
             stage: Stage::Idle,
             prompted: false,
@@ -182,7 +184,7 @@ impl Entry {
             Stage::Joining(_) => "joining",
             _ => return Value::Null,
         };
-        json!({"id": self.id.to_string(), "stage": stage, "provider": self.provider})
+        json!({"id": self.id.to_string(), "stage": stage, "provider": self.provider, "ctgp": self.ctgp})
     }
 
     fn matches(&self, id: Option<&str>) -> bool {
@@ -264,6 +266,10 @@ impl Entry {
                 if mk8_installer::mii_native::launch_directory(&app.local, true).is_err() {
                     let _ = self.send(&format!("{id} mii\n"));
                     self.stage = Stage::Canceled;
+                } else if self.ctgp && self.provider != Some(Provider::Rustendo) {
+                    // Until Infinity separates packs, ask before switching services for this game.
+                    self.provider = Some(Provider::Rustendo);
+                    self.choose(app);
                 } else if !matches!(self.provider, Some(Provider::Infinity) if infinity)
                     && !matches!(self.provider, Some(Provider::Rustendo) if rustendo)
                 {
@@ -423,6 +429,11 @@ impl App {
                 || entry.releasing()
             {
                 return Err("Escolha um modo online no jogo antes de conectar.".into());
+            }
+            if entry.ctgp && provider == Provider::Infinity {
+                return Err(
+                    "Com o CTGP, conecte-se ao Rustendo. Para usar o Infinity, desative o CTGP e reinicie o jogo.".into(),
+                );
             }
         } else if id.is_some() {
             return Err("Entrada cancelada.".into());

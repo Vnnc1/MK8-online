@@ -23,9 +23,9 @@ The launcher and runtime exchange a numbered request and reply in a private dire
 - With a 3.8-second delay on the local server, a signed-in player saw the game's connecting screen. An account choice showed **Continue in the launcher**. Only the current request number can trigger that hint. After ten seconds of automatic waiting, the game shows how to cancel with **B**. The prompt and the final reply use separate files so a reader on Windows can’t block the reply by reading the prompt.
 - Holding the old Infinity ticket open for 25 ms during requeue reproduced a disconnect on Windows. For a sharing or lock violation, the launcher now retries up to ten times with a 10 ms pause between attempts. Other errors still stop the renewal.
 - On the updated Windows preview at `ecd6227d`, the player reported reconnecting to Infinity Worldwide after an idle timeout, seeing the Miis on the voting globe and racing again.
-- A live Rustendo race and a full Steam race between two PCs remain unverified. The automated tests did not compare with a console or qualify audio.
+- Windows and Ubuntu completed a [private CTGP race via Steam](ctgp-dlc.md#private-ctgp-rooms) on the same home network. A live Rustendo race, Steam without CTGP and reconnection to the same room remain unverified. The automated tests did not compare with a console or qualify audio.
 
-The launcher and game must both support in-game connections. If you used an older version, select **Prepare game** again to update it. Direct `--play`, CTGP and connected room launches keep their own paths. The Windows CI checks use local test services and isolated profiles.
+The launcher and game must both support in-game connections. If you used an older version, select **Prepare game** again to update it. Direct `--play` and connected room launches keep their own paths. [CTGP with added cups](ctgp-dlc.md#private-ctgp-rooms) uses the in-game request for Online Play only. In the 4.0.1 Time Trial menu, page 56 ends a network session but keeps the mode selected on page 54. Choosing Online Ghosts on page 57 then reaching page 7 with CTGP shows the local-record notice without requesting a seat. After returning to the main menu, Online Play still prompts for a provider. The Windows CI checks use local test services and isolated profiles.
 
 ## Server suggestion after Infinity's server moved — 2026-12-27
 
@@ -194,11 +194,9 @@ These APIs remain on the server (`scripts/test-multiplayer.py` and the tests use
 
 **Automatic entry inside the game (experimental):** `runtime/mk8/net/auto_lan.inc`, applied by `toolchain/auto_lan.py`.
 
-- Enabled with `MK8_AUTO_LAN=host|guest`, which the launcher sets only for Steam rooms (`game_session::Request.auto_lan`), or with `1` (slot 0 hosts).
-- Presses the buttons through the game's own input (`g_test_buttons`, added to the player's). Waits for **observed milestones**, not fixed frames:
-  - the menu video (`MovieMenu.mp4`) opening;
-  - the virtual network (`vlan`) coming up, which shows the game entered the LAN Lobby.
-- Sequence: title → menu → L+R+stick click → Lobby.
+- The launcher sets `MK8_AUTO_LAN=host|guest` for automatic entry. With `1`, slot 0 hosts.
+- On 4.0.1, the host waits for `MovieMenu.mp4` and confirms the title. A fresh save opens the Mii picker (page 59). A saved Mii can go straight to the main menu (page 33), where an extra A opens Single Player. This happened on Windows and Ubuntu with private CTGP rooms.
+- The host confirms only the active, registered picker and waits for the main menu before pressing L+R and clicking the stick. If either screen stays unrecognized for 900 frames, the player takes over. Entering the LAN lobby still requires the virtual network (`vlan`) to come up.
 - **Host:** presses **Create Room** and broadcasts over `vlan`, once per second, a notice on a port the game does not use (47999). `vlan.c` consumes that notice and never delivers it to the game.
 - **Guest:** only goes down to the room and presses A **after receiving the notice**. Without it, it never presses A (on an empty list, A would create a room).
 - Any wait that times out ends the sequence and the player continues by hand. Character and rules are left to the player.

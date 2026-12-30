@@ -7,6 +7,7 @@
 use mk8_manifest::{save, Installation, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -27,6 +28,8 @@ pub struct Status {
     pub courses: u64,
     pub base_courses: u64,
     pub names_verified: bool,
+    pub private_rooms: bool,
+    pub online: bool,
     /// "base": in place of the base game's cups (+4 DLC cups); "dlc" / "dlc-late": CTGP cups 1-12 / 5-16 in place
     /// of the DLC's cups only; "added": all 16 as cups of their own after the game's (a third and a fourth page).
     pub layout: String,
@@ -74,7 +77,9 @@ fn manifest(local: &Path, full: bool) -> Result<Option<Value>> {
     if full {
         let romfs = root.join("romfs");
         for (rel, entry) in files {
-            if rel.contains("..") || rel.starts_with('/') || rel.contains(':') {
+            if rel.contains([':', '\\'])
+                || rel.split('/').any(|part| matches!(part, "" | "." | ".."))
+            {
                 return Err("CTGP: caminho inválido no manifesto.".into());
             }
             let size = fs::metadata(romfs.join(rel))
@@ -95,11 +100,19 @@ fn manifest(local: &Path, full: bool) -> Result<Option<Value>> {
 }
 
 fn count_files(dir: &Path) -> Result<usize> {
+    let meta = fs::symlink_metadata(dir).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let link = std::os::windows::fs::MetadataExt::file_attributes(&meta) & 0x400 != 0;
+    #[cfg(not(windows))]
+    let link = meta.is_symlink();
+    if !meta.is_dir() || link {
+        return Err("CTGP: link na sobreposição recusado.".into());
+    }
     let mut total = 0;
     for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;
         let kind = entry.file_type().map_err(|e| e.to_string())?;
-        if kind.is_symlink() {
+        if !kind.is_dir() && !kind.is_file() {
             return Err("CTGP: link na sobreposição recusado.".into());
         }
         total += if kind.is_dir() {
@@ -120,6 +133,8 @@ pub fn status(local: &Path, install: Option<&Installation>) -> Status {
         courses: 0,
         base_courses: 0,
         names_verified: false,
+        private_rooms: false,
+        online: false,
         layout: String::new(),
     };
     let Some(install) = install else {
@@ -138,6 +153,8 @@ pub fn status(local: &Path, install: Option<&Installation>) -> Status {
             value.courses = m["courses"].as_u64().unwrap_or(0);
             value.base_courses = m["base_courses"].as_u64().unwrap_or(0);
             value.names_verified = m["names_verified"].as_bool().unwrap_or(false);
+            value.private_rooms = room_layout(&m, install);
+            value.online = online_layout(&m, install);
             value.layout = m["layout"].as_str().unwrap_or("base").to_string();
         }
         Ok((None, _)) => value.state = "missing",
@@ -205,17 +222,119 @@ pub fn launch_cups(local: &Path, install: &Installation) -> Result<String> {
         .ok_or_else(|| "CTGP: copas do pacote inválidas. Importe novamente.".into())
 }
 
-/// The identity of the pack the game would get at launch (for the Steam lobby rule), None with it off.
+// toolchain/ctgp_pack.py, revision 5 of the 1.1.1 mapping.
+const PLUGIN_111: &str = "66771c3c609330649e95c30226528880e060ad649eadaf37db0356044d351345";
+// SHA-256 of ctgp_pack.cups_extra(). A slot is meaningful only with the same donor and folder.
+const ADDED_111: &str = "c8992cef1cca952aec4c7788020f840a8972e6ae8a4016c4d1a67fdf7ed45ab3";
+pub const PRIVATE_ROOM_REQUIRED: &str = "O CTGP Deluxe exige uma sala privada com o mesmo pacote.";
+pub const ONLINE_REQUIRED: &str =
+    "Para jogar online com o CTGP, atualize a build e importe o CTGP Deluxe 1.1.1 em copas novas.";
+
+fn room_layout(pack: &Value, install: &Installation) -> bool {
+    (pack["layout"] == "base"
+        || (pack["layout"] == "added"
+            && install.cups_supported
+            && install.ctgp_votes_supported
+            && pack["cups_extra"].as_str().is_some_and(|s| {
+                s.len() <= 4096 && format!("{:x}", Sha256::digest(s.as_bytes())) == ADDED_111
+            })))
+        && pack["revision"] == 5
+        && pack["names_verified"] == true
+        && pack["plugin_sha256"] == PLUGIN_111
+        && pack["courses"] == 64
+        && pack["base_courses"] == 48
+}
+
+// A mixed room must be able to load the original course regardless of the winning vote.
+fn online_layout(pack: &Value, install: &Installation) -> bool {
+    install.pack_supported
+        && install.infinity_supported
+        && install.online_entry_supported
+        && install.custom_tracks_supported
+        && install.ctgp_friends_supported
+        && pack["layout"] == "added"
+        && room_layout(pack, install)
+        && pack["files"].as_object().is_some_and(|files| {
+            files.keys().all(|path| {
+                matches!(
+                    path.as_str(),
+                    "mk8-ctgp-platforms.bin" | "Audio/Static/BGM.bars"
+                ) || path.starts_with("UI/")
+                    || path.starts_with("Audio/Resource/Stream/CTGP")
+                    || path.strip_prefix("Course/CTGP").is_some_and(|rest| {
+                        rest.split_once('/').is_some_and(|(n, _)| {
+                            n.len() == 2 && matches!(n.parse::<u8>(), Ok(1..=64))
+                        })
+                    })
+            })
+        })
+}
+
+pub fn online_available(local: &Path, install: &Installation) -> Result<bool> {
+    Ok(manifest(local, false)?.is_some_and(|m| online_layout(&m, install)))
+}
+
+/// Recheck the actual files and the room's course mapping, including DLC availability, at launch.
 pub fn launch_identity(local: &Path, install: &Installation) -> Result<Option<String>> {
-    if launch_overlay(local, install)?.is_none() {
+    checked_identity(local, install, false)
+}
+
+pub fn online_identity(local: &Path, install: &Installation) -> Result<String> {
+    checked_identity(local, install, true)?.ok_or_else(|| ONLINE_REQUIRED.into())
+}
+
+fn checked_identity(local: &Path, install: &Installation, online: bool) -> Result<Option<String>> {
+    if !enabled(local)? {
         return Ok(None);
     }
-    let value = manifest(local, false)?.ok_or("CTGP: pacote ausente.")?;
-    value["identity"]
-        .as_str()
-        .filter(|id| id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()))
-        .map(|id| Some(id.to_string()))
-        .ok_or_else(|| "CTGP: identidade do pacote inválida. Importe novamente.".into())
+    let value = manifest(local, true)?.ok_or("CTGP: pacote ausente.")?;
+    if online && !online_layout(&value, install) {
+        return Err(ONLINE_REQUIRED.into());
+    }
+    let added = value["layout"] == "added";
+    let dlc = crate::dlc::launch_root(local, install)?.is_some();
+    if !install.pack_supported || !room_layout(&value, install) || (!added && dlc) {
+        return Err("Para salas privadas, atualize a build e importe o CTGP Deluxe 1.1.1 em copas novas ou substitua as copas do jogo base e desative o DLC.".into());
+    }
+    let files = value["files"].as_object().unwrap();
+    // The replacement layout has three extra folders for Animal Crossing's seasons.
+    let complete = |dir: &str| {
+        files.contains_key(&format!("{dir}/course_model.szs"))
+            && files.contains_key(&format!("{dir}/course_muunt.byaml"))
+            && files.contains_key(&format!("{dir}/course_kcl.szs"))
+    };
+    let ready = if added {
+        (1..=64).all(|n| complete(&format!("Course/CTGP{n:02}")))
+    } else {
+        files
+            .keys()
+            .filter_map(|name| name.strip_suffix("/course_kcl.szs"))
+            .filter(|dir| dir.starts_with("Course/") && complete(dir))
+            .count()
+            == 67
+    };
+    if !ready {
+        return Err("CTGP: pistas incompletas. Importe novamente.".into());
+    }
+    // The import manifest records sizes. A linked source can change without changing its size.
+    let root = pack(local).join("romfs");
+    let mut hash = Sha256::new();
+    if added {
+        hash.update(b"mk8-ctgp-added-v1\0");
+        hash.update(ADDED_111);
+        hash.update([u8::from(dlc)]);
+    } else {
+        hash.update(b"mk8-ctgp-base-v1\0");
+    }
+    let mut paths = files.keys().collect::<Vec<_>>();
+    paths.sort_unstable();
+    for path in paths {
+        let file = mk8_manifest::hash_file(&root.join(path))?;
+        hash.update(path.as_bytes());
+        hash.update([0]);
+        hash.update(file.sha256);
+    }
+    Ok(Some(format!("{:x}", hash.finalize())))
 }
 
 /// The save folder for a session with the pack on: `save-ctgp`, created once as a copy of `save` (the player's
@@ -281,6 +400,8 @@ mod tests {
             pack_supported: supported,
             cups_supported: supported,
             custom_tracks_supported: false,
+            ctgp_votes_supported: false,
+            ctgp_friends_supported: false,
             temporal_upscaling_supported: false,
             romfs_long_paths_supported: false,
             infinity_supported: false,
@@ -320,6 +441,47 @@ mod tests {
         let _ = fs::remove_dir_all(&local);
         fs::create_dir_all(&local).unwrap();
         local
+    }
+
+    #[test]
+    fn private_rooms_require_fixed_slots_and_hash_contents_instead_of_sizes() {
+        let local = temp("room");
+        let install = install(&local, true);
+        let dir = pack(&local);
+        let mut data = json!({"schema":1, "kind":"ctgp-deluxe", "revision":5, "layout":"base",
+            "plugin_sha256":PLUGIN_111, "names_verified":true, "courses":64, "base_courses":48,
+            "files":{}});
+        for i in 0..67 {
+            let course = format!("Course/Test{i}");
+            fs::create_dir_all(dir.join("romfs").join(&course)).unwrap();
+            for name in ["course_model.szs", "course_kcl.szs", "course_muunt.byaml"] {
+                let rel = format!("{course}/{name}");
+                fs::write(dir.join("romfs").join(&rel), b"test").unwrap();
+                data["files"][rel] = json!({"bytes":4});
+            }
+        }
+        let path = dir.join("manifest.json");
+        save(&path, &data).unwrap();
+        assert_eq!(launch_identity(&local, &install).unwrap(), None);
+        set_enabled(&local, &install, true).unwrap();
+        let identity = launch_identity(&local, &install).unwrap().unwrap();
+        assert_eq!(identity.len(), 64);
+        data["source"] = json!("another computer");
+        save(&path, &data).unwrap();
+        assert_eq!(
+            launch_identity(&local, &install).unwrap(),
+            Some(identity.clone())
+        );
+        fs::write(dir.join("romfs/Course/Test0/course_kcl.szs"), b"edit").unwrap();
+        assert_ne!(launch_identity(&local, &install).unwrap(), Some(identity));
+        for layout in ["added", "dlc", "dlc-late"] {
+            data["layout"] = json!(layout);
+            save(&path, &data).unwrap();
+            assert!(!status(&local, Some(&install)).private_rooms);
+            assert!(launch_identity(&local, &install).is_err());
+            assert!(launch_overlay(&local, &install).unwrap().is_some());
+        }
+        fs::remove_dir_all(local).unwrap();
     }
 
     #[test]

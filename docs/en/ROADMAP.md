@@ -15,7 +15,7 @@ For what works and what to do when something goes wrong, see [known issues](STAT
 
 ## Multiplayer
 
-- Finish a Steam race on two PCs with separate accounts. Check the invite, joining, results and reconnection to the same room (#32). Record any Steam DLL conflicts.
+- Repeat the [two-PC Steam race](log/ctgp-dlc.md#private-ctgp-rooms) on separate networks and without CTGP. Test reconnecting to the same room (#32) and record any Steam library conflicts.
 - Repeat the friend-room test across separate networks on Rustendo and Infinity. Note where the room appears and whether both PCs reach the race.
 - Repeat the development build’s [Windows–Ubuntu LAN race](log/steam-multiplayer.md#verification) on more PCs. Check names and Miis in the lobby (#301). Test the public relay beyond loopback separately. With five to twelve instances, measure the effects of latency, packet loss and reconnection.
 

@@ -2,6 +2,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+enum Mk8LanFocus { MK8_LAN_FOCUS_NONE, MK8_LAN_MII, MK8_LAN_TOP };
+bool mk8_auto_lan_requested(void);
+void mk8_auto_lan_focus(enum Mk8LanFocus focus);
 void mk8_auto_lan_menu_tick(uint64_t manager);
 bool mk8_guest_lan_requested(void);
 int mk8_guest_lan_hold_boot(uint64_t page);

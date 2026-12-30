@@ -47,28 +47,34 @@ int vlan_send(uint16_t a, uint32_t b, uint16_t c, const void *d, size_t n) {
     assert(!memcmp(d,"MK8-ROOM",8));beacons++;return 0;
 }
 #include "net/auto_lan.inc"
-int main(void) {
+int main(int argc, char **argv) {
     uint64_t presses[20], last=0;int count=0;
+    assert(argc==2);
+    bool saved=!strcmp(argv[1],"saved"), unknown=!strcmp(argv[1],"unknown");
     int host=!strcmp(getenv("MK8_AUTO_LAN"),"host");
     assert(mk8_auto_lan_requested()==host);
     for(uint64_t frame=0;frame<2500;frame++) {
         if(frame==20)mk8_auto_lan_movie("MovieMenu.mp4");
+        if(frame==500 && !unknown)mk8_auto_lan_focus(saved ? MK8_LAN_TOP : MK8_LAN_MII);
+        if(frame==950 && !unknown)mk8_auto_lan_focus(MK8_LAN_TOP);
         if(frame==1500)mk8_auto_lan_vlan_up();
         mk8_auto_lan_frame(frame);
         if(g_test_buttons_until!=last) {
             last=g_test_buttons_until;assert(count<20);presses[count++]=g_test_buttons;
+            if(g_test_buttons==(AUTO_L|AUTO_R))assert(frame>=(saved ? 908 : 950));
         }
     }
     if (!host) { assert(!count && !beacons); puts("PASS: guest sends no menu inputs"); return 0; }
-    // Title -> selected Mii: no direction can move to a Player preset.
-    assert(count>=9 && presses[0]==AUTO_A && presses[1]==AUTO_A);
-    assert(presses[2]==(AUTO_L|AUTO_R));
-    assert(presses[3]==(AUTO_L|AUTO_R|AUTO_LSTICK));
-    assert(presses[4]==(AUTO_L|AUTO_R));
-    assert(presses[5]==AUTO_DOWN && presses[6]==AUTO_DOWN && presses[7]==AUTO_DOWN);
-    assert(presses[8]==AUTO_A);
-    assert(mk8_auto_lan_requested() == !host);
-    assert(count==10 && presses[9]==AUTO_A && beacons>0);
+    assert(!mk8_auto_lan_requested() && count>0 && presses[0]==AUTO_A);
+    if (unknown) { assert(count==1 && !beacons); puts("PASS: unknown page hands control back"); return 0; }
+    // A second confirm only belongs on the picker, never on Single Player.
+    int menu=saved ? 1 : 2;
+    assert(count==menu+8 && (saved || presses[1]==AUTO_A));
+    assert(presses[menu]==(AUTO_L|AUTO_R));
+    assert(presses[menu+1]==(AUTO_L|AUTO_R|AUTO_LSTICK));
+    assert(presses[menu+2]==(AUTO_L|AUTO_R));
+    assert(presses[menu+3]==AUTO_DOWN && presses[menu+4]==AUTO_DOWN && presses[menu+5]==AUTO_DOWN);
+    assert(presses[menu+6]==AUTO_A && presses[menu+7]==AUTO_A && beacons>0);
     mk8_auto_lan_frame(100000); assert(!mk8_auto_lan_requested());
     puts("PASS: active Mii kept, LAN navigation preserved, host creates room");
 }
@@ -110,8 +116,8 @@ class AutoLanTests(unittest.TestCase):
             subprocess.run([*cflags(),'-O1','-UNDEBUG',
                             '-I'+str(ROOT/'runtime/mk8'),str(source),'-o',str(exe)],
                            env=compiler_env(),check=True,capture_output=True,timeout=120)
-            for role in ('host','guest'):
+            for role, case in (('host','fresh'),('host','saved'),('host','unknown'),('guest','fresh')):
                 env=dict(os.environ,MK8_AUTO_LAN=role,LARECOMP_LAN_RELAY='127.0.0.1:47820')
-                result=subprocess.run([str(exe)],env=env,capture_output=True,text=True,timeout=10)
+                result=subprocess.run([str(exe),case],env=env,capture_output=True,text=True,timeout=10)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
                 self.assertIn('PASS:',result.stdout)

@@ -37,12 +37,16 @@ UNITS = {
     'main_115.c': ('e7f979c9bae346fca7da9f76349d27eeec5fcc4b23c87b43d396c39b605ef048', {'70004e5bb0': (1, 1)}),
     'main_119.c': ('2611d632acc04d898350952779d61c0407deee2029f1b4d1cba03f97669b9247', {'70004fb290': (1, 1)}),
     'main_121.c': ('0ba51132a85db27e2f2bbfa04b0f24e75f432ade1142e12869f6f77873e96fe0', {'7000501778': (1, 1)}),
+    'main_177.c': ('b8217ac591523fc1c2433dc9306a60a7947ab7bd0d767fd174d250bd66848726', {}),
+    'main_178.c': ('d0515d7ffa8ed9f97308741a24352ad51e093725e8fe6173552c4ad011f7c5a6', {}),
+    'main_179.c': ('4fdcb79f79535e52fe42b8fea3090417ce8e99b8b62f175260e559c7cfa12f39', {}),
     'main_123.c': ('3aa03c28e54f7fbcb64f8a1159bbbe5fcd3b501cde1ba404b0ffed8363968b2f', {'700050dc6c': (1, 1)}),
     'main_182.c': ('9937927a02dc942790b2c4a07ea51d5b941b16732864a99d08b7d934ec7f6286', {}),  # (the DLC check only)
     'main_084.c': ('5951e724de88abddbbfa88d33550b6d214816134ac1000411f8b2f0937f9a5bd', {}),  # (the cup name lookup)
 }
 # Units as toolchain/experimental.py leaves them (its hooks are in other functions than the cup readers)
 AFTER_EXPERIMENTAL = {'main_078.c': 'a03336c782982404ff4afd8ca86f9d3ce4855b70c95d706a97a9f0faffcc0ae5',
+                      'main_177.c': 'eb8f8feaa6981b7dee53c0a551f7d493e7d461ecb0123660b7d012508e0794c2',
                       'main_082.c': 'f861292e6a6cb546924ca6f555bd28dce080afebdf251a7c8c9e3d9b8da7c814',
                       'main_115.c': 'cddddcba68768597f16f60322f4753f4c3e7c7ace2d9966708c5ae02d4fb758e',
                       'main_084.c': '51b673f39245c204f92b188f53c7347d8d70269e07fd7aa9434764a048d4d2a1'}
@@ -111,7 +115,10 @@ UI['7000418e3c'] = [('    c->x[30] = 0x7000418ec0ull; f_7000418ed0(c);', 'after'
                      '        c->x[0] = c->x[19]; c->x[1] = c->sp + 0x0ull; c->x[2] = 1u;\n'
                      '        c->x[30] = 0x7000418ec0ull; f_7000418ed0(c);\n'
                      '    }')]
-UI_UNITS['main_084.c'] = UI_UNITS['main_084.c'] | {'7000418ed0', '7000418e3c'}
+# The race roster builds a fresh path. At 0x4194c0, sp+0xc still holds the course ID.
+UI['7000419374'] = [('    { uint64_t ea = c->x[8] + 0x0ull; uint64_t v = LD64(ea); c->x[20] = (uint64_t)(v); }', 'after',
+                    '    c->x[20] = mk8_course_picture(c->sp + 0xcull, 2, c->x[20]);' + _MARK)]
+UI_UNITS['main_084.c'] = UI_UNITS['main_084.c'] | {'7000418ed0', '7000418e3c', '7000419374'}
 # ... and the menu's texture manager (main_082.c, f_7000405f74: room for 150) room for them too.
 UI['7000405f74'] = [('    c->x[3] = (uint32_t)(0x96ull);', 'after',
                      '    c->x[3] = (uint32_t)(0x96ull + (uint64_t)mk8_course_picture_places());' + _MARK)]
@@ -136,6 +143,22 @@ UI['700043c2e8'] = [('    FN_ENTER(0x700043c2e8ull);', 'after', '    mk8_panel_r
 UI['7000446068'] = [('    { uint64_t ea = c->x[19] + 0xb4ull; uint64_t v = LD32(ea); c->x[8] = (uint64_t)(v); }', 'after',
                      '    c->x[8] = (uint64_t)(uint32_t)mk8_course_picture_id(c->x[8]);' + _MARK)]
 UI_UNITS['main_089.c'] = {'700043c2e8', '7000446068'}
+
+# LAN 4.0.1. x8 is the row actually written, x22 the source player. Only the merge
+# caller passes a full source row. The game sorts the 12 ballots field by field.
+UI_UNITS['main_177.c'] = {'7000823a44'}
+UI['7000823a44'] = [('    { uint64_t ea = c->x[8] + 0x10ull; ST8(ea, (uint32_t)c->x[9]); }', 'after',
+                    '    mk8_cup_ballot(c->x[20], c->x[8], c->x[22], LD64(c->sp + 0x38ull));' + _MARK)]
+UI_UNITS['main_178.c'] = {'7000824078'}
+UI['7000824078'] = [('    { uint64_t ea = c->x[15] + 0x0ull; ST64(ea, c->x[17]); }', 'after',
+                    '    mk8_cup_swap(c->x[11], c->x[15]);' + _MARK)]
+UI_UNITS['main_179.c'] = {'7000848f54'}
+UI['7000848f54'] = [('    { uint64_t ea = c->x[8] + 0x1d0ull; uint64_t v = LD32(ea); c->x[8] = (uint64_t)(v); }',
+                    'after', '    mk8_cup_winner(c->x[22], c->x[8]);' + _MARK)]
+# Only the displayed card receives a picture index. The underlying ballot retains its native ID.
+UI_UNITS['main_115.c'] = {'70004e4938'}
+UI['70004e4938'] = [('    { uint64_t ea = c->x[8] + 0x20ull; uint64_t v = LD32(ea); c->x[9] = (uint64_t)(v); }',
+                    'after', '    c->x[9] = mk8_ballot_picture(c->x[8] + 8, c->x[9]);' + _MARK)]
 
 # 4.0.1 BattleCourseSlct uses the base no-op at vtable +0x2a0, where the cup page
 # handles shoulders. Read the same P1 trigger word, then let the game rebind all eight panels.
@@ -167,6 +190,10 @@ def patch_ui(body, name):
 
 
 DECLARATIONS = ('uint64_t mk8_cup_entry(uint64_t base, uint64_t index);  // MK8 (toolchain/cup_relocation.py)\n'
+                'void mk8_cup_ballot(uint64_t table, uint64_t row, uint64_t source, uint64_t caller);\n'
+                'uint64_t mk8_ballot_picture(uint64_t voter, uint64_t id);\n'
+                'void mk8_cup_swap(uint64_t left, uint64_t right);\n'
+                'void mk8_cup_winner(uint64_t table, uint64_t id);\n'
                 'uint64_t mk8_cup_page_id(uint64_t id);  // MK8 (toolchain/cup_relocation.py)\n'
                 'void mk8_cup_page_turn(uint64_t input);  // MK8 (toolchain/cup_relocation.py)\n'
                 'void mk8_cup_menu_mode(uint64_t mode);  // MK8 (toolchain/cup_relocation.py)\n'

@@ -87,6 +87,9 @@ def prepare_stock_rows(runtime):
     text = replace(text,'if (!open && !kbd && !g_settings.show_fps','if (!open && !kbd && !mk8_native_rows_active() && !g_settings.show_fps')
     text = replace(text,'    ImGui::NewFrame();','    ImGui::NewFrame();\n    if (!kbd && mk8_native_rows_active()) mk8_native_rows_pump(scale);')
     text = replace(text,'void menu_toggle(void) { if (!g_open.load()', 'void menu_toggle(void) { if (mk8_collecting_rows()) return; if (!g_open.load()')
+    # Enter can close the ID prompt between draws, leaving was_open set on the next attempt.
+    text = replace(text, 'appearing = !was_open || pad != was_pad;',
+                   'appearing = !was_open || pad != was_pad || ImGui::IsWindowAppearing();')
     # The same game keyboard can clear a search filter. Stock name entry continues to require a nonempty name.
     sig = 'extern "C" int menu_keyboard_run(const char *initial, int max_len, char *out, int cap)'
     text = replace(text,sig+' {','extern "C" void nvn_represent(void);\nstatic int mk8_keyboard_run(const char *initial,int max_len,char *out,int cap,bool allow_empty) {')

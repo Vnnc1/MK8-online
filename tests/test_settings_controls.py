@@ -258,7 +258,7 @@ void TextUnformatted(const char *t) {std::snprintf(message,sizeof message,"%s",t
 #define ImDrawList NoticeUI::TipDraw
 #include "tip.inc"
 #undef ImDrawList
-static void check_notice(const char *message,float alpha,float output_scale=1,float width=1280) {
+static void check_notice(const char *message,float alpha,float output_scale=1,float width=1280,bool over_dialog=false) {
     const bool open=g_open;
     struct {ImVec2 DisplaySize;} io={{width*output_scale,720*output_scale}};
     float scale=io.DisplaySize.y/1080.f;
@@ -274,7 +274,7 @@ static void check_notice(const char *message,float alpha,float output_scale=1,fl
         CHECK((NoticeUI::tip.tiles.at(1).tl&0xffffff)==expected);
     }
     bool wraps=NoticeUI::GetFont()->CalcTextSizeA(30*scale,FLT_MAX,0,message).x > std::fmin(io.DisplaySize.x*.8f,1100*scale)-88*scale;
-    NoticeUI::check_tip(message,alpha,io.DisplaySize,scale,wraps);
+    NoticeUI::check_tip(message,alpha,io.DisplaySize,scale,wraps,over_dialog);
 
 }
 static void key(SDL_Keymod modifiers=0,SDL_Scancode scancode=SDL_SCANCODE_F1) {
@@ -371,6 +371,8 @@ int main() {
             key(0,SDL_SCANCODE_F11);
             CHECK(g_settings.fullscreen!=fullscreen && !capturing());
             CHECK(input_resets==resets_before);
+            mk8_notice_at("Closed room",12,true);
+            check_notice("Closed room",1,1,1280,true);
             menu_notice("ordinary notice",5);
             clock_ms+=4900; check_notice("ordinary notice",1);
             check_notice("ordinary notice",1,1.5f);

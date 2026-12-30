@@ -58,6 +58,9 @@ static bool mk8_set_endpoint(const char *server, const char *name, const char *n
     const char *ca = getenv("RECOMP_NET_TLS_CA");
     if (use_ca && (!ca || !*ca)) return false;
     if (nat && *nat && (!use_ca || !parse_ip(nat, &next.nat) || !next.nat || next.name[0])) return false;
+    // A Rustendo endpoint has a NAT server. Infinity cannot confirm a CTGP partition yet.
+    const char *pack = getenv("MK8_CTGP_FRIENDS");
+    if (pack && *pack && !next.nat) return false;
     if (!next.name[0] && !next.nat && !net_ip_is_local(next.ip)) return false;
     next.trust = !next.name[0] && !next.nat ? NET_TRUST_ANY : use_ca ? NET_TRUST_LOCAL_CA : NET_TRUST_ROOTS;
     pthread_mutex_lock(&inf_lock);

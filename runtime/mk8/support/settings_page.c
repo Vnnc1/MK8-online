@@ -9,7 +9,6 @@
 #include "controller_edit.h"
 #include "controller_tips.h"
 #include "../net/auto_lan_menu.h"
-bool mk8_auto_lan_requested(void);
 #include <stdatomic.h>
 #include <pthread.h>
 #include <stdlib.h>
@@ -151,8 +150,20 @@ static unsigned camera_native_rows(uint64_t content, const CameraRect *rows, uns
 bool mk8_camera_menu_enabled(void);
 
 extern void mk8_online_tick(bool entry, bool home, bool cancel);
+extern void mk8_online_message(int status);
+extern bool mk8_cup_online_tick(bool entry, bool home);
+extern bool mk8_ctgp_rustendo(void);
+typedef struct {
+    uint32_t room;
+    unsigned target, pending, confirmed;
+    uint64_t retry;
+    bool denied;
+} Participation;
+static Participation participation;
 RT_ON_RESET(settings_page_reset) {
+    participation=(Participation){0};
     mk8_online_tick(false,true,false);
+    mk8_cup_online_tick(false,true);
     mk8_camera_menu_publish(0);
     camera_hide_pointers();
     memset(camera_presentations,0,sizeof camera_presentations);
@@ -256,7 +267,7 @@ static unsigned menu_presence(uint64_t manager,uint64_t end,bool main_menu) {
 // 4.0.1 main+0x854394 resolves the online service through context slot 7.
 // +0x847aa4 maintains the 12 player records. +0x82423c clears the key on
 // departure. Count occupied seats even before a player has cast a vote.
-static unsigned lobby_humans(uint64_t end) {
+static uint64_t friends_lobby(uint64_t end) {
     uint64_t app=LD64(MAIN_BASE+0x1358c70);
     if(app!=MAIN_BASE+0x133ebd0) return 0;
     uint64_t context=LD64(app+0x28);
@@ -264,7 +275,12 @@ static unsigned lobby_humans(uint64_t end) {
     uint64_t online=LD64(context+0x1c8);
     if(!race_heap(online,0x4da,end) || LD32(online+0x348)!=1 || !LD8(online+0x4d9)) return 0;
     uint64_t room=LD64(online+0x220);
-    if(!race_heap(room,0x3f8,end) || LD8(room+0x193)) return 0;
+    return race_heap(room,0x3f8,end) ? room : 0;
+}
+
+static unsigned lobby_roster(uint64_t end,uint8_t players[][10]) {
+    uint64_t room=friends_lobby(end);
+    if(!room || LD8(room+0x193)) return 0;
 
     unsigned humans=0;
     for(unsigned i=0;i<12;i++) {
@@ -277,9 +293,24 @@ static unsigned lobby_humans(uint64_t end) {
             uint64_t prev=room+0x1b8+j*0x30;
             if(LD64(prev)==key && LD16(prev+8)==LD16(slot+8)) return 0;
         }
+        if(players) memcpy(players[humans],(const void *)(uintptr_t)slot,10);
         humans++;
     }
     return humans;
+}
+
+static unsigned lobby_humans(uint64_t end) { return lobby_roster(end,NULL); }
+
+// Check the native Friends mode at the vote itself. A Friends list, LAN or
+// a public race joined via a friend is not evidence of a private ballot.
+extern bool mk8_online_rustendo(void);
+unsigned mk8_friends_roster(uint8_t players[][10]) {
+    if(!mk8_online_rustendo()) return 0;
+    uint64_t end=HEAP_BASE+kernel_heap_size(), root=LD64(MAIN_BASE+0x135bb20);
+    if(!race_heap(root,0x18,end)) return 0;
+    uint64_t manager=LD64(root+0x10);
+    if(!race_heap(manager,0xb60,end) || online_presence(manager,end)!=RPC_FRIEND) return 0;
+    return lobby_roster(end,players);
 }
 
 // The supervisor owns game.log. Publish only numeric IDs and expire stale
@@ -549,6 +580,98 @@ static uint64_t call(Cpu *c, uint64_t address, uint64_t a, uint64_t b, uint64_t 
     c->x[0]=a; c->x[1]=b; c->x[2]=d; c->x[3]=e; c->x[4]=f;
     guest_call(c, address);
     return c->x[0];
+}
+
+enum { ROOM_OPEN=6, ROOM_CLOSE=7 }; // 4.0.1 jobs for Rustendo 109/2 and 109/1
+
+static void request_participation(uint64_t s,uint64_t end) {
+    Participation *p=&participation;
+    // The game's matchmaking jobs share a result slot. Never wait on the UI
+    // thread, replace an active job or treat submission as server acceptance.
+    if(!p->room || LD32(s+0x100)==1) return;
+    if(p->pending) {
+        if(LD32(s+0x120)==p->pending && LD32(s+0x100)==2 && !LD32(s+0x104)) {
+            p->confirmed=p->pending;
+            LOG("[mk8:cups] Rustendo: room %s\n",p->confirmed==ROOM_CLOSE ? "closed" : "reopened");
+        } else {
+            p->confirmed=0;
+            LOG("[mk8:cups] Rustendo: participation job %u failed (%x)\n",p->pending,LD32(s+0x104));
+            p->retry=plat_now_ns()+2000000000ull;
+        }
+        p->pending=0;
+    }
+    if(p->confirmed==p->target) {
+        if(p->confirmed==ROOM_OPEN) *p=(Participation){0};
+        return;
+    }
+    if(plat_now_ns()<p->retry) return;
+    bool close=p->target==ROOM_CLOSE;
+    uint64_t job=LD64(s+(close ? 0x50 : 0x48));
+    if(!race_heap(job,close ? 0x98 : 0x90,end) ||
+       LD64(job)!=MAIN_BASE+(close ? 0x12de638 : 0x12de6f8)) return;
+    Cpu *c=kernel_current_cpu();
+    if(!c || c->sp<GUEST_LO+1024 || c->sp>=GUEST_HI || (c->sp&15)) return;
+    Cpu saved=*c;
+    c->sp-=16;
+    c->x[8]=c->sp;
+    ST32(c->sp,UINT32_MAX);
+    call(c,MAIN_BASE+(close ? 0x999784 : 0x9996a8),s,0,0,0,0);
+    uint32_t result=LD32(saved.sp-16);
+    *c=saved;
+    if(!result) p->pending=p->target;
+    else {
+        LOG("[mk8:cups] Rustendo: participation request %u failed (%x)\n",p->target,result);
+        p->retry=plat_now_ns()+2000000000ull;
+    }
+}
+
+// The 4.0.1 roulette can appear while others are still voting. +0x84955c
+// freezes the roster when the result is final. Spectators miss that vote.
+static void ctgp_participation(uint64_t manager,uint64_t page,uint64_t end) {
+    Participation *p=&participation;
+    uint64_t s=mk8_ctgp_rustendo() ? LD64(MAIN_BASE+0x135fba0) : 0;
+    if(!race_heap(s,0x250,end)) {
+        *p=(Participation){0};
+        return;
+    }
+    // Join job 4 maps SESSION_CLOSED to 0x6c53 (main+0x950148).
+    // The game otherwise only reports a generic communication error.
+    bool denied=LD32(s+0x120)==4 && LD32(s+0x100)==3 && LD32(s+0x104)==0x6c53 &&
+                online_presence(manager,end)==RPC_FRIEND;
+    if(denied && !p->denied) mk8_online_message(-7);
+    p->denied=denied;
+    unsigned id=race_heap(page,0x128,end) ? LD32(page+0xe8) : 0;
+    if(!p->room && id!=0x4b) return;
+
+    // Session and host predicate from main+0x905c80, +0x999b24 and +0x97e314.
+    if(LD32(s+0xd0)!=1 || LD32(s+0xd4)!=2 ||
+       !LD64(s+0xe0) || LD64(s+0xe0)!=LD64(s+0xe8) || LD8(s+0x142)>=2) {
+        *p=(Participation){0};
+        return;
+    }
+    unsigned slot=LD8(s+0x142);
+    uint32_t room=LD32(s+0x160+slot*4);
+    if(room!=p->room) *p=(Participation){0};
+    uint64_t connection=LD64(s+0x148+slot*8);
+    if(!room || !race_heap(connection,0x18,end) || LD64(connection)!=MAIN_BASE+0x12da5d8 ||
+       !(LD8(connection+0x10)&1)) return;
+    if(online_presence(manager,end)!=RPC_FRIEND) return;
+    if(id==0x4b) {
+        uint64_t lobby=friends_lobby(end);
+        if(lobby && LD8(lobby+0x193) && registered_page(manager,page,MAIN_BASE+0x127f598,0x4b,end)) {
+            p->room=room;
+            p->target=ROOM_CLOSE;
+        }
+    } else if(id==0x49 && LD32(page+0x120)==4 &&
+              registered_page(manager,page,MAIN_BASE+0x127efa8,id,end) && lobby_humans(end)) {
+        // The game clears the freeze flag before it rebuilds the roster.
+        p->target=ROOM_OPEN;
+    } else if(id==0x4f && registered_page(manager,page,MAIN_BASE+0x1282c50,id,end)) {
+        // After the trophy screen MK8 runs its own open job. Racing it drops the host.
+        *p=(Participation){0};
+        return;
+    }
+    request_participation(s,end);
 }
 
 enum CursorAction { SAVE_CURSORS, HIDE_CURSORS, RESTORE_CURSORS };
@@ -1031,7 +1154,8 @@ static void draw_play_info(Cpu *c,Mk8MenuLanguage lang) {
         row_opacity(panes->labels[5],205);
         row_opacity(panes->values[5],255);
         text(c,panes->labels[4],mk8_menu_text(lang,"Steam: LAN Play","Steam: LAN","Steam: LAN"));
-        text(c,panes->values[4],mk8_menu_text(lang,"Online Play: Infinity / Rustendo","Jogo online: Infinity / Rustendo","Juego en línea: Infinity / Rustendo"));
+        text(c,panes->values[4],play_session.rustendo_only ? mk8_menu_play_text(lang,&play_session,PLAY_INSTRUCTION)
+            : mk8_menu_text(lang,"Online Play: Infinity / Rustendo","Jogo online: Infinity / Rustendo","Juego en línea: Infinity / Rustendo"));
         return;
     }
     row_ink(panes->labels[5],false); row_ink(panes->values[5],false);
@@ -2642,16 +2766,27 @@ void mk8_settings_page_frame(uint64_t manager) {
     uint64_t page=race_heap(manager,0xc70,end) ? LD64(manager+0xc68) : 0;
     // 4.0.1 page 7 follows Online Play (after P2's Mii) or Online Ghosts.
     // The speculative Time Trial lookup on page 35 must stay local.
-    bool entry=false, home=false;
+    bool entry=false, home=false, trial=false;
     if(race_heap(page,0x128,end)) {
         switch(LD32(page+0xe8)) {
         case 7: entry=registered_page(manager,page,MAIN_BASE+0x12723e0,7,end); break;
         case 32: home=registered_page(manager,page,MAIN_BASE+0x127cb38,32,end); break;
         case 33: home=registered_page(manager,page,MAIN_BASE+0x127c840,33,end); break;
-        case 56: home=registered_page(manager,page,MAIN_BASE+0x12760e0,56,end); break;
+        case 56: trial=registered_page(manager,page,MAIN_BASE+0x12760e0,56,end); break;
         }
     }
-    mk8_online_tick(entry,home,((raw_buttons|fixed_buttons|buttons)&2)!=0);
+    if(mk8_auto_lan_requested()) {
+        enum Mk8LanFocus focus=MK8_LAN_FOCUS_NONE;
+        if(race_heap(page,0x128,end) && LD32(page+0x120)==4) {
+            if(home && LD32(page+0xe8)==33) focus=MK8_LAN_TOP;
+            else if(registered_page(manager,page,MAIN_BASE+0x1277a68,59,end)) focus=MK8_LAN_MII;
+        }
+        mk8_auto_lan_focus(focus);
+    }
+    // Returning to the Time Trial course list ends an online session, not the trial.
+    entry=mk8_cup_online_tick(entry,home);
+    mk8_online_tick(entry,home||trial,((raw_buttons|fixed_buttons|buttons)&2)!=0);
+    ctgp_participation(manager,page,end);
     enum Mk8TitlePhase title_input=MK8_TITLE_INACTIVE;
     if(race_heap(page,0x128,end) && LD64(page)==MAIN_BASE+0x127cb38 && !mk8_auto_lan_requested()) {
         unsigned phase=LD32(page+0x120),step=LD32(page+0x124);

@@ -1,7 +1,6 @@
-//! Rustendo online play (https://rustendo.network). The player signs in once through the browser (OAuth with PKCE,
-//! answered on this computer); each game then asks Rustendo for a game token, the certificates its servers use and the
-//! player's friends, and plays on Rustendo's game server like on an Infinity server with its own NAT check servers
-//! (the runtime side: toolchain/rustendo.py).
+//! Rustendo online play (https://rustendo.network). The player signs in through the browser using OAuth with PKCE.
+//! Connecting requests a game token, server certificates and friends. The runtime shares Infinity's network
+//! backend with separate NAT checks for Rustendo (toolchain/infinity.py and runtime/mk8/net/infinity.h).
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -11,10 +10,7 @@ use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpListener, ToSocketAddrs},
     path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        Arc, Mutex, PoisonError,
-    },
+    sync::{Arc, Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -73,7 +69,7 @@ impl Target {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
 struct Saved {
     name: String,
     refresh: String,
@@ -84,12 +80,15 @@ const READY_FOR: std::time::Duration = std::time::Duration::from_secs(60);
 
 #[derive(Default)]
 struct State {
+    attempt: u64,
+    join: u64,
     /// Signing in now: the page to open again.
     url: Option<String>,
     error: Option<String>,
     name: Option<String>,
     /// Asking Rustendo for a game ([`Rustendo::play`]).
     connecting: bool,
+    refreshing: bool,
     /// A game Rustendo gave, for the launcher to start ([`Rustendo::take_ready`]), and when.
     ready: Option<(Session, std::time::Instant)>,
 }
@@ -97,8 +96,6 @@ struct State {
 struct Inner {
     file: PathBuf,
     state: Mutex<State>,
-    /// The sign-in running (a newer one or a cancel ends it).
-    attempt: AtomicU64,
 }
 
 #[derive(Clone)]
@@ -236,7 +233,7 @@ impl Inner {
         let target = Target::get();
         let ends = Instant::now() + SIGN_IN_TIME;
         let code = loop {
-            if self.attempt.load(Ordering::SeqCst) != attempt {
+            if self.state().attempt != attempt {
                 return;
             }
             if Instant::now() > ends {
@@ -310,30 +307,37 @@ impl Inner {
             if refresh.is_empty() || name.is_empty() {
                 return Err("O Rustendo deu uma resposta inesperada.".into());
             }
-            let saved = Saved {
+            Ok(Saved {
                 name,
                 refresh: refresh.into(),
-            };
-            self.save(&saved).map(|()| saved.name)
+            })
         });
-        if self.attempt.load(Ordering::SeqCst) != attempt {
+        let mut state = self.state();
+        if state.attempt != attempt {
             return;
         }
-        match finished {
-            Ok(name) => {
-                self.state().name = Some(name);
-                self.end(attempt, None);
-            }
-            Err(error) => self.end(attempt, Some(error)),
+        state.url = None;
+        match finished.and_then(|saved| self.save(&saved).map(|()| saved.name)) {
+            Ok(name) => state.name = Some(name),
+            Err(error) => state.error = Some(error),
         }
     }
 
     fn end(&self, attempt: u64, error: Option<String>) {
-        if self.attempt.load(Ordering::SeqCst) == attempt {
-            let mut state = self.state();
+        let mut state = self.state();
+        if state.attempt == attempt {
             state.url = None;
             state.error = error;
         }
+    }
+
+    fn forget(&self, state: &mut State) -> Result<()> {
+        match fs::remove_file(&self.file) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+            _ => (),
+        }
+        state.name = None;
+        Ok(())
     }
 }
 
@@ -342,7 +346,6 @@ impl Rustendo {
         let inner = Inner {
             file: local.join("rustendo-account.dat"),
             state: Mutex::default(),
-            attempt: AtomicU64::new(0),
         };
         inner.state().name = inner.saved().map(|s| s.name);
         Self(Arc::new(inner))
@@ -383,12 +386,16 @@ impl Rustendo {
                 ("code_challenge_method", "S256"),
             ])
         );
-        let attempt = self.0.attempt.fetch_add(1, Ordering::SeqCst) + 1;
-        {
+        let attempt = {
             let mut s = self.0.state();
+            if s.connecting || s.ready.is_some() {
+                return Err("Você já está entrando em um servidor.".into());
+            }
+            s.attempt += 1;
             s.url = Some(url.clone());
             s.error = None;
-        }
+            s.attempt
+        };
         if open {
             let _ = crate::server::open_url(&url);
         }
@@ -398,8 +405,9 @@ impl Rustendo {
     }
 
     pub fn cancel(&self) {
-        self.0.attempt.fetch_add(1, Ordering::SeqCst);
-        self.0.state().url = None;
+        let mut state = self.0.state();
+        state.attempt += 1;
+        state.url = None;
     }
 
     pub fn reopen(&self) -> Result<()> {
@@ -413,34 +421,58 @@ impl Rustendo {
     }
 
     pub fn logout(&self) -> Result<()> {
-        self.cancel();
-        match fs::remove_file(&self.0.file) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
-            _ => (),
-        }
         let mut state = self.0.state();
-        state.name = None;
+        state.attempt += 1;
+        state.url = None;
+        state.join += 1;
+        state.refreshing = false;
+        state.connecting = false;
         state.error = None;
         state.ready = None;
-        Ok(())
+        self.0.forget(&mut state)
     }
 
-    /// Asks Rustendo for a game away from the launcher's API (a slow Rustendo takes a while); the game starts once
-    /// [`Self::take_ready`] gives it.
-    pub fn play(&self) {
-        {
+    pub fn leave(&self) {
+        let mut state = self.0.state();
+        // A refresh already in flight must still save the rotated single-use token.
+        state.connecting = false;
+        state.ready = None;
+    }
+
+    pub fn pending(&self) -> bool {
+        let state = self.0.state();
+        state.connecting || state.ready.is_some()
+    }
+
+    /// Requests a session in the background. [`Self::take_ready`] hands it to the waiting game.
+    pub fn play(&self) -> Result<()> {
+        let (join, saved) = {
             let mut state = self.0.state();
-            if state.connecting {
-                return;
+            if state.connecting || state.refreshing || state.ready.is_some() {
+                return Err("Você já está entrando em um servidor.".into());
             }
+            let saved = self
+                .0
+                .saved()
+                .filter(|s| state.name.as_ref() == Some(&s.name) && state.url.is_none())
+                .ok_or("Entre no Rustendo na aba Online.")?;
+            state.join += 1;
             state.connecting = true;
+            state.refreshing = true;
             state.error = None;
-            state.ready = None;
-        }
+            (state.join, saved)
+        };
         let rustendo = self.clone();
         std::thread::spawn(move || {
-            let session = rustendo.session();
+            let session = rustendo.session(join, saved);
             let mut state = rustendo.0.state();
+            if state.join != join {
+                return;
+            }
+            state.refreshing = false;
+            if !state.connecting {
+                return;
+            }
             state.connecting = false;
             match session {
                 Ok(session) if state.name.is_some() => {
@@ -450,6 +482,7 @@ impl Rustendo {
                 Err(error) => state.error = Some(error),
             }
         });
+        Ok(())
     }
 
     /// The game Rustendo gave, once. One nobody started within [`READY_FOR`] is dropped: its NEX token may have
@@ -470,9 +503,8 @@ impl Rustendo {
     }
 
     /// Everything one game needs, asked of Rustendo now. Signs out when Rustendo no longer takes the sign-in.
-    fn session(&self) -> Result<Session> {
+    fn session(&self, join: u64, saved: Saved) -> Result<Session> {
         let target = Target::get();
-        let saved = self.0.saved().ok_or("Entre no Rustendo na aba Online.")?;
         let tokens = self.0.token_call(
             &target,
             &[
@@ -481,30 +513,40 @@ impl Rustendo {
                 ("refresh_token", &saved.refresh),
             ],
         );
+        // A late refresh must neither restore a signed-out account nor erase a newer one.
+        let mut state = self.0.state();
+        if state.join != join || self.0.saved().as_ref() != Some(&saved) {
+            return Err("Entre no Rustendo na aba Online.".into());
+        }
         let tokens = match tokens {
             Ok(tokens) => tokens,
             Err((status, error)) => {
                 // Only a refused sign-in signs out; an outage (429, 5xx, no answer) keeps the account.
                 if matches!(status, 400 | 401) {
-                    let _ = self.logout();
+                    self.0.forget(&mut state)?;
                 }
                 return Err(error);
             }
         };
         let access = tokens["access_token"].as_str().unwrap_or("");
         // Refresh tokens are used once: keep the new one. Without it the saved one no longer works either.
-        if let Some(refresh) = tokens["refresh_token"].as_str() {
+        if let Some(refresh) = tokens["refresh_token"].as_str().filter(|t| !t.is_empty()) {
             let kept = self.0.save(&Saved {
                 name: saved.name.clone(),
                 refresh: refresh.into(),
             });
             if kept.is_err() {
-                let _ = self.logout();
+                self.0.forget(&mut state)?;
                 return Err(
                     "Não foi possível salvar a nova entrada do Rustendo: entre de novo.".into(),
                 );
             }
         }
+        state.refreshing = false;
+        if !state.connecting {
+            return Err("Entrada cancelada.".into());
+        }
+        drop(state);
         let nex = crate::infinity::request_get(&format!("{}/api/nex-token", target.api), access);
         if nex.status == 403 {
             return Err("O Rustendo recusou o jogo online desta conta: confirme o e-mail em rustendo.network.".into());
@@ -532,7 +574,7 @@ impl Rustendo {
             token: token.into(),
             certificates: certificates.into(),
             friends: friend_lines(&friends.body),
-            player: self.0.state().name.clone().unwrap_or_default(),
+            player: saved.name,
         })
     }
 }
@@ -563,10 +605,14 @@ impl Files {
     pub fn new(session: &Session, local: &Path) -> Result<Self> {
         let folder = local.join("rustendo-session");
         let _ = fs::remove_dir_all(&folder); // left by a launcher that was ended
+        Self::write(session, folder, "ca.pem")
+    }
+
+    pub fn write(session: &Session, folder: PathBuf, ca: &str) -> Result<Self> {
         let path = |name: &str| folder.join(name);
-        let written = fs::create_dir_all(&folder)
-            .and_then(|()| fs::write(path("ticket"), &session.token))
-            .and_then(|()| fs::write(path("ca.pem"), &session.certificates))
+        crate::game_session::create_session_dir(&folder).map_err(|e| e.to_string())?;
+        let written = fs::write(path("ticket"), &session.token)
+            .and_then(|()| fs::write(path(ca), &session.certificates))
             .and_then(|()| fs::write(path("friends"), &session.friends))
             .and_then(|()| fs::write(path("shown"), ""))
             .and_then(|()| fs::write(path("status"), status_lines(&session.player)));
@@ -579,7 +625,7 @@ impl Files {
             ("RECOMP_INFINITY_SERVER", session.server.clone().into()),
             ("RECOMP_INFINITY_NAME", OsString::new()),
             ("RECOMP_RUSTENDO_NAT", session.nat.clone().into()),
-            ("RECOMP_NET_TLS_CA", path("ca.pem").into()),
+            ("RECOMP_NET_TLS_CA", path(ca).into()),
             ("RECOMP_NET_ID_TOKEN_FILE", path("ticket").into()),
             ("RECOMP_INFINITY_FRIENDS", path("friends").into()),
             ("RECOMP_INFINITY_SHOWN", path("shown").into()),

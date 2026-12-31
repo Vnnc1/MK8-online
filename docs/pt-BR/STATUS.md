@@ -1,6 +1,6 @@
 # Estado do projeto
 
-[English](../en/STATUS.md) · **Português (Brasil)** · 27/12/2026 · [Notas da versão 0.9.3](../releases/0.9.3.md)
+[English](../en/STATUS.md) · **Português (Brasil)** · 30/12/2026 · [Notas da versão 0.10.0](../releases/0.10.0.md)
 
 ## Pendências
 
@@ -11,9 +11,15 @@
 
 Se o problema persistir, [gere e revise um relatório](GUIDE.md#relatar-um-problema). Inclua os passos para repetir a falha. Para problemas de instalação, consulte a [solução de problemas](GUIDE.md#solução-de-problemas).
 
-## Teste público 0.9.3
+## Teste público 0.10.0
 
-Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** se solicitado. O launcher traduz o jogo de novo e reaproveita os arquivos que não mudaram. [Faça um backup](GUIDE.md#faça-um-backup)
+**Iniciar jogo** abre uma partida local, a menos que você já tenha entrado em uma sala. Escolha **Jogar on-line** ou os fantasmas online do Contra-relógio para se conectar sem reiniciar. Na aba **Online**, gerencie as contas e escolha o serviço padrão. [Como se conectar](GUIDE.md#conexão-durante-o-jogo) · [Detalhes dos testes](log/steam-multiplayer.md#conexão-a-partir-do-jogo)
+
+Windows e Ubuntu concluíram juntos as três voltas de uma corrida em LAN. No Windows, um jogador concluiu uma corrida no modo Mundial em cada serviço público e voltou ao modo local após as duas. Depois de correr no Infinity, iniciou uma corrida local e chegou ao menu online do Rustendo sem reiniciar o jogo. [Resultados dos testes](log/steam-multiplayer.md#verificação)
+
+## Atualização da versão 0.9.3
+
+Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** após atualizar o launcher. As novas páginas de pistas exigem uma compilação completa. O launcher pode reaproveitar os arquivos extraídos do jogo. [Faça um backup](GUIDE.md#faça-um-backup)
 
 O fluxo de lançamento abre a edição portátil do Windows e inicia o launcher pelos dois pacotes do Linux antes de publicá-los. As [verificações dos pacotes](log/launcher-install.md) da 0.9.2 também cobriram a janela de instalação e as atualizações.
 
@@ -21,7 +27,7 @@ Os relatos mais úteis são os de PCs com um driver da Intel anterior ao 31.0.10
 
 ## Qualificação
 
-Os resultados incluem versões anteriores. A verificação de todas as pistas não foi repetida na 0.9.3.
+Os resultados incluem versões anteriores. A verificação de todas as pistas não foi repetida na 0.10.0.
 
 - **Corridas.** A Taça Cogumelo foi concluída e o progresso persistiu após reiniciar. As 160 pistas abriram no Contrarrelógio (48 do jogo base, 48 do DLC e 64 do CTGP). Abrir uma pista só confirma o carregamento.
 - **DLC.** A [importação ou reinstalação verificada](log/ctgp-dlc.md) ativa o Booster Course Pass. A atualização mantém a [opção anterior](GUIDE.md#dlc-booster-course-pass).
@@ -33,6 +39,10 @@ Os resultados incluem versões anteriores. A verificação de todas as pistas n�
 Os indicadores `gameplay_verified` e `multiplayer_verified` continuam em `false`. A validação completa exige menu, corrida inteira, reinício com o save, imagem, áudio, controle e velocidade do relógio no mesmo teste. O multijogador exige uma verificação separada em duas máquinas. Veja o [roteiro de testes](ROADMAP.md).
 
 ## Última validação local
+
+O [importador do CTGP Deluxe](log/ctgp-dlc.md#inicialização-offline-na-0100) aceita apenas a versão 1.1.1 em novas importações e substituições. No Windows, as 64 pistas conferiram com o pacote já instalado. As importações recusadas preservaram o pacote, a opção de ativação e o save de teste.
+
+O modo [Pistas extras](GUIDE.md#pistas-e-arenas-extras) acrescenta pistas e arenas ao lado das originais em partidas offline. Juntos, os testes no Windows e no Ubuntu chegaram ao início da partida nas 96 pistas e oito arenas do pacote de SitBar. No Windows, o teste também concluiu a 1-Up Cup. Water Park T agora carrega com as rampas do mod nos dois sistemas. O Contra o relógio mantém as pistas originais. [Testes e limitações](log/ctgp-dlc.md#pistas-e-arenas-extras)
 
 Em um notebook com Intel UHD, a resolução **Dinâmica** ficou em 59–60 FPS em Mario Kart Stadium e Wario’s Gold Mine. Em 1920×1080, desenhou de 1152×648 a 1536×864, onde a 0.9.2 ficava quase sempre em 768×432. Com 1344×756 fixo, Gold Mine foi de cerca de 45 para 55–60 FPS. O registro explica a [regra da resolução](log/graphics.md#resolução-dinâmica-pelo-tempo-de-gpu--27122026), o [tamanho da cena 3D](log/graphics.md#a-cena-3d-muda-de-tamanho-em-passos--27122026) e o [FSR 1 mais leve](log/graphics.md#fsr-1-em-uma-passada-nas-gpus-integradas--27122026).
 

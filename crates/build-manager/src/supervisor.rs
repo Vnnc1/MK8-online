@@ -343,7 +343,7 @@ pub fn run_spawner(mut requests: impl BufRead, mut answers: impl Write) -> Resul
     }
 }
 
-fn spawn_with_reply<T>(
+pub fn spawn_with_reply<T>(
     mode: &str,
     request: &impl Serialize,
     parse_reply: impl FnOnce(&str) -> Option<T>,
@@ -408,7 +408,7 @@ pub fn game_ready(pid: u32) -> Result<()> {
     send_reply(format_args!("READY {pid}"))
 }
 
-fn send_reply(reply: std::fmt::Arguments<'_>) -> Result<()> {
+pub fn send_reply(reply: std::fmt::Arguments<'_>) -> Result<()> {
     writeln!(std::io::stdout(), "{reply}").map_err(|e| e.to_string())?;
     std::io::stdout().flush().map_err(|e| e.to_string())
 }

@@ -101,6 +101,10 @@ class LauncherCtgpTests(unittest.TestCase):
         preference = page.locator("#ctgp-enabled")
         expect(preference).not_to_be_checked()
         expect(page.locator("#ctgp-layout")).to_have_value("added")
+        expect(page.locator("#tile-ctgp-source small")).to_contain_text("1.1.1")
+        expect(page.locator("#ctgp-hint")).to_contain_text("Adaptação não oficial para jogar offline.")
+        details = page.locator("#ctgp-card details")
+        expect(details).to_contain_text("O CTGP Deluxe funciona offline.")
         expect(page.locator("#ctgp-enabled")).to_be_disabled()
         expect(page.locator("#ctgp-import")).to_be_enabled()
         page.locator("#ctgp-source").fill("D:/Jogos/CTGPDX")
@@ -152,6 +156,7 @@ class LauncherCtgpTests(unittest.TestCase):
             "64 pistas do CTGP em 16 copas novas; as originais continuam nas copas delas. Vale ao iniciar o jogo.",
             timeout=5000)
         page.locator("#language").select_option("en")
+        expect(details).to_contain_text("CTGP Deluxe plays offline.")
         expect(page.locator("#ctgp-hint")).to_have_text(
             "64 CTGP courses in 16 new cups; the originals stay in their cups. Applies when starting the game.",
             timeout=5000)
@@ -167,6 +172,7 @@ class LauncherCtgpTests(unittest.TestCase):
                                ("es", "Juego original. Actívalo para jugar las 64 pistas de CTGP.")):
             page.locator("#language").select_option(language)
             expect(page.locator("#ctgp-hint")).to_have_text(text, timeout=5000)
+        expect(details).to_contain_text("CTGP Deluxe se juega sin conexión.")
         page.set_viewport_size({"width": 390, "height": 844})
         self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         screenshots = ROOT / "local/screenshots"

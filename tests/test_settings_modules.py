@@ -644,6 +644,7 @@ class SettingsModulesTests(unittest.TestCase):
         path.write_text(json.dumps(candidate))
         self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
         candidate['live_settings_supported'] = True
+        candidate['online_entry_supported'] = True
         path.write_text(json.dumps(candidate))
         self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
         split = page.locator('#config-field-split_screen_60fps')
@@ -691,6 +692,10 @@ class SettingsModulesTests(unittest.TestCase):
         self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
         self.assertFalse(page.evaluate("api('mods')")['variant_support'])
         candidate['files']['variant-codec'] = codec
+        del candidate['online_entry_supported']
+        path.write_text(json.dumps(candidate))
+        self.assertTrue(page.evaluate("api('status')")['candidate_stale'])
+        candidate['online_entry_supported'] = True
         path.write_text(json.dumps(candidate))
         self.assertFalse(page.evaluate("api('status')")['candidate_stale'])
         self.assertTrue(page.evaluate("api('mods')")['variant_support'])

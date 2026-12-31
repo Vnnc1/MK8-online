@@ -9,13 +9,17 @@ static uint32_t infinity_race_course(void) {
     return race_heap(rules,0x1a4,HEAP_BASE+kernel_heap_size()) ? LD32(rules+0x1a0) : 0;
 }
 
+extern bool mk8_online_infinity(void);
 static void infinity_race_report(bool racing) {
     static uint64_t next;
     static uint32_t last;
-    const char *path=getenv("RECOMP_INFINITY_RACE");
     uint64_t now=plat_now_ns();
-    if(!path || !*path || now<next) return;
+    if(now<next) return;
     next=now+1000000000ull;
+    // Local games already have a path in case the player connects later.
+    if(!mk8_online_infinity()) { last=0; return; }
+    const char *path=getenv("RECOMP_INFINITY_RACE");
+    if(!path || !*path) return;
     uint32_t course=racing ? infinity_race_course() : 0;
     if(course==last) return;
     FILE *f=fopen(path,"w");

@@ -6,13 +6,12 @@ conditional select of that index or 0, and then, possibly after other instructio
 register they preserve) or a `goto` within the function, the `base + (selected << 7)` computation. In the build copies
 of the verified units:
 - the builder (main_081.c) keeps its code and, at its one return, hands its object to mk8_cups_built, which copies the
-  entries into a runtime area with room for 49 (the game's 25 and two pages of 12);
-- in the 19 functions that read cups, each clamp allows 49 (0x31) and the computation it feeds becomes
+  entries into a runtime area with room for 73 (the game's 25 and four pages of 12);
+- in the 19 functions that read cups, each clamp allows 73 (0x49) and the computation it feeds becomes
   mk8_cup_entry(base, index): that area for the builder's object, the original arithmetic (and limit) otherwise.
 Each unit is checked by its SHA-256 and each function by its exact numbers of clamps and of computations; a clamp that
-cannot be followed to its computation is refused. main_082.c and main_115.c arrive as toolchain/experimental.py's copies
-(its Mii dialog and LAN vote hooks, in other functions) and are accepted by those copies' SHA-256. The game's behaviour
-does not change until cups are added.
+cannot be followed to its computation is refused. The units already patched by toolchain/experimental.py are
+accepted by those copies' SHA-256. The game's behaviour does not change until cups are added.
 """
 import re
 
@@ -21,6 +20,7 @@ from guest_source import verified_bytes
 BUILDER = '70003f96b0'
 # unit -> (SHA-256 of the generated unit, {function: (clamps, entry computations)})
 UNITS = {
+    'main_078.c': ('bf737d1f150f5a61d442c88b2b2b24abd11e3d5e5d8225648c59503db99f703e', {}),
     'main_081.c': ('70f5290b6efe074f0d7ecdca6ba8ee5d3342339563dd0732bb6c21e590122a19', {}),
     'main_082.c': ('c6d46af3e71b558fa38894d3b26de9569671c93a026f7a0cce99eb2e16707082',
                    {'70003fb134': (1, 1), '70003fb2b4': (5, 5), '70003fb4b8': (1, 1), '70003fb638': (9, 9),
@@ -42,7 +42,8 @@ UNITS = {
     'main_084.c': ('5951e724de88abddbbfa88d33550b6d214816134ac1000411f8b2f0937f9a5bd', {}),  # (the cup name lookup)
 }
 # Units as toolchain/experimental.py leaves them (its hooks are in other functions than the cup readers)
-AFTER_EXPERIMENTAL = {'main_082.c': 'f861292e6a6cb546924ca6f555bd28dce080afebdf251a7c8c9e3d9b8da7c814',
+AFTER_EXPERIMENTAL = {'main_078.c': 'a03336c782982404ff4afd8ca86f9d3ce4855b70c95d706a97a9f0faffcc0ae5',
+                      'main_082.c': 'f861292e6a6cb546924ca6f555bd28dce080afebdf251a7c8c9e3d9b8da7c814',
                       'main_115.c': 'cddddcba68768597f16f60322f4753f4c3e7c7ace2d9966708c5ae02d4fb758e',
                       'main_084.c': '51b673f39245c204f92b188f53c7347d8d70269e07fd7aa9434764a048d4d2a1'}
 # The readers that copy the chosen course into the selection (+0x2088), and the Grand Prix's (its 4 courses into its
@@ -67,7 +68,7 @@ PATHS = {
         ('L_700089ed48:;', '    c->x[20] = (uint64_t)(mk8_course_folder(c->x[21], c->x[20]));  // MK8 (toolchain/cup_relocation.py)'),
     ]),
 }
-# The cup select screen (runtime/mk8/support/cups.c: a third page with the added cups): function -> [(line found once
+# The cup select screen (runtime/mk8/support/cups.c: additional pages for added cups): function -> [(line found once
 # in it, 'before' or 'after', line to add)]. The button setups of both pages map each button's cup; the navigation
 # reports which way a page turn goes; the per-cup DLC check (main_182.c) and the cup name lookup (main_084.c)
 # answer for the added cups.
@@ -77,6 +78,9 @@ UI = {
                     '    c->x[24] = (uint64_t)(uint32_t)mk8_cup_page_id(c->x[24]);' + _MARK)],
     '7000495564': [('    { uint64_t ea = c->sp + 0x38ull; ST32(ea, (uint32_t)c->x[25]); }', 'before',
                     '    c->x[25] = (uint64_t)(uint32_t)mk8_cup_page_id(c->x[25]);' + _MARK)],
+    # The offline cup menu reads service 3's state + 0x1fb0 before deciding whether to show Time Trial rules.
+    '70004958c8': [('    (void)(subs32(c, (uint32_t)c->x[8], 0x1ull));\n    if (COND_EQ(c)) { goto L_7000495a88; }',
+                    'before', '    mk8_cup_menu_mode(c->x[8]);' + _MARK)],
     '70004966c8': [('    { uint64_t ea = c->x[19] + 0x5a3ull; ST8(ea, (uint32_t)c->x[8]); }', 'after',
                     '    mk8_cup_page_turn(c->x[20]);' + _MARK),
                    ('    { uint64_t ea = c->x[19] + 0x5a3ull; ST8(ea, 0u); }', 'after',
@@ -88,7 +92,8 @@ UI = {
                     '    { int64_t mk8_label = mk8_cup_label(LD32(c->x[0])); if (mk8_label >= 0) '
                     '{ c->x[0] = (uint32_t)mk8_label; return; } }' + _MARK)],
 }
-UI_UNITS = {'main_099.c': {'7000494b44'}, 'main_100.c': {'7000495564', '70004966c8'}, 'main_182.c': {'7000863428'}, 'main_084.c': {'700041fd6c'}}
+UI_UNITS = {'main_099.c': {'7000494b44'}, 'main_100.c': {'7000495564', '70004958c8', '70004966c8'},
+            'main_182.c': {'7000863428'}, 'main_084.c': {'700041fd6c'}}
 
 
 # nn::fs::OpenFile(FileHandle *, const char *path, int mode) in the SDK (sdk+0x50080, by its exported name): the
@@ -110,7 +115,18 @@ UI_UNITS['main_084.c'] = UI_UNITS['main_084.c'] | {'7000418ed0', '7000418e3c'}
 # ... and the menu's texture manager (main_082.c, f_7000405f74: room for 150) room for them too.
 UI['7000405f74'] = [('    c->x[3] = (uint32_t)(0x96ull);', 'after',
                      '    c->x[3] = (uint32_t)(0x96ull + (uint64_t)mk8_course_picture_places());' + _MARK)]
-UI_UNITS['main_082.c'] = {'7000405f74'}
+# UIHeap_Root and its parent TaskHeap back both UIHeap_Menu (cup art) and UIHeap_MenuSub (course images).
+UI['70003d6938'] = [('    c->x[8] = (uint32_t)(0x12000000ull);', 'after',
+                     '    c->x[8] += mk8_course_menu_heap() + mk8_course_picture_heap();' + _MARK)]
+UI_UNITS['main_078.c'] = {'70003d6938'}
+UI['70003fec08'] = [('    c->x[0] = (uint32_t)(0x118c0000ull);', 'after',
+                     '    c->x[0] += mk8_course_menu_heap() + mk8_course_picture_heap();' + _MARK)]
+UI['70004043b0'] = [('    c->x[0] = (uint32_t)(0u | 0x6000000ull);', 'after',
+                     '    c->x[0] += mk8_course_menu_heap();' + _MARK)]
+# UIHeap_MenuSub loads all course pictures before the 51 MiB title archive.
+UI['7000405f14'] = [('    c->x[0] = (uint32_t)(0x5400000ull);', 'after',
+                     '    c->x[0] += mk8_course_picture_heap();' + _MARK)]
+UI_UNITS['main_082.c'] = {'70003fec08', '70004043b0', '7000405f14', '7000405f74'}
 # ... and the screens that show a course's picture by a copy of its ID (main_089.c): the cup panel remembers the
 # record it is set to and gives the added picture's ID for it; the time trial screen gives it for the chosen cup's.
 UI['700043c2e8'] = [('    FN_ENTER(0x700043c2e8ull);', 'after', '    mk8_panel_record(c->x[0], c->x[1]);' + _MARK),
@@ -120,6 +136,26 @@ UI['700043c2e8'] = [('    FN_ENTER(0x700043c2e8ull);', 'after', '    mk8_panel_r
 UI['7000446068'] = [('    { uint64_t ea = c->x[19] + 0xb4ull; uint64_t v = LD32(ea); c->x[8] = (uint64_t)(v); }', 'after',
                      '    c->x[8] = (uint64_t)(uint32_t)mk8_course_picture_id(c->x[8]);' + _MARK)]
 UI_UNITS['main_089.c'] = {'700043c2e8', '7000446068'}
+
+# 4.0.1 BattleCourseSlct uses the base no-op at vtable +0x2a0, where the cup page
+# handles shoulders. Read the same P1 trigger word, then let the game rebind all eight panels.
+UI_UNITS['main_090.c'] = {'70004618f4'}
+UI['70004618f4'] = [('    FN_ENTER(0x70004618f4ull);', 'after', """
+    if (mk8_arena_pages() && c->x[0] && LD64(c->x[0]) == 0x70012717e8ull) {
+        extern void f_70008bf158(Cpu *), f_700049890c(Cpu *), f_700008c608(Cpu *);
+        Cpu saved = *c;
+        c->x[0] = 0;
+        f_70008bf158(c);
+        if (c->x[0] && mk8_arena_turn(LD32(c->x[0] + 0x10))) {
+            c->x[0] = saved.x[0];
+            f_700049890c(c);
+            c->x[0] = 0x7000ed87a1ull;
+            c->x[1] = 0x7000ed8620ull;
+            c->x[2] = c->x[3] = c->x[4] = 0;
+            f_700008c608(c);
+        }
+        *c = saved;
+    }""" + _MARK)]
 
 
 def patch_ui(body, name):
@@ -133,11 +169,16 @@ def patch_ui(body, name):
 DECLARATIONS = ('uint64_t mk8_cup_entry(uint64_t base, uint64_t index);  // MK8 (toolchain/cup_relocation.py)\n'
                 'uint64_t mk8_cup_page_id(uint64_t id);  // MK8 (toolchain/cup_relocation.py)\n'
                 'void mk8_cup_page_turn(uint64_t input);  // MK8 (toolchain/cup_relocation.py)\n'
+                'void mk8_cup_menu_mode(uint64_t mode);  // MK8 (toolchain/cup_relocation.py)\n'
+                'int64_t mk8_arena_pages(void);  // MK8 (toolchain/cup_relocation.py)\n'
+                'int64_t mk8_arena_turn(uint64_t keys);  // MK8 (toolchain/cup_relocation.py)\n'
                 'int64_t mk8_cup_owned(uint64_t id);  // MK8 (toolchain/cup_relocation.py)\n'
                 'int64_t mk8_cup_label(uint64_t id);  // MK8 (toolchain/cup_relocation.py)\n'
                 'uint64_t mk8_stream_path(uint64_t path);  // MK8 (toolchain/cup_relocation.py)\n'
                 'int64_t mk8_course_pictures(void);  // MK8 (toolchain/cup_relocation.py)\n'
                 'int64_t mk8_course_picture_places(void);  // MK8 (toolchain/cup_relocation.py)\n'
+                'uint64_t mk8_course_menu_heap(void);  // MK8 (toolchain/cup_relocation.py)\n'
+                'uint64_t mk8_course_picture_heap(void);  // MK8 (toolchain/cup_relocation.py)\n'
                 'uint64_t mk8_course_picture(uint64_t record, uint64_t load, uint64_t name);  // MK8 (toolchain/cup_relocation.py)\n'
                 'void mk8_panel_record(uint64_t panel, uint64_t record);  // MK8 (toolchain/cup_relocation.py)\n'
                 'uint64_t mk8_panel_picture(uint64_t panel, uint64_t id);  // MK8 (toolchain/cup_relocation.py)\n'
@@ -217,7 +258,7 @@ def patch_function(body, expected, call='mk8_cup_entry', extra=''):
     if (len(clamps), len(entries)) != expected:
         raise ValueError(f'Cup readers changed: {len(clamps)} clamps and {len(entries)} computations, {expected} expected')
     for i in clamps:
-        lines[i] = lines[i].replace('0x19ull', '0x31ull')
+        lines[i] = lines[i].replace('0x19ull', '0x49ull')
     for k in entries:
         entry = ENTRY.search(lines[k])
         lines[k] = lines[k].replace(entry.group(0), 'c->x[%s] = (uint64_t)(%s(c->x[%s], c->x[%s]%s));'

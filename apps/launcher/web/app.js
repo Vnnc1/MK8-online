@@ -1063,7 +1063,7 @@ function focusMod(id, action, index = -1) {
   (button || toggle || fallback).focus();
 }
 
-function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {} }) {
+function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_support = false, variant_targets = {}, track_support = false }) {
   installedModNames = mods.map(mod => mod.id);
   variantSupport = variant_support;
   const focused = document.activeElement?.dataset;
@@ -1104,10 +1104,10 @@ function renderRomfsMods({ mods, crashed, recovery, variants = {}, variant_suppo
       const entry = usage.get(id);
       const marker = entry?.marker || {};
       const target = marker.target && byId.get(variant_targets[id]);
-      const mode = !entry?.active ? "replacement" : marker.target ? "link" : "variant";
-      const caption = { replacement: "Substituição", variant: "Variante", link: "Complemento" };
+      const mode = !entry?.active ? "replacement" : marker.tracks ? "tracks" : marker.target ? "link" : "variant";
+      const caption = { replacement: "Substituição", variant: "Variante", link: "Complemento", tracks: "Pistas extras" };
       const button = modButton(entry?.invalid ? "Verificar" : caption[mode], "configure", id,
-        () => openModUsage(id, enabled, mode, entry, target, mods));
+        () => openModUsage(id, enabled, mode, entry, target, mods, track_support));
       button.dataset.mode = mode;
       button.disabled = !variant_support;
       row.insertCell().append(button);
@@ -1202,18 +1202,23 @@ function showModRoles(link, selected) {
   }
 }
 
-function driverPreferences(choices, marker, title, distinct, refresh) {
+function packPreferences(choices, savedChoices, marker, title, distinct, refresh, tracks) {
   const list = $("mod-driver-list");
   const empty = $("mod-driver-empty");
   const filter = $("mod-driver-filter");
   const select = $("mod-driver-select");
   const clear = $("mod-driver-clear");
   const rows = [];
+  i18n.text($("mod-drivers-title"), tracks ? "Pistas do pacote" : "Pilotos do pacote");
+  i18n.text($("mod-base-title"), tracks ? "Pista original" : "Piloto original");
+  i18n.text(empty, tracks ? "Nenhuma pista encontrada." : "Nenhum piloto encontrado.");
+  filter.placeholder = i18n.t(tracks ? "Filtrar por pista ou copa" : "Filtrar por nome ou piloto");
+  filter.setAttribute("aria-label", filter.placeholder);
   filter.value = "";
   list.replaceChildren();
   for (const choice of choices) {
-    const saved = marker.choices?.[choice.id];
-    const active = choice.status === "active";
+    const saved = savedChoices?.[choice.id];
+    const active = tracks || choice.status === "active";
     const row = document.createElement("div");
     const original = document.createElement("label");
     const check = document.createElement("input");
@@ -1236,19 +1241,28 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
     base.dataset.userContent = "";
     base.textContent = choice.base;
     info.append(base);
-    original.append(check, icon, info);
+    original.append(check);
+    if (!tracks) original.append(icon);
+    original.append(info);
     row.append(original);
     const label = document.createElement("input");
     if (active) {
       const detail = document.createElement("small");
-      i18n.text(detail, choice.portraits.length ? `${choice.portraits.length} de 3 retratos` : "Retratos genéricos");
-      const roles = { Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados" };
-      detail.title = choice.portraits.map(role => i18n.t(roles[role])).join(" · ");
+      if (tracks) {
+        detail.dataset.userContent = "";
+        detail.textContent = choice.battle ? i18n.t("Arena de batalha")
+          : [choice.dlc && "DLC", choice.cup].filter(Boolean).join(" · ");
+      } else {
+        i18n.text(detail, choice.portraits.length ? `${choice.portraits.length} de 3 retratos` : "Retratos genéricos");
+        const roles = { Chara: "Seleção de piloto", MapChara: "Minimapa", edChara: "Resultados" };
+        detail.title = choice.portraits.map(role => i18n.t(roles[role])).join(" · ");
+      }
       info.append(detail);
       label.type = "text";
       label.maxLength = 56;
       label.spellcheck = false;
-      label.placeholder = (!distinct && marker.label) || choice.name || (distinct ? title + " — " + choice.base : title);
+      label.placeholder = tracks ? choice.name || (choices.length > 1 ? title + " — " + choice.base : title)
+        : (!distinct && marker.label) || choice.name || (distinct ? title + " — " + choice.base : title);
       label.value = saved?.label || "";
       label.dataset.userContent = "";
       label.setAttribute("aria-label", i18n.t(`Nome no jogo de ${choice.base}`));
@@ -1274,7 +1288,9 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
   filter.oninput = () => {
     const text = filter.value.trim().toLowerCase();
     for (const { choice, row, label } of rows) {
-      row.hidden = ![choice.base, choice.name, label.value, label.placeholder].some(v => v?.toLowerCase().includes(text));
+      row.hidden = ![choice.base, choice.name, choice.cup, choice.dlc ? "DLC" : "",
+        choice.battle ? i18n.t("Arena de batalha") : "", label.value, label.placeholder]
+        .some(v => v?.toLowerCase().includes(text));
     }
     list.scrollTop = 0;
     refresh();
@@ -1282,7 +1298,7 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
   return {
     update() {
       const count = available.filter(r => r.check.checked).length;
-      i18n.text($("mod-driver-count"), `${count} de ${available.length} selecionados`);
+      i18n.text($("mod-driver-count"), tracks ? `${count} de ${available.length} selecionadas` : `${count} de ${available.length} selecionados`);
       for (const { check, label } of available) label.disabled = !check.checked;
       select.disabled = !available.some(r => !r.row.hidden && !r.check.checked);
       clear.disabled = !available.some(r => !r.row.hidden && r.check.checked);
@@ -1297,7 +1313,7 @@ function driverPreferences(choices, marker, title, distinct, refresh) {
   };
 }
 
-async function openModUsage(id, enabled, current, entry, target, mods) {
+async function openModUsage(id, enabled, current, entry, target, mods, trackSupport) {
   const request = ++inspection;
   const marker = entry?.marker || {};
   const previous = entry || null;
@@ -1326,12 +1342,14 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     return;
   }
   if (request !== inspection || !usageDialog.open) return;
-  const { drivers, parts, links, extra, choices = [] } = result;
+  const { drivers, parts, links, extra, choices = [], tracks = [] } = result;
   const active = choices.filter(c => c.status === "active");
   const multiple = choices.length > 1 || choices.length > 0 && !!marker.choices;
-  const preferences = multiple ? driverPreferences(choices, marker, marker.label || id, result.distinct_models, refreshUsage) : null;
+  let preferences, editing;
+  const draft = { variant: marker.choices, tracks: marker.tracks };
   const detected = [...Object.values(drivers), ...parts];
   const variant = detected.length > 0;
+  $("mod-tracks-option").hidden = !trackSupport || !tracks.length;
   if (variant) {
     i18n.text(status, multiple ? `${active.length} compatíveis · ${choices.length - active.length} indisponíveis`
       : `Mod para ${detected.join(" · ")}`);
@@ -1344,6 +1362,11 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
   else if (choices.some(c => c.status === "requires paired kart")) i18n.text(status, "Requer um kart compatível.");
   else if (extra) i18n.text(status, "Nenhuma variante compatível. Configure o mod do piloto como variante primeiro.");
   else i18n.text(status, "Nenhum piloto ou peça compatível. Este mod pode ser usado como substituição.");
+  if (tracks.length) {
+    i18n.text(status, !trackSupport ? "Prepare o jogo novamente para usar pistas extras."
+      : tracks.some(t => t.dlc) ? "As pistas de DLC exigem o Booster Course Pass ativo."
+      : "Em Pistas extras, o jogo ignora as alterações globais do pacote.");
+  } else if (result.track_error) i18n.text(status, "Não foi possível ler os mapas das pistas deste mod.");
   options.hidden = false;
   options.disabled = false;
   $("mod-variant-option").hidden = !variant;
@@ -1371,11 +1394,19 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     const link = links[select.value];
     $("mod-variant-name").hidden = label.disabled = mode !== "variant"
       || multiple && !parts.length && id.length <= 56 && !marker.label;
-    $("mod-drivers").hidden = mode !== "variant" || !multiple;
-    const empty = mode === "variant" && multiple && !preferences.update() && !parts.length;
+    const courses = mode === "tracks";
+    const showList = courses || mode === "variant" && multiple;
+    $("mod-drivers").hidden = !showList;
+    if (showList && editing !== mode) {
+      if (preferences) draft[editing] = preferences.values();
+      editing = mode;
+      preferences = packPreferences(courses ? tracks : choices, draft[mode], marker,
+        marker.label || id, result.distinct_models, refreshUsage, courses);
+    }
+    const empty = showList && !preferences.update() && (courses || !parts.length);
     $("mod-link-fields").hidden = select.disabled = mode !== "link";
     const waiting = mode === "link" && link && !mods.find(mod => mod.id === link.pack)?.enabled;
-    const message = empty ? "Selecione pelo menos um piloto."
+    const message = empty ? courses ? "Selecione pelo menos uma pista." : "Selecione pelo menos um piloto."
       : waiting ? "Ative a variante de destino para usar este complemento."
       : !enabled ? "Ative o mod na lista para usá-lo no jogo." : "";
     i18n.text(help, message);
@@ -1405,8 +1436,9 @@ async function openModUsage(id, enabled, current, entry, target, mods) {
     const change = { action: "configure", id, mode, previous };
     if (mode === "variant") {
       change.label = label.value.trim();
-      if (preferences) change.choices = preferences.values();
+      if (multiple) change.choices = preferences.values();
     }
+    if (mode === "tracks") change.choices = preferences.values();
     if (mode === "link") {
       const link = links[select.value];
       Object.assign(change, { target: link.pack, driver: link.driver, roles: [...selected] });
@@ -1767,7 +1799,7 @@ function renderCtgp(status, busyNow, running) {
       : "Jogo original. Ative para jogar as {0} pistas do CTGP.").replace("{0}", String(ctgp.courses))
     : ctgp.installed ? (ctgp.enabled ? "{0} pistas do CTGP no lugar das originais. Vale ao iniciar o jogo."
       : "Jogo original. Ative para jogar as {0} pistas do CTGP.").replace("{0}", String(ctgp.courses))
-    : "Importe a pasta extraída do ZIP oficial do CTGP Deluxe.");
+    : "Adaptação não oficial para jogar offline. Extraia o ZIP oficial do CTGP Deluxe 1.1.1 e selecione a pasta.");
   const failed = status.ctgp_import?.state === "failed";
   i18n.text($("ctgp-detail"), failed ? status.ctgp_import.detail
     : ctgp.installed && !ctgp.names_verified ? "Versão do CTGP diferente da 1.1.1: os nomes das pistas podem não corresponder." : "", { translateFields: true });
@@ -2013,14 +2045,10 @@ let previousSession = null;
 let lastSteamError = null;
 let steamData = null;
 let onlineService = "steam";
-// Which online server Start game enters, chosen on the Play page: the faster one (server_latency.rs) until the player
-// picks. Both stay usable; the Online tab keeps the accounts.
 let playNetwork = null;
-try { playNetwork = localStorage.getItem("mk8-play-network"); } catch { /* storage refused: the faster one */ }
-if (playNetwork !== "infinity" && playNetwork !== "rustendo") playNetwork = null;
 let latencyInfo = null;
+let onlineEntry = null;
 let rustendoInfo = null;
-const chosenNetwork = () => playNetwork || (latencyInfo?.best === "rustendo" ? "rustendo" : "infinity");
 function chooseOnline(service) {
   onlineService = service;
   for (const name of ["infinity", "rustendo", "steam"]) {
@@ -2028,6 +2056,7 @@ function chooseOnline(service) {
     $(`online-${name}`).setAttribute("aria-pressed", String(selected));
     $(`online-${name}-panel`).hidden = !selected;
   }
+  renderOnlineChoice();
   if (service === "steam") loadSteam();
   else if (service === "rustendo") loadRustendo();
   else loadInfinity();
@@ -2056,8 +2085,6 @@ for (const service of ["infinity", "rustendo"])
     }
   };
 
-// Rustendo: the browser signs in, then Rustendo is asked for a game; meanwhile the page asks again every 2 s (asking
-// is also what starts the game once Rustendo gave one, so it goes on while connecting, on any tab).
 let rustendoTimer = null;
 let rustendoConnecting = false;
 async function loadRustendo() {
@@ -2068,21 +2095,18 @@ async function loadRustendo() {
     info = await api("rustendo/state");
   } catch {
     i18n.text($("rustendo-profile"), "Não foi possível consultar o Rustendo.");
-    // Keep asking while a game is on its way: asking is what starts it.
     if (rustendoConnecting) rustendoTimer = setTimeout(loadRustendo, 2000);
     return;
   }
   const signingIn = info.signing_in;
   rustendoConnecting = info.connecting;
   rustendoInfo = info;
-  renderPlayServer();
+  renderOnlineChoice();
   renderStartButton();
   $("rustendo-login").hidden = signingIn || info.signed_in;
   $("rustendo-reopen").hidden = !signingIn;
   $("rustendo-cancel").hidden = !signingIn;
   showSignInLink("rustendo", signingIn && info.url);
-  $("rustendo-play").hidden = signingIn || !info.signed_in;
-  $("rustendo-play").disabled = info.connecting;
   $("rustendo-logout").hidden = signingIn || !info.signed_in;
   i18n.text($("rustendo-profile"),
     signingIn ? "Conclua o login no navegador."
@@ -2090,7 +2114,7 @@ async function loadRustendo() {
     : info.signed_in ? `Jogando como: ${info.name}` : "Você não entrou no Rustendo.");
   i18n.text($("rustendo-error"), info.error || "");
   $("rustendo-error").hidden = !info.error;
-  if (signingIn || info.connecting) rustendoTimer = setTimeout(loadRustendo, info.connecting ? 1000 : 2000);
+  if (signingIn || info.connecting || info.connected || infinityInfo?.play) rustendoTimer = setTimeout(loadRustendo, info.connecting ? 1000 : 2000);
 }
 async function rustendoCommand(command) {
   await api(`rustendo/${command}`, {});
@@ -2099,16 +2123,12 @@ async function rustendoCommand(command) {
 }
 for (const command of ["login", "reopen", "cancel", "logout"])
   $(`rustendo-${command}`).onclick = () => action(() => rustendoCommand(command));
-$("rustendo-play").onclick = () => {
-  choosePlayNetwork("rustendo");
-  return action(() => withPilot("session", () => rustendoCommand("play")));
-};
 $("online-steam").onclick = () => chooseOnline("steam");
 window.addEventListener("launchertabchange", ({detail}) => {
-  if (detail === "session") chooseOnline(onlineService);
-  else if (detail === "play") {
-    loadInfinity();
-    if (chosenNetwork() === "rustendo") refreshRustendo();
+  clearTimeout(latencyTimer);
+  if (detail === "session") {
+    chooseOnline(onlineService);
+    checkServers();
   }
 });
 
@@ -2116,12 +2136,9 @@ let infinityLoading = false;
 let infinityStage = "idle";
 let infinityShown = "";
 let infinityInfo = null;
-let infinityPending = false;
-let infinityReturn = false; // a sign-in ended: on to the Play page once its server is known
 const infinityOpen = () => !$("session").hidden && onlineService === "infinity";
-// The game starts once a seat is there, whichever page is open meanwhile.
 async function loadInfinity() {
-  if (infinityLoading || !infinityOpen() && $("play").hidden && !infinityInfo?.play) return;
+  if (infinityLoading || !infinityOpen() && !infinityInfo?.play) return;
   infinityLoading = true;
   try {
     renderInfinity(await api(infinityOpen() ? "infinity/state" : "infinity/brief"));
@@ -2137,21 +2154,12 @@ function renderInfinity(info) {
   const inBrowser = info.stage === "waiting" || info.stage === "confirming";
   const native = $("community-links").dataset.native === "true";
   if (info.stage === "choose" && infinityStage !== "choose") $("infinity-name").value = info.suggested;
-  if (infinityStage !== "idle" && info.stage === "idle") infinityReturn = !!info.name && !info.error;
   infinityStage = info.stage;
   const started = info.game && !infinityInfo?.game;
   infinityInfo = info;
-  renderPlayServer();
+  renderOnlineChoice();
   renderStartButton();
   if (started && !gamePid) refresh().catch(() => {});
-  if (infinityReturn && info.refusal) infinityReturn = false;
-  if (infinityReturn && info.verified && info.listed) {
-    infinityReturn = false;
-    if (info.selected && infinityOpen()) {
-      notice("");
-      showTab("play");
-    }
-  }
   $("infinity-name-form").hidden = !naming;
   $("infinity-name").disabled = $("infinity-create").disabled = info.stage !== "choose";
   $("infinity-login").hidden = signingIn || !info.can_sign_in;
@@ -2178,19 +2186,18 @@ function renderInfinity(info) {
     : !info.servers ? "Não foi possível consultar os servidores."
     : servers.length ? "" : "Nenhum servidor no ar agora.");
   const play = info.play;
+  $("infinity-leave").hidden = !play || !!onlineEntry;
   i18n.text($("infinity-play"), play ? (play.position ? `Na fila de ${play.name}: posição ${play.position}`
-    : `Entrando em ${play.name}…`) : info.game ? "Jogo em execução" : "");
+    : `Entrando em ${play.name}…`) : info.connected ? "Jogo em execução" : "");
   i18n.text($("infinity-play-error"), info.play_error || "");
   $("infinity-play-error").hidden = !info.play_error;
   // Drawn again only when something changed: a button keeps its focus.
-  const shown = JSON.stringify([servers, play?.endpoint, info.game, info.verified, info.selected, info.connected, signingIn, document.documentElement.lang]);
+  const shown = JSON.stringify([servers, play?.endpoint, info.game, canChoose(), info.verified, info.selected, info.connected, signingIn, document.documentElement.lang]);
   if (shown === infinityShown) return;
   infinityShown = shown;
   const row = server => {
     const occupancy = document.createElement("span");
     occupancy.textContent = `${server.players}/${server.capacity}`;
-    if (play?.endpoint === server.endpoint)
-      return listItem(server.name, [occupancy, steamButton("Cancelar", () => infinityCommand("leave"))]);
     const connected = info.connected === server.endpoint;
     if (connected || !info.connected && info.selected === server.endpoint) {
       const mark = document.createElement("strong");
@@ -2201,11 +2208,10 @@ function renderInfinity(info) {
     }
     const button = steamButton("Usar este servidor", async () => {
       await infinityCommand("server", { endpoint: server.endpoint });
-      choosePlayNetwork("infinity");
-      showTab("play");
+      if (canChoose()) $("online-connect").focus();
       return viewOnly;
     }, true);
-    button.disabled = !!play || info.game || !info.verified || signingIn;
+    button.disabled = !!play || info.game && !canChoose() || !info.verified || signingIn;
     return listItem(server.name, [occupancy, button]);
   };
   const official = servers.filter(server => server.official), community = servers.filter(server => !server.official);
@@ -2216,116 +2222,67 @@ function renderInfinity(info) {
   i18n.text($("infinity-community-title"), `Servidores da comunidade (${community.length})`);
   $("infinity-community-servers").replaceChildren(...community.map(row));
 }
-// The server Start game enters on Infinity. Nothing without an account: Start game opens the sign-in.
-function choosePlayNetwork(name) {
-  playNetwork = name;
-  try { localStorage.setItem("mk8-play-network", name); } catch { /* optional preference */ }
-  renderPlayServer();
-  if (name === "rustendo") refreshRustendo();
+// Only a pending request from the running game can use the Connect button.
+const canChoose = () => onlineEntry?.stage === "choose";
+function renderOnlineChoice() {
+  const entry = onlineEntry;
+  const steam = onlineService === "steam";
+  const rustendo = onlineService === "rustendo";
+  const account = rustendo ? rustendoInfo?.signed_in : infinityInfo?.verified && infinityInfo.selected;
+  const prompt = $("online-prompt");
+  $("online-choice").hidden = steam;
+  $("online-steam").disabled = !!entry;
+  $("online-default").hidden = !!entry || playNetwork === onlineService;
+  $("online-cancel").hidden = !entry;
+  $("online-connect").hidden = !canChoose() || !account;
+  i18n.text($("online-connect"), rustendo ? "Conectar ao Rustendo" : "Conectar ao Infinity");
+  const line = entry?.provider === "infinity" && infinityInfo?.play;
+  i18n.text(prompt, !entry
+    ? playNetwork === "infinity" ? "O jogo usa o Infinity para jogar online."
+      : playNetwork === "rustendo" ? "O jogo usa o Rustendo para jogar online."
+      : "Se você entrar em apenas uma conta, o jogo usará essa conta."
+    : canChoose() ? account ? "O jogo está aguardando sua conexão."
+      : !rustendo && infinityInfo?.verified ? "Escolha um servidor para continuar no jogo."
+      : "Entre na sua conta para continuar no jogo."
+    : line?.position ? `Na fila de ${line.name}: posição ${line.position}`
+    : entry.provider === "rustendo" ? "Conectando ao Rustendo…" : "Conectando ao Infinity…");
 }
-for (const button of $("play-network").querySelectorAll("[data-network]"))
-  button.onclick = () => choosePlayNetwork(button.dataset.network);
-async function refreshRustendo() {
-  rustendoInfo = await api("rustendo/state").catch(() => rustendoInfo);
-  renderPlayServer();
-}
-function renderPlayNetwork(hidden) {
-  const box = $("play-network"), chosen = chosenNetwork();
-  box.hidden = hidden;
-  for (const button of box.querySelectorAll("[data-network]")) {
-    const name = button.dataset.network, ms = latencyInfo?.[`${name}_ms`];
-    button.setAttribute("aria-checked", String(name === chosen));
-    const label = button.querySelector(".play-network-ms");
-    label.textContent = ms != null ? `${ms} ms` : "";
-    label.classList.toggle("best", latencyInfo?.best === name);
+
+function updateEntry(next) {
+  const previous = onlineEntry;
+  onlineEntry = next;
+  const prompt = canChoose() && (previous?.id !== next.id || previous.stage !== "choose");
+  if (next && (prompt || previous?.id !== next.id)) {
+    onlineService = next.provider || playNetwork || (latencyInfo?.best === "rustendo" ? "rustendo" : "infinity");
+    if (prompt) showTab("session");
+    else if (!$("session").hidden) chooseOnline(onlineService);
+  } else if (!next && previous && !$("session").hidden) {
+    showTab("play");
+    $("play-main").focus();
   }
+  renderOnlineChoice();
+  if (prompt) $(`online-${onlineService}`).focus();
 }
-function renderPlayServer() {
-  const info = infinityInfo;
-  const offline = !canStartGame && !gamePid || ctgpOffline || steamSession;
-  const rustendo = chosenNetwork() === "rustendo" && !info?.play;
-  // (no switching while a game, a line on Infinity or a Rustendo connection is under way)
-  renderPlayNetwork(offline || !!gamePid || !!info?.play || rustendoConnecting);
-  $("play-beta").hidden = offline || !!gamePid;
-  i18n.text($("play-beta"), rustendo
-    ? "Iniciar jogo entra no online do Rustendo. Para jogar sem internet, use Iniciar offline na seta."
-    : "Iniciar jogo entra no online do Infinity. Para jogar sem internet, use Iniciar offline na seta.");
-  i18n.text($("play-server-change"), rustendo ? "Conta Rustendo" : "Trocar servidor");
-  if (rustendo) {
-    const r = rustendoInfo;
-    $("play-server").hidden = offline || !!gamePid;
-    $("play-server-error").hidden = !r?.error || offline;
-    i18n.text($("play-server-error"), r?.error || "");
-    i18n.text($("play-server-name"), r?.connecting ? "Conectando ao Rustendo…"
-      : r?.signed_in ? `Conta Rustendo: ${r.name}` : "Você não entrou no Rustendo.");
-    $("play-server-change").hidden = !!r?.connecting;
-    return;
-  }
-  // A line being waited in stays in view: Start game leaves it.
-  $("play-server").hidden = !info?.play && (!info?.name || offline || !!info.game);
-  $("play-server-error").hidden = !info?.play_error || offline;
-  if (!info) return;
-  i18n.text($("play-server-error"), info.play_error || "");
-  const server = info.servers?.find(server => server.endpoint === info.selected);
-  i18n.text($("play-server-name"), info.play
-    ? (info.play.position ? `Na fila de ${info.play.name}: posição ${info.play.position}` : `Entrando em ${info.play.name}…`)
-    : server ? `Servidor: ${server.name} (${server.players}/${server.capacity})`
-    : info.refusal && !info.verified ? `Conta: ${info.name}`
-    : info.verified && info.listed ? "Nenhum servidor selecionado." : "Procurando servidores…");
-  $("play-server-change").hidden = !!info.play;
-}
-function openInfinity() {
-  onlineService = "infinity";
-  showTab("session");
-  return viewOnly;
-}
-function openRustendo() {
-  onlineService = "rustendo";
-  showTab("session");
-  return viewOnly;
-}
-$("play-server-change").onclick = () => chosenNetwork() === "rustendo" ? openRustendo() : openInfinity();
-// Starts the game on Rustendo, or opens its sign-in. Asking Rustendo again is what starts the game (loadRustendo).
-async function playRustendo() {
-  const info = await api("rustendo/state");
-  rustendoInfo = info;
-  renderPlayServer();
-  if (!info.signed_in) {
-    notice("Entre no Rustendo para jogar.");
-    return openRustendo();
-  }
-  return withPilot("play", async () => {
-    rustendoConnecting = true;
-    await api("rustendo/play", {});
-    await loadRustendo();
-    return viewOnly;
-  });
-}
-// Starts the game on the selected server, or opens what is missing: the sign-in, or the choice of a server.
-async function playInfinity() {
-  let info;
-  for (let tries = 0; tries < 60; tries++) {
-    info = await api("infinity/state");
-    if (!info.name || info.stage !== "idle" || info.refusal && !info.verified || info.verified && info.listed) break;
-    await new Promise(done => setTimeout(done, 300)); // just opened: the account and the servers are being asked for
-  }
-  renderInfinity(info);
-  if (!info.name || !info.verified) {
-    if (!info.name) notice("Entre com o Discord para jogar no Infinity.");
-    return openInfinity();
-  }
-  if (!info.selected) {
-    notice("Escolha um servidor para jogar online.");
-    return openInfinity();
-  }
-  return withPilot("play", () => infinityCommand("play", { endpoint: info.selected }));
-}
+
+$("online-default").onclick = () => action(async () => {
+  const provider = onlineService;
+  await api("servers/provider", { provider });
+  playNetwork = provider;
+  renderOnlineChoice();
+});
+$("online-connect").onclick = () => action(async () => {
+  if (!canChoose()) return;
+  const entry = onlineEntry.id;
+  if (onlineService === "rustendo") await api("rustendo/play", { entry });
+  else await api("infinity/play", { entry, endpoint: infinityInfo.selected });
+});
+$("online-cancel").onclick = () => action(() => api("online/cancel", { entry: onlineEntry.id }));
 async function infinityCommand(command, body = {}) {
   await api(`infinity/${command}`, body);
   await loadInfinity();
   return viewOnly;
 }
-for (const command of ["login", "reopen", "cancel", "logout"])
+for (const command of ["login", "reopen", "cancel", "logout", "leave"])
   $(`infinity-${command}`).onclick = () => action(() => infinityCommand(command));
 $("infinity-name-form").onsubmit = event => {
   event.preventDefault();
@@ -2429,68 +2386,41 @@ setInterval(loadInfinity, 2000);
 
 /* ---------- Jogar e suporte ---------- */
 const playSolo = () => api("play", { online: false });
-// Steam rooms and CTGP start the game without Infinity (CTGP plays offline).
 const playAuto = () => api("play", { startup: "auto" });
-const playOffline = () => api("play", { startup: "offline" });
-const optionsPanel = $("play-options-panel");
-const optionsToggle = $("play-options");
-const playSplit = optionsPanel.parentElement;
-function showPlayOptions(open) {
-  optionsPanel.hidden = !open;
-  optionsToggle.setAttribute("aria-expanded", String(open));
-}
-optionsToggle.onclick = () => {
-  showPlayOptions(optionsPanel.hidden);
-  if (!optionsPanel.hidden) $("play-offline").focus();
-};
-document.addEventListener("click", event => {
-  if (!event.target.closest(".play-split")) showPlayOptions(false);
-});
-playSplit.addEventListener("focusout", event => {
-  if (event.relatedTarget && !playSplit.contains(event.relatedTarget)) showPlayOptions(false);
-});
-playSplit.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !optionsPanel.hidden) {
-    showPlayOptions(false);
-    optionsToggle.focus();
-  }
-});
-window.addEventListener("launchertabchange", () => showPlayOptions(false));
 let gamePid = null;
 let launchPending = "";
 let stopRequested = null;
 let canStartGame = false;
 let steamSession = false;
+let roomPending = false;
 
 function renderStartButton() {
   const stopping = stopRequested?.pid === gamePid && stopRequested.until > Date.now();
-  // While a seat on an Infinity server is being taken, that game is the one that starts; in a line, Start game leaves it.
-  const play = !gamePid && infinityInfo?.play;
-  const inLine = !!play && play.position > 0;
-  const entering = !gamePid && (infinityPending || !!play || rustendoConnecting) && !inLine;
-  const text = launchPending || (stopping ? "Encerrando jogo…" : gamePid ? "Parar jogo"
-    : entering ? "Iniciando jogo…" : inLine ? "Sair da fila" : "Iniciar jogo");
+  const starting = !gamePid && (roomPending || !!infinityInfo?.play || rustendoConnecting);
   const start = $("play-main");
-  i18n.text(start, text);
-  start.disabled = savingMod || !!launchPending || stopping || entering
-    || (!gamePid && !inLine && (!canStartGame || modsImporting));
-  playSplit.dataset.running = String(!!gamePid);
-  playSplit.setAttribute("aria-busy", String(!!launchPending || stopping));
-  const optionsDisabled = savingMod || modsImporting || !canStartGame || !!gamePid || !!launchPending || entering || inLine;
-  optionsToggle.hidden = !!gamePid;
-  optionsToggle.disabled = $("play-offline").disabled = optionsDisabled;
-  if (optionsDisabled) showPlayOptions(false);
+  i18n.text(start, launchPending || (stopping ? "Encerrando jogo…" : gamePid ? "Parar jogo"
+    : starting ? "Iniciando jogo…" : "Iniciar jogo"));
+  start.disabled = savingMod || !!launchPending || stopping || starting
+    || (!gamePid && (!canStartGame || modsImporting));
+  start.parentElement.setAttribute("aria-busy", String(!!launchPending || stopping));
+  const hint = $("play-hint");
+  hint.hidden = !canStartGame || offlinePack || !!gamePid || starting || !!launchPending;
+  i18n.text(hint, steamSession ? "O jogo vai entrar na sala conectada."
+    : "Escolha um modo online no jogo para se conectar.");
   updateSettingsLock();
 }
 
 async function playAction(label, fn) {
   if (busy || launchPending) return;
+  const start = $("play-main");
+  const restoreFocus = document.activeElement === start;
   launchPending = label;
   renderStartButton();
   try { await action(fn); }
   finally {
     launchPending = "";
     renderStartButton();
+    if (restoreFocus && document.activeElement === document.body && !$("play").hidden) start.focus();
   }
 }
 
@@ -2539,7 +2469,6 @@ function playShimmer() {
 }
 
 $("play-main").onclick = () => {
-  showPlayOptions(false);
   if (gamePid) {
     const pid = gamePid;
     return playAction("Encerrando jogo…", async () => {
@@ -2547,32 +2476,14 @@ $("play-main").onclick = () => {
       stopRequested = { pid, until: Date.now() + 5000 };
     });
   }
-  if (infinityInfo?.play) return action(() => infinityCommand("leave"));
-  if (!busy && !launchPending && !infinityPending) {
-    // Optional feedback must never interrupt launch.
-    try { playSparkles(); } catch {}
-    try { playShimmer(); } catch {}
-  }
-  if (ctgpOffline || steamSession) return playAction("Iniciando jogo…", () => withPilot("play", playAuto));
-  if (chosenNetwork() === "rustendo" && !infinityInfo?.play) {
-    if (busy || launchPending || rustendoConnecting) return;
-    return action(playRustendo);
-  }
-  // Start game plays online on Infinity: it opens the sign-in or the server choice when one is missing.
-  if (busy || launchPending || infinityPending) return;
-  infinityPending = true;
-  renderStartButton();
-  return action(playInfinity).finally(() => {
-    infinityPending = false;
-    renderStartButton();
-  });
-};
-$("play-offline").onclick = () => {
-  showPlayOptions(false);
-  return playAction("Iniciando jogo…", () => withPilot("play", playOffline));
+  if (busy || launchPending) return;
+  // Optional feedback must never interrupt launch.
+  try { playSparkles(); } catch {}
+  try { playShimmer(); } catch {}
+  return playAction("Iniciando jogo…", () => withPilot("play", playAuto));
 };
 $("play-online").onclick = () => action(() => withPilot("session", () => api("play", { online: true })));
-let ctgpOffline = false;
+let offlinePack = false;
 $("community-links").onclick = $("support-credits").onclick = $("infinity-links").onclick = event => {
   const link = event.target.closest("a");
   if (!link || (!window.__TAURI_INTERNALS__ && $("community-links").dataset.native !== "true")) return;
@@ -2725,8 +2636,9 @@ function refresh() {
 }
 async function refreshStatus() {
   const status = await api("status");
+  playNetwork = status.online_provider;
   setBuildOutdated(!!status.candidate_outdated);
-  ctgpOffline = !!status.ctgp?.enabled;
+  offlinePack = !!status.ctgp?.enabled || !!status.tracks_enabled;
   const nextGamePid = status.game_pid || null;
   if (gamePid && gamePid !== nextGamePid) settingsSyncPending = true;
   gamePid = nextGamePid;
@@ -2837,17 +2749,19 @@ async function refreshStatus() {
   }
   canStartGame = playReady && !running && status.setup.state !== "running" && !miiBusy && !dlcBusy && !diagnosing;
   if (stopRequested?.pid !== gamePid) stopRequested = null;
-  steamSession = status.session.hosting || status.session.connected || status.session.steam_active;
+  steamSession = status.session.hosting || status.session.connected || status.session.steam_active
+    || status.session.slot != null || !!status.session.pending_play || !!status.session.room_connecting;
+  roomPending = !!status.session.pending_play || (steamSession && !status.session.connected);
   renderStartButton();
   $("play-online").hidden = !status.session.connected;
-  $("play-online").disabled = !canStartGame || !!gamePid || !status.session.connected;
-  renderPlayServer();
+  $("play-online").disabled = !canStartGame || !!gamePid || roomPending || !status.session.connected;
+  updateEntry(status.online_entry);
   $("community-links").dataset.native = String(status.windowed);
   const session = status.session;
-  const active = session.hosting || session.slot !== null;
+  const active = session.hosting || session.slot != null || !!session.room_connecting;
   for (const id of ["steam-host", "steam-host-manual"]) {
     $(id).hidden = active;
-    $(id).disabled = ctgpOffline || !!status.game_pid || running || status.setup.state === "running" || miiBusy || dlcBusy;
+    $(id).disabled = offlinePack || !!status.game_pid || running || status.setup.state === "running" || miiBusy || dlcBusy;
   }
   if (!busy && document.activeElement !== $("steam-navigation")) {
     $("steam-navigation").value = session.steam_auto_join === false ? "manual" : "automatic";
@@ -2855,7 +2769,7 @@ async function refreshStatus() {
   $("steam-room").hidden = !active;
   $("leave").disabled = !!status.game_pid;
   const guests = Math.max(0, session.participants - (session.connected ? 1 : 0));
-  i18n.text($("peers"), session.pending_play
+  i18n.text($("peers"), session.room_connecting ? "Conectando à sala…" : session.pending_play
     ? "Abrindo o jogo na sala…"
     : session.hosting
       ? guests > 0
@@ -2956,15 +2870,14 @@ $("vote-poll").onclick = async () => {
   }
 };
 */
-// Once per launcher version: online play has two servers, and the launcher suggests the one that answers faster.
+// The notice is local. Measure the servers only when the player visits Online.
 const onlineNotice = $("online-notice");
 function noticeSeen() {
   api("vote/notice", {}).catch(() => {});
 }
 onlineNotice.addEventListener("close", noticeSeen);
 $("online-notice-online").onclick = () => { onlineNotice.close(); showTab("session"); };
-// Which server answers faster from here (server_latency.rs): only a suggestion, both stay open. Shown in Online and in
-// the startup notice, and as a notification once per new suggestion.
+// A latency suggestion never overrides the player's choice.
 const serverNames = { infinity: "Infinity", rustendo: "Rustendo" };
 function adviceSentences(info) {
   const i = info.infinity_ms, r = info.rustendo_ms;
@@ -2988,20 +2901,18 @@ function renderAdvice(element, info) {
 let latencyTimer = null;
 async function checkServers() {
   clearTimeout(latencyTimer);
+  if ($("session").hidden) return;
   const info = await api("servers/latency").catch(() => null);
-  if (!info) return;
+  if (!info || $("session").hidden) return;
   if (!info.measured) {
     latencyTimer = setTimeout(checkServers, 1500);
     return;
   }
   latencyInfo = info;
-  renderPlayServer();
   renderAdvice($("server-advice-text"), info);
   $("server-advice").hidden = !info.best;
-  renderAdvice($("online-notice-advice"), info);
-  if (info.best && info.new) {
-    // (the startup notice already shows it)
-    if (!onlineNotice.open) notice(info.best === "both"
+  if (info.best && info.new && !playNetwork) {
+    notice(info.best === "both"
       ? "Infinity e Rustendo respondem de forma parecida da sua conexão. Você pode usar os dois; veja a aba Online."
       : `Servidor recomendado para a sua conexão: ${serverNames[info.best]}. Você pode usar os dois; veja a aba Online.`);
     api("servers/advised", { best: info.best }).catch(() => {});
@@ -3011,7 +2922,6 @@ async function checkServers() {
 async function onlineAtStartup() {
   const info = await api("vote").catch(() => null); // (the startup notice is kept with the paused vote's state)
   if (info?.notice && !document.querySelector("dialog[open]")) onlineNotice.showModal();
-  checkServers();
 }
 (async () => {
   try {

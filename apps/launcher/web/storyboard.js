@@ -137,7 +137,7 @@
         ${!dlc && state.layout.startsWith('dlc') && !state.dlc.enabled ? message('neutral', 'Para ver essas copas no jogo, importe e ative também o Booster Course Pass.') : ''}
         <div class="row">${button('flow-addon-import', working ? 'Importando…' : item.installed ? 'Importar novamente' : dlc ? 'Importar DLC' : 'Importar CTGP', working || !item.selected, 'primary')}</div>
         ${state.error ? message('failure', state.error) : ''}
-        <p class="hint">${dlc ? 'Desativar mantém os arquivos e os saves. Nas salas Steam, todos precisam usar o mesmo estado de DLC.' : 'CTGP usa saves próprios, iniciados como cópia dos seus. Desativar volta ao jogo original. Nas salas Steam, todos precisam do mesmo pacote.'}</p>
+        <p class="hint">${dlc ? 'Desativar mantém os arquivos e os saves. Nas salas Steam, todos precisam usar o mesmo estado de DLC.' : 'CTGP usa saves próprios, iniciados como cópia dos seus. Desativar volta ao jogo original. O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.'}</p>
       </div>`;
   }
 

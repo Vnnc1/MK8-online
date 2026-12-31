@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from toolchain.native import DEFAULT_COMPILER, compiler_env
+from toolchain.native import DEFAULT_COMPILER, cflags, compiler_env
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'toolchain'))
@@ -93,7 +93,7 @@ class GuestBootLogoTests(unittest.TestCase):
             binary = folder / 'boot.exe'
             source.write_text(FIXTURE, encoding='utf-8')
             build = subprocess.run([
-                str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+                *cflags(), '-O1', '-UNDEBUG',
                 '-I' + str(ROOT / 'runtime/mk8'), str(source), '-o', str(binary),
             ], env=compiler_env(), capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stderr)

@@ -136,7 +136,10 @@ fn attempt(request: &Request, scratch: &Path) -> Result<Option<Vec<String>>> {
     fs::create_dir_all(&mods).map_err(|e| e.to_string())?;
     for id in &request.mods {
         let path = source.join(id);
-        if romfs_mods::is_link(&path.symlink_metadata().map_err(|e| e.to_string())?) {
+        // A replacement-only probe would load a registered pack's entire RomFS globally.
+        if romfs_mods::is_link(&path.symlink_metadata().map_err(|e| e.to_string())?)
+            || romfs_mods::variants::enrolled(&path).map_err(|e| e.to_string())?
+        {
             return Ok(None);
         }
         fs::create_dir(mods.join(id)).map_err(|e| e.to_string())?;

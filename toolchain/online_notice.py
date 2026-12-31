@@ -1,21 +1,41 @@
-"""The notice MK8's Online Play shows without a network: how this build plays with others.
+"""Handle MK8 4.0.1's explicit online requests without disturbing local play."""
+import shutil
+from pathlib import Path
 
-Upstream's notice (runtime/ui/online_rows.mm) asks SMM2 players to sign in to its community service (Nextendo
-Network). MK8 4.0.1's Online Play works when the launcher starts the game on an Infinity server (Start game); races with
-friends can also go through a room of the MK8-online launcher and the game's own LAN Play. CTGP starts offline and gets its own notice.
-"""
+MESSAGES = '''extern "C" const char *mk8_online_error(void) {
+    return mk8_menu_text(mk8_menu_language(),
+        "Check your connection and your account under Online in the launcher.",
+        "Confira sua conexão e sua conta na aba Online do launcher.",
+        "Comprueba tu conexión y tu cuenta en la pestaña En línea del launcher.");
+}
+extern "C" void mk8_online_message(int status) {
+    auto lang = mk8_menu_language();
+    if (status == -3)
+        menu_notice(mk8_menu_text(lang, "Turn off the experimental Mii head in the launcher before playing online.",
+            "Desative a cabeça Mii experimental no launcher antes de jogar online.",
+            "Desactiva la cabeza Mii experimental en el launcher antes de jugar en línea."), 4);
+    else if (status < 0)
+        menu_notice(mk8_menu_text(lang, "Could not connect. Check Online in the launcher.",
+            "Não foi possível conectar. Confira Online no launcher.",
+            "No se pudo conectar. Revisa En línea en el launcher."), 4);
+    else if (status == 0)
+        menu_notice(mk8_menu_text(lang, "Continue in the launcher. Press B to cancel.",
+            "Continue no launcher. Pressione B para cancelar.",
+            "Continúa en el launcher. Pulsa B para cancelar."), 2);
+    else
+        menu_notice(mk8_menu_text(lang, "Press B to cancel.",
+            "Pressione B para cancelar.", "Pulsa B para cancelar."), 2);
+}
+'''
 
 OLD = '''        snprintf(t, sizeof t, "You're offline. The game needs its online service, even for Course Practice: open %s, "
                  "Online, and sign in to Nextendo Network.", menu);
 '''
-NEW = '''        (void)menu;  // MK8 (toolchain/online_notice.py): Online Play works only when the launcher starts the game on Infinity.
+NEW = '''        (void)menu;
         snprintf(t, sizeof t, "%s", mk8_menu_text(mk8_menu_language(),
-                 "To play online, close the game and open it again with Start game in the launcher (Infinity). "
-                 "For LAN races, join a room in the MK8-online launcher, then in Wireless Play hold L + R and press the left stick.",
-                 "Para jogar online, feche o jogo e abra de novo pelo Iniciar jogo do launcher (Infinity). "
-                 "Para correr via LAN, entre numa sala do launcher e, no Wireless Play, segure L + R e aperte o analógico esquerdo.",
-                 "Para jugar en línea, cierra el juego y ábrelo de nuevo con Iniciar juego en el launcher (Infinity). "
-                 "Para carreras por LAN, entra en una sala del launcher y, en Wireless Play, mantén L + R y pulsa el stick izquierdo."));
+                 "Open Online in the launcher to set up Infinity or Rustendo. For LAN races, join a room in the MK8-online launcher.",
+                 "Abra Online no launcher para configurar o Infinity ou o Rustendo. Para jogar em LAN, entre em uma sala do launcher.",
+                 "Abre En línea en el launcher para configurar Infinity o Rustendo. Para jugar en LAN, únete a una sala del launcher."));
 '''
 SIGNED_IN = "    if (nextendo_signed_in() && net_backend_setting() != NET_BACKEND_NEXTENDO)"
 CTGP_NOTICE = '''    const char *pack = getenv("MK8_ROMFS_OVERLAY");
@@ -32,7 +52,27 @@ def prepare(runtime):
     text = source.read_text(encoding='utf-8')
     if text.count(OLD) != 1 or text.count(SIGNED_IN) != 1:
         raise ValueError('Online notice boundary changed upstream')
-    source.write_text(text.replace(SIGNED_IN, CTGP_NOTICE).replace(OLD, NEW), encoding='utf-8')
+    source.write_text(text.replace(SIGNED_IN, CTGP_NOTICE).replace(OLD, NEW) + '\n' + MESSAGES, encoding='utf-8')
+
+    source = runtime/'services/nifm.c'
+    text = source.read_text(encoding='utf-8')
+    edits = [
+        ('static void request(Service *s, IpcReq *req, IpcResp *resp) {',
+         '#include "mk8_online_entry.h"\n\nstatic void request(Service *s, IpcReq *req, IpcResp *resp) {'),
+        ('    NifmRequest *r = s->state;', '''    NifmRequest *r = s->state;
+    if (req->cmd == 3) entry_waiting(r, true);
+    if (req->cmd == 0 && entry_waiting(r, false)) {
+        OUT(uint32_t, 0) = REQUEST_ON_HOLD; resp_size(resp, 4); return;
+    }'''),
+        ('        extern void online_offline_notice(void);\n        online_offline_notice();', '        hold_entry(r);'),
+    ]
+    for old, new in edits:
+        if text.count(old) != 1:
+            raise ValueError('NIFM request boundary changed upstream')
+        text = text.replace(old, new)
+    source.write_text(text, encoding='utf-8')
+    shutil.copyfile(Path(__file__).resolve().parents[1]/'runtime/mk8/net/online_entry.h',
+                    source.with_name('mk8_online_entry.h'))
 
     source = runtime/'services/am.c'
     text = source.read_text(encoding='utf-8')

@@ -62,6 +62,19 @@ int main(int argc, char **argv) {
         usermods_note_crash();
         return 0;
     }
+    if (argc==2 && !strcmp(argv[1],"track-crash")) {
+        read_asset("Course/sample.bin","pack");
+        assert(!mk8_variant_overlay());
+        // A guest reboot must not load a replacement over the launcher's checked course files.
+        assert(usermods_set_enabled(0,true,NULL,0) && mk8_variants_changed());
+        soft_reset();
+        read_asset("Course/sample.bin","pack");
+        assert(mk8_variants_changed());
+        assert(usermods_set_enabled(0,false,NULL,0) && !mk8_variants_changed());
+        usermods_note_crash();
+        assert(mk8_active_romfs_mods());
+        return 0;
+    }
     if (argc==2 && !strcmp(argv[1],"variant-enable")) {
         read_asset("Course/sample.bin","first");
         assert(!mk8_variants_changed() && usermods_set_enabled(1,true,NULL,0));

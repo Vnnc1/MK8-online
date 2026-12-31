@@ -28,6 +28,8 @@ The launcher uses [tiny_http_dh 0.12.4](https://crates.io/crates/tiny_http_dh/0.
 
 ## GameBanana
 
+The [offline course tests](log/ctgp-dlc.md#extra-courses-and-arenas) used [SitBar’s CT Pack](https://gamebanana.com/mods/372776), [Roulette Road](https://gamebanana.com/mods/761568) by JustAnotherUser0101, [Great ? Block Ruins](https://gamebanana.com/mods/744390) by Toothy1033 and [Trick Tour Pass REBOOT – Pauline Cup](https://gamebanana.com/mods/722559) by Croco 64. See each page for full credits. The project ships no files from these mods.
+
 For RAR and 7Z imports the launcher reads entries with the system [libarchive](https://www.libarchive.org/) library (Windows archiveint.dll or Linux libarchive.so.13). No archive library is bundled.
 
 [GameBanana](https://gamebanana.com/games/6507) supplies the public MK8 Deluxe mod and sound catalogs through API v11. Previews come from its image server. Mods, descriptions and artwork belong to their respective authors. The launcher links to the original submission and ships no community downloads. Follow each author's terms.

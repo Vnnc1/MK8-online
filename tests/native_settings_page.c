@@ -1,4 +1,5 @@
 #include "rt.h"
+#include "../net/auto_lan_menu.h"
 #include "settings_values.h"
 #include "../ui/settings_children.h"
 #include "controller_edit.h"
@@ -77,11 +78,17 @@ static Mk8Setting catalogue[SETTINGS_CATEGORIES][13];
 static int counts[]={13,4,2,5,2,2,2,2};
 static bool in_main=true;
 static bool native_style=true, auto_lan;
+static enum Mk8LanFocus lan_focus;
+void mk8_auto_lan_focus(enum Mk8LanFocus focus) { lan_focus=focus; }
 static enum Mk8TitlePhase title_active;
 bool mk8_auto_lan_requested(void) { return auto_lan; }
 static unsigned lan_room_players;
 unsigned mk8_guest_lan_editor_players(uint64_t manager) { (void)manager; return lan_room_players; }
 void mk8_auto_lan_menu_tick(uint64_t manager) { (void)manager; }
+bool mk8_online_rustendo(void) { return false; }
+static bool reporting;
+bool mk8_online_infinity(void) { return reporting; }
+void mk8_online_tick(bool entry, bool home, bool cancel) { (void)entry; (void)home; (void)cancel; }
 void mk8_title_input_phase(enum Mk8TitlePhase phase) { title_active=phase; }
 static unsigned race_input_players;
 static int eight_enabled;
@@ -751,10 +758,14 @@ static void check_shared_race(uint64_t manager) {
     ST32(rules+0x180,1); assert(!race_humans(rules));
     ST32(rules+0x1a0,27); now+=1000000000;
     assert(!raced_course(race)); // nothing is written before a race
+    infinity_race_report(true);
+    assert(!fopen(race,"r")); // the launcher provided a path, but the game is still offline
+    reporting=true; now+=1000000000;
     int cancels=cancel_sounds;
     finish_queue_full=true; save_state=0; mk8_settings_page_frame(manager);
     assert(raced_course(race)==27);
     check_race_report(race);
+    reporting=false;
     assert(!mk8_settings_page_active() && save_state==1 && finish_mode==SETTINGS_DETACHED);
     assert(cancel_sounds==cancels);
     finish_queue_full=false;
@@ -1513,6 +1524,8 @@ int main(void) {
     check_presence_pages();
     uint64_t title_manager=HEAP_BASE+20000,title_page=HEAP_BASE+25000;
     ST64(title_manager+0xc68,title_page);
+    ST64(title_manager+0x30,HEAP_BASE+22000); ST64(title_page+0x20,title_manager);
+    ST64(HEAP_BASE+22000+32*8,title_page); ST32(title_page+0xe8,32);
     ST64(title_page,MAIN_BASE+0x127cb38);
     native_style=false;
     // The stock title can buffer an advance in its entrance animation. Returning
@@ -1529,6 +1542,17 @@ int main(void) {
     ST32(title_page+0x120,4); ST32(title_page+0x124,0);
     mk8_settings_page_frame(title_manager); assert(title_active==MK8_TITLE_PROMPT);
     auto_lan=true; mk8_settings_page_frame(title_manager); assert(!title_active);
+    assert(lan_focus==MK8_LAN_FOCUS_NONE);
+    ST64(title_page,MAIN_BASE+0x1277a68); ST32(title_page+0xe8,59);
+    mk8_settings_page_frame(title_manager); assert(lan_focus==MK8_LAN_FOCUS_NONE);
+    ST64(HEAP_BASE+22000+59*8,title_page);
+    mk8_settings_page_frame(title_manager); assert(lan_focus==MK8_LAN_MII);
+    ST32(title_page+0x120,6);
+    mk8_settings_page_frame(title_manager); assert(lan_focus==MK8_LAN_FOCUS_NONE);
+    ST32(title_page+0x120,4); ST64(title_page,MAIN_BASE+0x127c840);
+    ST32(title_page+0xe8,33); ST64(HEAP_BASE+22000+33*8,title_page);
+    mk8_settings_page_frame(title_manager); assert(lan_focus==MK8_LAN_TOP);
+    ST64(title_page,MAIN_BASE+0x127cb38); ST32(title_page+0xe8,32);
     auto_lan=false; ST32(title_page+0x124,1);
     mk8_settings_page_frame(title_manager); assert(!title_active);
     ST32(title_page+0x124,0); ST32(title_page+0x120,3);
@@ -1598,7 +1622,7 @@ int main(void) {
     assert(pane_float(HEAP_BASE+14800,0x48)==.54f && cursor_width==850.f/.54f && cursor_height==79.f/.54f);
     for(unsigned i=1;i<=3;i++) assert(LD8(HEAP_BASE+26900+i*96+0x59)==105);
     assert(!(LD8(HEAP_BASE+26900+0x58)&1) && !(LD8(HEAP_BASE+26900+4*96+0x58)&1) && !(LD8(HEAP_BASE+26900+5*96+0x58)&1));
-    assert(!strcmp(rendered_labels[4],"Steam: LAN Play") && !strcmp(rendered[4],"Infinity: Online Play"));
+    assert(!strcmp(rendered_labels[4],"Steam: LAN Play") && !strcmp(rendered[4],"Online Play: Infinity / Rustendo"));
     press(2); finish_play_pulse();
     assert((LD8(HEAP_BASE+27536+0x58)&1) && pane_float(panes->row_focus,0x34)==75);
     assert(pane_float(panes->row_fills[4],0x34)==-65);

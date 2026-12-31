@@ -1,6 +1,7 @@
 """The two online servers: the startup notice, the suggested server (server_latency.rs) and the paused community vote."""
 import json
 import os
+import select
 import socket
 import subprocess
 import tempfile
@@ -37,6 +38,8 @@ class OnlineServerTests(unittest.TestCase):
 
     def launcher(self, notice=False):
         folder = self.folder / "data"
+        folder.mkdir()
+        (folder / "steam-integration.json").write_text("false")
         env = dict(os.environ, MK8_STARTUP_NOTICE="1" if notice else "0",
                    MK8_LATENCY_INFINITY=f"127.0.0.1:{self.server.getsockname()[1]}",
                    MK8_LATENCY_RUSTENDO=self.closed)
@@ -58,7 +61,7 @@ class OnlineServerTests(unittest.TestCase):
         page.goto(self.url)
         return page
 
-    def test_a_new_version_opens_with_the_two_servers_and_the_suggestion(self):
+    def test_the_startup_notice_does_not_probe_servers(self):
         page = self.launcher(notice=True)
         notice = page.locator("#online-notice")
         expect(notice).to_be_visible()
@@ -66,23 +69,24 @@ class OnlineServerTests(unittest.TestCase):
         expect(notice).to_contain_text("Official server in São Paulo, Brazil: lower latency for South America.")
         expect(notice).to_contain_text("Server in Germany: lower latency for Europe")
         expect(notice).not_to_contain_text("vote")
-        advice = page.locator("#online-notice-advice")
+        self.assertEqual(select.select([self.server], [], [], 1)[0], [])
+        page.locator("#online-notice-online").click()
+        expect(notice).to_be_hidden()
+        advice = page.locator("#server-advice")
         expect(advice).to_contain_text("From your connection, only Infinity answered.", timeout=20000)
         expect(advice).to_contain_text("Infinity should work better for you.")
         expect(advice).to_contain_text("You can use both.")
-        page.locator("#online-notice-online").click()
-        expect(notice).to_be_hidden()
-        # Seen in the notice: no notification about the same suggestion.
-        expect(page.locator("#notice-popup")).to_be_hidden()
         expect(page.locator("#server-advice")).to_contain_text("Recommended server")
         saved = json.loads((self.folder / "data/server-advice.json").read_text())
         self.assertEqual(saved["advised"], "infinity")
 
     def test_the_suggestion_is_a_notification_once_and_blocks_nothing(self):
         page = self.launcher()
+        page.locator('[data-tab="play"]').click()
+        self.assertEqual(select.select([self.server], [], [], 1)[0], [])
+        page.locator('[data-tab="session"]').click()
         expect(page.locator("#notice")).to_have_text(
             "Recommended server for your connection: Infinity. You can use both; see the Online tab.", timeout=20000)
-        page.locator('[data-tab="session"]').click()
         expect(page.locator("#server-advice")).to_contain_text("Infinity should work better for you.")
         # Both servers stay available; Infinity without BETA, Rustendo experimental.
         expect(page.locator("#online-infinity")).to_be_enabled()
@@ -95,6 +99,7 @@ class OnlineServerTests(unittest.TestCase):
         self.assertEqual(page.locator("#vote-dialog, #vote-open, .vote-banner").count(), 0)
         # Not again at the next start for the same suggestion.
         page.reload()
+        page.locator('[data-tab="session"]').click()
         page.wait_for_timeout(1500)
         expect(page.locator("#notice-popup")).to_be_hidden()
 

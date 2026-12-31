@@ -14,7 +14,7 @@ Play **Mario Kart 8 Deluxe** natively on Windows or Linux. The launcher uses sta
 
 ## Download
 
-**[Release 0.9.3][release]** · [Release notes](docs/releases/0.9.3.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
+**[Release 0.10.0][release]** · [Release notes](docs/releases/0.10.0.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
 
 | System | Choose a download |
 | --- | --- |
@@ -23,7 +23,7 @@ Play **Mario Kart 8 Deluxe** natively on Windows or Linux. The launcher uses sta
 
 On **Windows**, run the installer. For portable mode, extract the ZIP to a writable folder and open `Launcher.exe`. Keep `portable.txt` beside it.
 
-On **Linux**, follow the [Linux setup guide](docs/en/LINUX.md) or the [Steam Deck instructions](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). Linux support is experimental in 0.9.3.
+On **Linux**, follow the [Linux setup guide](docs/en/LINUX.md) or the [Steam Deck instructions](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). Linux support is experimental in 0.10.0.
 
 **First time here?** [Skip to Quick start](#quick-start) or open the [user guide](docs/en/GUIDE.md).
 
@@ -37,7 +37,7 @@ Keep your data folder to preserve your saves and settings. [How to back up your 
 | Windows portable 0.8.1 or earlier | Choose **Support → Download portable ZIP**. Close the game and launcher, then replace only `Launcher.exe`. Keep `portable.txt` and the `portable/` folder. |
 | [RecompLauncher](https://github.com/elripalda/RecompLauncher#readme) | Update MK8-online there. Wait for any release checks to finish. |
 
-If prompted, choose **Install → Update build** before playing. The launcher reuses compatible files, but upgrading from 0.8.1 can require a full rebuild. Keep `imports/mk8-4.0.1/extracted` and `dlc` in your data folder. Back up your original files and keys separately.
+**Upgrading from 0.9.3?** After the launcher restarts, choose **Install → Update build**. Allow time for a full rebuild. Keep `imports/mk8-4.0.1/extracted` and `dlc` in your data folder. Back up your original files and keys separately.
 
 If you see several folders under `game-data`, let the launcher check for duplicates after a successful update. Hard links can make those folders look larger than the disk space they use.
 
@@ -45,12 +45,12 @@ If you see several folders under `game-data`, let the launcher check for duplica
 
 - From the main menu, open settings with **F1** on a keyboard or **Home/Guide** on a controller.
 - Create a Mii, import a save or add the Booster Course Pass.
-- Play online with Infinity, Rustendo or friends on Steam.
+- Connect to Infinity or Rustendo from the game, or invite friends through Steam.
 - Use ultrawide up to 32:9 with one local driver in supported races, including Worldwide VS. Frame generation can raise the displayed frame rate to 120 FPS.
 - Use the [launcher with a controller](docs/en/GUIDE.md#the-launcher-with-a-controller).
 - Assign controllers in the game. Use a keyboard and mouse, paired or split Joy-Cons, Switch Pro, DualSense, Xbox, Steam Controller or other compatible USB controllers. Windows also supports pairing a Wii U Pro Controller or Wii Remote Plus.
 - Switch between first-person and third-person views for each player.
-- Race on CTGP Deluxe courses in 4.0.1. Turn CTGP off to play online.
+- Race offline on CTGP Deluxe courses. This unofficial importer accepts only version 1.1.1 and does not run the CTGP plugin. Turn CTGP off before playing online, over LAN or through Steam.
 - Browse GameBanana and install RomFS mods. With **Use as → Variant**, you can choose between a compatible mod and the original driver or kart part, much like picking a Yoshi color.
 
 ## Quick start
@@ -69,12 +69,13 @@ If you see several folders under `game-data`, let the launcher check for duplica
 ### Start your first race
 
 1. In **Mii profile**, [create a Mii or import a `.charinfo` file](docs/en/GUIDE.md#mii). Wait for the profile to finish preparing.
-2. To play without an account in 0.9.3, open **Play**, click the arrow next to **Start game** and choose **Start offline**.
+2. Choose **Play → Start game**. Unless you’ve joined a room, the game starts locally. You don’t need an account for local races.
+3. To [connect during play](docs/en/GUIDE.md#connecting-during-play), choose **Online Play** in the game. Return to the main menu to disconnect without restarting.
 
 ## Play with friends
 
 - **Split-screen** — Choose **Multiplayer** in the game and [assign controllers](docs/en/GUIDE.md#controllers) when prompted. For 5–8 players, first enable [5–8 player local split-screen](docs/en/GUIDE.md#split-screen) under **Settings → In-game settings → Experimental**, save and restart the game.
-- **Online** — On **Play**, select [Infinity](docs/en/GUIDE.md#infinity-account) or [Rustendo](docs/en/GUIDE.md#rustendo-account) (experimental), then **Start game**. Sign in if prompted. In the game, choose **Online Play**. You can also set up your account under **Online** in the launcher.
+- **Online** — Sign in when prompted. To switch services without restarting, return to the game’s main menu. In the launcher, open **Online**, choose [Infinity](docs/en/GUIDE.md#infinity-account) or [Rustendo](docs/en/GUIDE.md#rustendo-account) (experimental) and select **Set as default**. Open **Online Play** again in the game.
 - **Steam or LAN** — Open **Online → Steam** to invite friends. The [room guide](docs/en/GUIDE.md#steam-rooms-with-friends) explains how to open LAN Play in the game.
 
 ## Make it yours
@@ -86,15 +87,15 @@ If you see several folders under `game-data`, let the launcher check for duplica
 | Choose the starting window size | Settings → In-game settings → Image → Window size |
 | Change the game language | Play → Language |
 | Add [Booster Course Pass](docs/en/GUIDE.md#booster-course-pass-dlc), [CTGP Deluxe](docs/en/GUIDE.md#ctgp-deluxe-course-pack) or [mods](docs/en/GUIDE.md#romfs-mods) | Play → Additional content |
+| Add [extra courses and arenas](docs/en/GUIDE.md#extra-courses-and-arenas) for offline play | Play → Additional content → RomFS mods → Use as → Extra courses |
 | Toggle [Discord Rich Presence](docs/en/GUIDE.md#discord-rich-presence) (on by default) | Settings → Launcher settings |
 
 <details>
-<summary><strong>What’s new in 0.9.3?</strong></summary>
+<summary><strong>What’s new in 0.10.0?</strong></summary>
 
-- **Dynamic** resolution follows the time the GPU spends on each frame, so the picture is sharper on integrated graphics. FSR 1 costs less there.
-- On Windows, the game works around a fault in Intel graphics drivers older than 31.0.101.2145 that closed it at the first 3D scene.
-- You can use the launcher with a controller. In the game, if you play alone and Player 1 is on the keyboard, just press a button on the controller.
-- Preparing the game no longer uses the component that closed on some PCs with error 3221226505. It accepts cartridge copies converted to NSP and names a wrong package.
+- **Start game** no longer asks you to sign in before playing locally. You can connect from **Online Play** or request online ghosts in Time Trials.
+- Compatible RomFS courses and Battle arenas can appear on extra pages alongside the originals. Press **L/R** to switch pages. Each lineup uses a separate save. Disable extra course packs before joining a room or going online.
+- Windows can prepare the game in data folders with longer paths. Grand Prix results replays now load the correct CTGP course.
 
 </details>
 
@@ -118,8 +119,8 @@ For stutters on Windows, select **Support → Debug mode → Performance**. Ment
 
 This independent project has no affiliation with or endorsement from Nintendo or Valve. The license grants no rights to Nintendo’s code, assets or trademarks. Mario Kart and other names belong to their respective owners.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.3
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.10.0
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-linux-x86_64.tar.gz

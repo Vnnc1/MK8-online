@@ -2,16 +2,16 @@
 
 [Inicio](../../README.es.md) · [English](../en/GUIDE.md) · [Português (Brasil)](../pt-BR/GUIDE.md)
 
-Esta guía corresponde a la [versión 0.9.3](../../README.es.md#descarga). Los manuales completos están en [inglés](../en/GUIDE.md) y [portugués](../pt-BR/GUIDE.md).
+Esta guía cubre la [versión 0.10.0](../../README.es.md#descarga). Si actualizas desde la 0.9.3, conserva la carpeta de datos y elige **Instalar → Actualizar compilación** antes de jugar. Las nuevas páginas de pistas y arenas de Batalla requieren una compilación completa. Los manuales completos están en [inglés](../en/GUIDE.md) y [portugués](../pt-BR/GUIDE.md).
 
 - **Empezar** — [Preparar el juego](#preparar-el-juego) · [Mii](#mii) · [Primera carrera](#primera-carrera)
 - **Jugar con amigos** — [Pantalla dividida](#pantalla-dividida) · [Infinity](#infinity) · [Rustendo](#rustendo) · [Steam o LAN](#steam-o-lan)
-- **Personalizar** — [Mando en el launcher](#el-launcher-con-un-mando) · [DLC](#booster-course-pass) · [Mods](#mods) · [Privacidad](#discord-rich-presence)
+- **Personalizar** — [Mando en el launcher](#el-launcher-con-un-mando) · [DLC](#booster-course-pass) · [CTGP Deluxe](#ctgp-deluxe) · [Mods](#mods) · [Privacidad](#discord-rich-presence)
 - **Ayuda** — [Partidas y copias de seguridad](#partidas-y-copias-de-seguridad) · [Solución de problemas](#solución-de-problemas) · [Enviar un informe](#enviar-un-informe)
 
 ## Preparar el juego
 
-[Descarga el launcher](../../README.es.md#descarga) y comprueba los [requisitos](../../README.es.md#requisitos). En Linux, descarga también la suma de verificación del paquete. Sigue las instrucciones de [Ubuntu y Steam Deck en inglés](../en/LINUX.md#install) o [en portugués](../pt-BR/LINUX.md).
+[Descarga el launcher](../../README.es.md#descarga) y comprueba los [requisitos](../../README.es.md#requisitos). En Windows, ejecuta el instalador y pulsa **Comenzar**. Comprueba las carpetas **Aplicación** y **Juego y datos** y pulsa **Instalar**. Para la versión portátil, extrae el ZIP en una carpeta con permisos de escritura y abre `Launcher.exe` con `portable.txt` a su lado. En Linux, descarga también la suma de verificación del paquete. Sigue las instrucciones de [Ubuntu y Steam Deck en inglés](../en/LINUX.md#install) o [en portugués](../pt-BR/LINUX.md).
 
 1. Abre **Instalar → Archivos del juego** y elige una opción.
    - **Paquetes del juego** — Selecciona el juego base y la actualización 4.0.1 en formato NSP o NSZ. Si se te pide, selecciona el archivo `prod.keys` de tu consola.
@@ -29,7 +29,7 @@ Con Discord abierto y el uso compartido de actividad permitido, otros usuarios p
 
 ## Primera carrera
 
-1. Para jugar sin cuenta, abre **Jugar**, pulsa la flecha junto a **Iniciar juego** y elige **Iniciar sin conexión**.
+1. Pulsa **Jugar → Iniciar juego** para jugar sin cuenta. Si ya te uniste a una sala, el juego usará esa sala.
 2. En la pantalla de título, pulsa un botón del mando del primer jugador o **K** para usar el teclado. Elige el modo de un jugador. Si juegas solo y el primer jugador quedó en el teclado, pulsa un botón del mando en un menú o durante la carrera para usarlo. El teclado sigue funcionando.
 3. Con el teclado, **K** confirma y acelera, **J** vuelve atrás y frena, **A/D** giran, **Q** usa objetos, **E** derrapa y **Enter** pausa. Abre los ajustes con **F1** en el menú principal.
 
@@ -47,7 +47,13 @@ Para reasignar los mandos con 2 a 8 jugadores, pulsa **+** en el mando del prime
 
 ## Jugar en línea
 
-Desactiva CTGP Deluxe. En **Jugar**, selecciona el servidor y pulsa **Iniciar juego**. Inicia sesión si se te solicita. En el juego, elige el modo en línea. También puedes preparar tu cuenta de antemano.
+Antes de iniciar el juego, desactiva CTGP Deluxe y los paquetes de pistas adicionales, incluidos los que solo añaden arenas de Batalla.
+
+Pulsa **Jugar → Iniciar juego**. Elige **Juego en línea** para uno o dos jugadores o los fantasmas en línea en Contrarreloj. Una carrera individual de Contrarreloj no requiere conexión.
+
+- Si solo hay una cuenta conectada, se usa automáticamente salvo que hayas elegido otro servicio. Si hay dos cuentas conectadas sin servicio predeterminado, el launcher te pedirá que elijas una. Para elegir el servicio antes de jugar, abre **En línea**, selecciona Infinity o Rustendo y pulsa **Usar por defecto**.
+- Si aparece **Continúa en el launcher**, inicia sesión si hace falta y pulsa **Conectarse a Infinity** o **Conectarse a Rustendo**. Si solo ves la pantalla de conexión, espera en el juego. Puedes cancelar con **B**.
+- Vuelve al menú principal para desconectarte y seguir jugando en local sin reiniciar.
 
 ### Infinity
 
@@ -55,13 +61,15 @@ Abre **En línea → Infinity → Iniciar sesión con Discord**. Al entrar te un
 
 ### Rustendo
 
-Necesitas una cuenta con correo confirmado en [rustendo.network](https://rustendo.network). Elige **En línea → Rustendo → Iniciar sesión en Rustendo**. Completa el inicio de sesión en el navegador y pulsa **Jugar en Rustendo**. Si no se abre ningún navegador, elige **Copiar enlace** y pega la dirección en uno. El servicio es experimental.
+Necesitas una cuenta con correo confirmado en [rustendo.network](https://rustendo.network). Elige **En línea → Rustendo → Iniciar sesión en Rustendo**. Completa el inicio de sesión en el navegador. Si no se abre ningún navegador, elige **Copiar enlace** y pega la dirección en uno. El servicio es experimental.
 
 ### Steam o LAN
 
-Cada PC necesita el juego 4.0.1, el mismo ajuste de DLC, CTGP desactivado y un Mii. Para jugar por Steam, inicia sesión y activa **Configuración → Configuración del launcher → Integración con Steam**. Steam mostrará Spacewar.
+Cada PC necesita el juego 4.0.1, el mismo ajuste de DLC, CTGP y las pistas adicionales desactivados y un Mii. Para jugar por Steam, inicia sesión y activa **Configuración → Configuración del launcher → Integración con Steam**. Steam mostrará Spacewar.
 
 El anfitrión elige **En línea → Steam → Crear sala** y luego **Invitar**. Los demás aceptan la invitación. Si la entrada automática se detiene, mantén la sala conectada. En el menú principal del juego, mantén **L + R** y pulsa el **stick izquierdo** para mostrar el modo LAN. El anfitrión crea la sala y los demás la eligen. [Guía de salas en inglés](../en/GUIDE.md#steam-rooms-with-friends)
+
+**Biblioteca de Steam.** El cliente de Steam por sí solo puede no incluir la biblioteca necesaria. Si el launcher no encuentra una compatible, configura `MK8_STEAM_DLL` con la ruta completa de la biblioteca de 64 bits de un juego instalado de confianza. Usa `steam_api64.dll` en Windows o `libsteam_api.so` en Linux. Reinicia el launcher.
 
 ## Booster Course Pass
 
@@ -69,14 +77,45 @@ Comprueba el interruptor en **Jugar → Contenido adicional → Booster Course P
 
 Si aún no lo has importado, selecciona tu NSP o NSZ del DLC v65536 y las claves si se solicitan. Pulsa **Importar NSP/NSZ del DLC…** y espera a que termine la verificación. Consulta el resultado en **Mostrar registro**.
 
+## CTGP Deluxe
+
+**Solo sin conexión.** CTGP Deluxe 1.1.1 se creó para MK8 3.0.3. MK8-online adapta los archivos de las pistas a la versión 4.0.1 sin ejecutar el plugin de CTGP. Algunas pistas presentan fallos gráficos o problemas de rendimiento.
+
+1. Extrae el [ZIP completo de CTGP Deluxe 1.1.1](https://www.ctgpdx.com/download) en una carpeta aparte para uso personal. Conserva intactos los archivos originales. El launcher puede compartir archivos con esa carpeta mediante enlaces físicos. MK8-online no distribuye el paquete.
+2. En **Jugar → Contenido adicional → CTGP Deluxe**, selecciona la carpeta que contiene `atmosphere/`. Reserva espacio para los archivos generados y deja otros 4 GiB libres. Si el launcher no puede enlazar los archivos, también necesitará espacio para copiarlos.
+3. Elige **En 16 copas nuevas** para conservar las pistas originales y añadir las 64 de CTGP. Pulsa **L/R** para cambiar de página. También puedes [reemplazar las copas del juego base o del DLC](../en/GUIDE.md#ctgp-deluxe-course-pack).
+4. Pulsa **Importar CTGP…** y activa el interruptor después de la verificación. Para cambiar la distribución, vuelve a seleccionar la carpeta, elige la nueva distribución y pulsa **Importar de nuevo…**.
+
+El importador identifica la versión mediante `CTGPDX.nro`. Si falta el archivo o no corresponde a la versión 1.1.1, se detiene la importación y se conservan el paquete instalado, los ajustes y las partidas guardadas.
+
+El juego conserva la configuración del DLC. CTGP usa una partida independiente que empieza como copia de tu partida normal. Para jugar en línea, usar fantasmas en línea o entrar en una sala LAN o de Steam, cierra el juego, desactiva CTGP y los paquetes de [pistas adicionales](#pistas-y-arenas-adicionales) y vuelve a abrir el juego.
+
 ## Mods
 
 Cierra el juego y abre **Jugar → Contenido adicional → Mods RomFS**.
 
 1. Descarga un mod compatible con 4.0.1 desde **Explorar GameBanana** o usa un ZIP, RAR o 7Z que ya tengas.
 2. Pulsa **Instalar desde archivo**, selecciona el archivo y confirma la instalación.
-3. Para conservar el piloto o la pieza original, elige **Usar como → Variante** si está disponible. Activa el mod y abre el juego.
-4. Selecciona al piloto original o pulsa **X** sobre la pieza original. Para ver variantes, desbloquea primero el original y desactiva CTGP y el modo de 5 a 8 jugadores.
+3. Para conservar el piloto o la pieza original, elige **Usar como → Variante** si está disponible. Para conservar las pistas originales, elige [Pistas adicionales](#pistas-y-arenas-adicionales). Activa el mod y abre el juego.
+4. Selecciona al piloto original o pulsa **X** sobre la pieza original. Para ver variantes, desbloquea primero el original y desactiva el modo de 5 a 8 jugadores. CTGP por sí solo desactiva las variantes. Puedes combinarlas con CTGP si usas [pistas adicionales](#pistas-y-arenas-adicionales).
+
+### Pistas y arenas adicionales
+
+Prepara o actualiza el juego con este launcher. Con los mods de RomFS compatibles puedes añadir pistas y arenas de Batalla junto a las originales para jugar sin conexión. Para CTGP Deluxe, usa el [importador de CTGP](#ctgp-deluxe).
+
+1. En **Mods RomFS**, usa **Instalar desde archivo** si aún no has instalado el paquete. En la columna **Usar como**, pulsa **Reemplazo** junto al paquete y elige **Pistas adicionales**.
+2. Busca por nombre de copa o pista. Para encontrar las arenas, escribe **Arena de batalla**. Selecciona las pistas y arenas que quieras, edita los nombres si lo deseas, pulsa **Guardar** y activa el paquete.
+3. Inicia el juego sin conexión. En VS y Batalla, elige las pistas o arenas manualmente. Pulsa **L/R** para cambiar de página en la selección de copas (Grand Prix y carreras VS) o de arenas (Batalla).
+
+Las pistas y arenas originales completan los huecos. Activa el Pase de pistas extras para las pistas basadas en contenido descargable. Contrarreloj conserva las pistas y los fantasmas originales. Desactiva los paquetes antes de entrar en una sala o jugar en línea.
+
+Cada conjunto de pistas empieza con una copia de la partida normal. Cambiar la selección o el orden de los paquetes puede cambiar la partida activa. Para recuperar tu progreso habitual, desactiva los paquetes y CTGP. Conserva las carpetas `save-tracks-…` en **Abrir partidas activas** si piensas volver al mismo conjunto.
+
+Caben 48 copas adicionales y ocho páginas de arenas. Si combinas paquetes con CTGP, impórtalo en copas nuevas. CTGP ocupa 16 copas. Este modo omite cambios globales en los menús y trofeos. Si una pista depende de parches de código o de otra versión del juego y falla al cargar, desmárcala y reinicia el juego.
+
+Si otro mod reemplaza el menú de pistas o la tabla de objetos, el launcher indica el mod y el archivo. Desactiva ese reemplazo y vuelve a intentarlo. Con pistas adicionales activas, los cambios en **F1 → Mods** requieren cerrar el juego y volver a abrirlo desde el launcher.
+
+Si el informe de un fallo incluye variantes o pistas adicionales, el launcher desactiva juntos los mods señalados. Vuelve a activarlos de uno en uno para identificar la causa.
 
 ## Partidas y copias de seguridad
 

@@ -14,7 +14,7 @@ Jogue **Mario Kart 8 Deluxe** nativamente no Windows ou no Linux. O launcher usa
 
 ## Download
 
-**[Versão 0.9.3][release]** · [Notas da versão](docs/releases/0.9.3.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
+**[Versão 0.10.0][release]** · [Notas da versão](docs/releases/0.10.0.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
 
 | Sistema | Escolha o pacote |
 | --- | --- |
@@ -23,7 +23,7 @@ Jogue **Mario Kart 8 Deluxe** nativamente no Windows ou no Linux. O launcher usa
 
 No **Windows**, execute o instalador. Para usar o modo portátil, extraia o ZIP em uma pasta com permissão de gravação e abra `Launcher.exe`. Mantenha o arquivo `portable.txt` na mesma pasta.
 
-No **Linux**, siga o [guia de instalação](docs/pt-BR/LINUX.md) ou as [instruções para o Steam Deck](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox). O suporte ao Linux é experimental na versão 0.9.3.
+No **Linux**, siga o [guia de instalação](docs/pt-BR/LINUX.md) ou as [instruções para o Steam Deck](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox). O suporte ao Linux é experimental na versão 0.10.0.
 
 **É a primeira vez que você joga?** Vá para [Primeiros passos](#primeiros-passos) ou consulte o [guia de uso](docs/pt-BR/GUIDE.md).
 
@@ -37,7 +37,7 @@ Mantenha a pasta de dados para preservar seus saves e configurações. [Como faz
 | Versão portátil do Windows até a 0.8.1 | Escolha **Suporte → Baixar ZIP portátil**. Feche o jogo e o launcher e substitua apenas o `Launcher.exe`. Mantenha o arquivo `portable.txt` e a pasta `portable/`. |
 | [RecompLauncher](https://github.com/elripalda/RecompLauncher#readme) | Atualize o MK8-online por lá. Aguarde o fim da verificação da versão. |
 
-Se o launcher pedir, escolha **Instalar → Atualizar a build** antes de jogar. O launcher reaproveita arquivos compatíveis, mas a atualização da 0.8.1 pode exigir uma compilação completa. Mantenha `imports/mk8-4.0.1/extracted` e `dlc` na pasta de dados. Guarde uma cópia dos arquivos originais e das chaves em outro local.
+**Vai atualizar da versão 0.9.3?** Quando o launcher reiniciar, escolha **Instalar → Atualizar a build**. Reserve tempo para uma compilação completa. Mantenha `imports/mk8-4.0.1/extracted` e `dlc` na pasta de dados. Guarde uma cópia dos arquivos originais e das chaves em outro local.
 
 Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicatas após uma atualização bem-sucedida. Com links físicos, essas pastas podem parecer maiores que o espaço que ocupam no disco.
 
@@ -45,12 +45,12 @@ Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicata
 
 - No menu principal, abra os ajustes com **F1** no teclado ou **Home/Guide** no controle.
 - Crie um Mii, importe um save ou adicione o Booster Course Pass.
-- Jogue online pelo Infinity, pelo Rustendo ou com amigos na Steam.
+- Conecte-se ao Infinity ou ao Rustendo pelo jogo ou convide amigos pela Steam.
 - Use o modo ultrawide de até 32:9 com um piloto local nas corridas compatíveis, inclusive no VS mundial. A geração de quadros pode elevar a taxa de exibição a 120 FPS.
 - Use o [launcher com um controle](docs/pt-BR/GUIDE.md#o-launcher-com-um-controle).
 - Atribua os controles no jogo. Use teclado e mouse, Joy-Cons juntos ou separados, Switch Pro, DualSense, controles Xbox, Steam Controller ou outros controles USB compatíveis. No Windows, também é possível parear o Wii U Pro Controller e o Wii Remote Plus.
 - Alterne entre a primeira e a terceira pessoa para cada jogador.
-- Corra nas pistas do CTGP Deluxe na versão 4.0.1. Desative o CTGP para jogar online.
+- Corra offline nas pistas do CTGP Deluxe. Este importador não oficial aceita apenas a versão 1.1.1 e não executa o plugin do CTGP. Desative o CTGP antes de jogar online, em LAN ou pela Steam.
 - Explore o GameBanana e instale mods de RomFS. Escolha **Usar como → Variante** para pilotos e peças compatíveis. A opção original continua disponível, como na escolha da cor do Yoshi.
 
 ## Primeiros passos
@@ -69,12 +69,13 @@ Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicata
 ### Iniciar a primeira corrida
 
 1. Em **Perfil Mii**, [crie um Mii ou importe um arquivo `.charinfo`](docs/pt-BR/GUIDE.md#mii). Aguarde a preparação do perfil.
-2. Para jogar sem uma conta na versão 0.9.3, abra **Jogar**, clique na seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**.
+2. Escolha **Jogar → Iniciar jogo**. Se você ainda não entrou em uma sala, o jogo começa em modo local. Não é preciso ter conta para corridas locais.
+3. Para [se conectar pelo jogo](docs/pt-BR/GUIDE.md#conexão-durante-o-jogo), escolha **Jogar on-line**. Volte ao menu principal para se desconectar sem reiniciar.
 
 ## Jogar com amigos
 
 - **Tela dividida** — Escolha **Multijogador** no jogo e [atribua os controles](docs/pt-BR/GUIDE.md#controles) quando solicitado. Para 5 a 8 jogadores, primeiro ative [Tela dividida local para 5–8 jogadores](docs/pt-BR/GUIDE.md#tela-dividida) em **Configurações → Configurações do jogo → Experimental**, salve e reinicie o jogo.
-- **Online** — Em **Jogar**, escolha [Infinity](docs/pt-BR/GUIDE.md#conta-infinity) ou [Rustendo](docs/pt-BR/GUIDE.md#conta-rustendo) (experimental) e clique em **Iniciar jogo**. Entre na sua conta se o launcher pedir. No jogo, escolha **Jogar on-line**. Você também pode configurar a conta na aba **Online** do launcher.
+- **Online** — Entre na sua conta quando solicitado. Para trocar de serviço sem reiniciar, volte ao menu principal do jogo. No launcher, abra **Online**, escolha [Infinity](docs/pt-BR/GUIDE.md#conta-infinity) ou [Rustendo](docs/pt-BR/GUIDE.md#conta-rustendo) (experimental) e selecione **Usar por padrão**. No jogo, abra **Jogar on-line** de novo.
 - **Steam ou LAN** — Abra **Online → Steam** para convidar amigos. O [guia de salas](docs/pt-BR/GUIDE.md#salas-steam-com-amigos) explica como acessar o modo LAN no jogo.
 
 ## Personalize o jogo
@@ -86,15 +87,15 @@ Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicata
 | Escolher o tamanho inicial da janela | Configurações → Configurações do jogo → Imagem → Tamanho da janela |
 | Mudar o idioma do jogo | Jogar → Idioma |
 | Adicionar o [Booster Course Pass](docs/pt-BR/GUIDE.md#dlc-booster-course-pass), o [CTGP Deluxe](docs/pt-BR/GUIDE.md#pacote-de-pistas-ctgp-deluxe) ou [mods](docs/pt-BR/GUIDE.md#mods-de-romfs) | Jogar → Conteúdo adicional |
+| Adicionar [pistas e arenas extras](docs/pt-BR/GUIDE.md#pistas-e-arenas-extras) para jogar offline | Jogar → Conteúdo adicional → Mods RomFS → Usar como → Pistas extras |
 | Alterar o [Discord Rich Presence](docs/pt-BR/GUIDE.md#discord-rich-presence) (ativo por padrão) | Configurações → Configurações do launcher |
 
 <details>
-<summary><strong>O que mudou na 0.9.3?</strong></summary>
+<summary><strong>O que mudou na 0.10.0?</strong></summary>
 
-- A resolução **Dinâmica** acompanha o tempo que a GPU gasta em cada quadro, então a imagem fica mais nítida em GPUs integradas. O FSR 1 pesa menos nelas.
-- No Windows, o jogo contorna uma falha dos drivers de vídeo da Intel anteriores ao 31.0.101.2145 que o fechava na primeira cena 3D.
-- Você pode usar o launcher com um controle. No jogo, se você joga sozinho e o jogador 1 está no teclado, basta pressionar um botão do controle.
-- A preparação do jogo não usa mais o componente que fechava em alguns PCs com o erro 3221226505. Ela aceita cópias de cartucho convertidas em NSP e diz qual pacote está errado.
+- **Iniciar jogo** não exige mais login para jogar localmente. Você pode escolher **Jogar on-line** ou buscar fantasmas online no Contra o Relógio.
+- Pistas e arenas de Batalha de mods RomFS compatíveis podem aparecer em páginas extras junto às originais. Use **L/R** para mudar de página. Cada seleção usa um save separado. Desative os pacotes de pistas extras antes de entrar em uma sala ou jogar online.
+- No Windows, o jogo pode ser preparado em pastas de dados com caminhos mais longos. O replay dos resultados do Grand Prix agora carrega a pista correta do CTGP.
 
 </details>
 
@@ -118,8 +119,8 @@ A [GPL-3.0-or-later](LICENSE) cobre o código do projeto. Os colaboradores mant�
 
 O projeto é independente, sem afiliação nem endosso da Nintendo ou da Valve. A licença não concede direitos sobre o código, os recursos ou as marcas da Nintendo. Mario Kart e outros nomes pertencem aos respectivos titulares.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.9.3
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.9.3/MK8-online-0.9.3-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.10.0
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-linux-x86_64.tar.gz

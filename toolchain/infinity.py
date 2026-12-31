@@ -51,31 +51,48 @@ def prepare(runtime):
          '// the game; the name the server\'s certificate must have (NULL: not checked by name)\n'
          'void mk8_infinity_out(bool udp, uint32_t *ip, uint16_t *port);\n'
          'void mk8_infinity_in(uint32_t *ip, uint16_t *port, uint8_t *data, size_t size);\n'
-         'const char *mk8_infinity_name(void);')
+         'const char *mk8_infinity_name(void);\n'
+         'bool mk8_online_connect(const char *server, const char *name, const char *nat, bool ca);\n'
+         'void mk8_online_disconnect(void);\n'
+         'bool mk8_online_infinity(void);\n'
+         'bool mk8_online_rustendo(void);')
     edit(config, '{"ours", "local-nex", "nextendo", "ocw"}', '{"ours", "local-nex", "nextendo", "ocw", "infinity"}')
-    edit(config, 'static void load(void) {\n', '#include "mk8_infinity.h"\n\nstatic void load(void) {\n')
+    edit(config, 'static void load(void) {\n', '#include "mk8_infinity.h"\n\nstatic void load(void) {\n    mk8_online_disconnect();\n')
     edit(config, '    if (backend_eff == NET_BACKEND_OURS) return;  // (no name resolves',
          '''    if (backend_eff == NET_BACKEND_INFINITY) {
-        if (!mk8_infinity_load()) { backend_eff = NET_BACKEND_OURS; return; }
-        trust = mk8_infinity_trust();
-        add_rule(NEXTENDO_NAT_HOST, MK8_NAT_SECOND, "second NAT check", true);
-        add_rule("*.nintendo.net", inf_ip, "Infinity server", true);
-        LOG("[net] backend infinity: %s\\n", inf_name[0] ? inf_name : "a server on the local network");
+        if (!mk8_infinity_load()) { LOG("[net] invalid server settings\\n"); backend_eff = NET_BACKEND_OURS; }
         return;
     }
     if (backend_eff == NET_BACKEND_OURS) return;  // (no name resolves''')
+    # Never reload the global networking config while guest threads are live.
+    edit(config, 'NetBackend net_backend(void) { init(); return ',
+         'NetBackend net_backend(void) { init(); return mk8_infinity_live() ? NET_BACKEND_INFINITY : ')
+    edit(config, 'NetBackend net_backend_setting(void) { init(); return backend_set;',
+         'NetBackend net_backend_setting(void) { init(); return mk8_infinity_live() ? NET_BACKEND_INFINITY : backend_set;')
+    edit(config, 'NetTrust net_tls_trust(void) { init(); return trust;',
+         'NetTrust net_tls_trust(void) { return net_backend() == NET_BACKEND_INFINITY ? mk8_endpoint()->trust : trust;')
+    edit(config, '    if (backend_eff == NET_BACKEND_OCW && ocw_resolve(n, ip)) return true;',
+         '''    if (net_backend() == NET_BACKEND_INFINITY) {
+        const InfinityEndpoint *server = mk8_endpoint();
+        if (match(NEXTENDO_NAT_HOST, n)) *ip = server->nat ? server->nat : MK8_NAT_SECOND;
+        else if (match("*.nintendo.net", n)) *ip = server->ip;
+        else return false;
+        remember(*ip, n);
+        return true;
+    }
+    if (backend_eff == NET_BACKEND_OCW && ocw_resolve(n, ip)) return true;''')
     edit(config, 'return b == NET_BACKEND_LOCAL_NEX || b == NET_BACKEND_NEXTENDO || b == NET_BACKEND_OCW;',
          'return b == NET_BACKEND_LOCAL_NEX || b == NET_BACKEND_NEXTENDO || b == NET_BACKEND_OCW ||\n'
          '           b == NET_BACKEND_INFINITY;')
-    # The sign-in carries the player's ticket.
+    # Never log tickets, including requests still draining after a disconnect.
     edit(config, 'return backend_set != NET_BACKEND_NEXTENDO && log_data_on;',
-         'return backend_set != NET_BACKEND_NEXTENDO && backend_set != NET_BACKEND_INFINITY && log_data_on;')
-    edit(config, '    if (backend_eff == NET_BACKEND_NEXTENDO) return ip == nx_server || ip == nx_nat;',
-         '    if (backend_eff == NET_BACKEND_NEXTENDO) return ip == nx_server || ip == nx_nat;\n'
-         '    if (backend_eff == NET_BACKEND_INFINITY) return ip == inf_ip;')
+         'return backend_set != NET_BACKEND_NEXTENDO && backend_set != NET_BACKEND_INFINITY &&\n'
+         '           !getenv("MK8_ONLINE_REQUEST") && log_data_on;')
+    edit(config, '    if (backend_eff == NET_BACKEND_OURS) return false;',
+         '    if (net_backend() == NET_BACKEND_INFINITY) return ip == mk8_endpoint()->ip;\n'
+         '    if (backend_eff == NET_BACKEND_OURS) return false;')
     edit(config, '    if (backend_eff == NET_BACKEND_NEXTENDO) return true;  // (PIA',
-         '    if (backend_eff == NET_BACKEND_NEXTENDO || backend_eff == NET_BACKEND_INFINITY) return true;  // (PIA')
-
+         '    if (backend_eff == NET_BACKEND_NEXTENDO || net_backend() == NET_BACKEND_INFINITY) return true;  // (PIA')
     sockets = 'services/bsd_host.c'
     edit(sockets, '    if (has_to) host_addr(&to, ip, net_dest_port(ip, port));', '''    if (has_to) {
         uint32_t real = ip;
@@ -105,10 +122,12 @@ def prepare(runtime):
          '    if (net_backend() == NET_BACKEND_INFINITY && (mk8_friend_request(req, resp) || mk8_infinity_show(req, resp)))\n'
          '        return;\n')
     edit('services/ssl.c', '    NetTrust trust = net_tls_trust();\n    if (trust == NET_TRUST_ANY &&',
-         '    if (mk8_infinity_name()) snprintf(c->sni, sizeof c->sni, "%s", mk8_infinity_name());\n'
+         '    const char *name = mk8_infinity_name();\n'
+         '    if (name) snprintf(c->sni, sizeof c->sni, "%s", name);\n'
          '    NetTrust trust = net_tls_trust();\n    if (trust == NET_TRUST_ANY &&')
     edit('services/am.c', '    else if (net_backend_setting() == NET_BACKEND_NEXTENDO)\n',
-         '    else if (net_backend_setting() == NET_BACKEND_INFINITY)\n'
-         '        snprintf(full, sizeof full, "%s If it\'s an online error: check your connection, and that the Online tab of "\n'
-         '                 "the MK8-online launcher says your Infinity account can play.", t);\n'
+         '    else if (net_backend_setting() == NET_BACKEND_INFINITY) {\n'
+         '        extern const char *mk8_online_error(void);\n'
+         '        snprintf(full, sizeof full, "%s %s", t, mk8_online_error());\n'
+         '    }\n'
          '    else if (net_backend_setting() == NET_BACKEND_NEXTENDO)\n')

@@ -1,5 +1,6 @@
 """CTGP Deluxe as an optional course pack: slot mapping, names in message.sarc, overlay build/verify, the import,
 and the runtime's second RomFS overlay. Synthetic files only: no game or CTGP data is used or needed."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -154,6 +155,9 @@ def write(path, data=b'x'):
     path.write_bytes(data)
 
 
+TEST_PLUGIN = b'1.1.1 test plugin'
+
+
 def fixture(root):
     """A 4.0.1-shaped RomFS with every slot, and a CTGP-shaped SD folder with its 64 courses."""
     romfs = root/'game/romfs'
@@ -177,6 +181,7 @@ def fixture(root):
     layout = P.yaz0_store(unnamed_sarc([b'FLYT layout', icons, b'FLAN animation']), 0x80)
     write(romfs/'UI/cmn/menu.sarc', sarc({'mn_L_CupSlctBtn_00.szs': layout, 'other.szs': b'untouched'}))
     ctgp = root/'CTGPDX/atmosphere/contents'/P.TITLE/'romfs'
+    write(ctgp/'skyline/plugins/CTGPDX.nro', TEST_PLUGIN)
     for i in range(P.CT_COUNT):
         course = ctgp/f'Course/CT_{i:02X}'
         for name in ('course_model.szs', 'course_kcl.szs', 'course_muunt.byaml', f'Course_CT_{i:02X}.bars',
@@ -207,6 +212,7 @@ def texts(sarc_bytes):
     return {k: values[v].rstrip('\0') for k, v in labels.items()}, files
 
 
+@patch.object(P, 'PLUGIN_111', hashlib.sha256(TEST_PLUGIN).hexdigest())
 class CtgpPackTests(unittest.TestCase):
     def test_ctgp_111_routes_stock_music_to_each_course(self):
         songs = {
@@ -216,8 +222,6 @@ class CtgpPackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             romfs, sd = fixture(Path(folder))
             title = P.locate(sd)
-            plugin = title/'romfs/skyline/plugins/CTGPDX.nro'
-            write(plugin, b'1.1.1 test plugin')
             stream = Path('Audio/Resource/Stream')
             custom = title/'romfs'/stream
             for index, song in songs.items():
@@ -226,25 +230,22 @@ class CtgpPackTests(unittest.TestCase):
                     write(romfs/stream/f'pBGM_{song}_{kind}.bfstm', f'{song}_{kind}'.encode())
             (romfs/'UI/cmn/menu.sarc').unlink()
 
-            unknown = P.plan(title, romfs, 'added')
-            self.assertNotIn((stream/'CTGP03_N.bfstm').as_posix(), unknown)
-            with patch.object(P, 'PLUGIN_111', P.sha256(plugin)):
-                added = P.plan(title, romfs, 'added')
-                for index, song in songs.items():
-                    for kind in ('N', 'F'):
-                        path = (stream/f'CTGP{index+1:02d}_{kind}.bfstm').as_posix()
-                        self.assertEqual(added[path], romfs/stream/f'pBGM_{song}_{kind}.bfstm')
-                self.assertNotIn((stream/'pBGM_Cnsw_33_N.bfstm').as_posix(), added)
-                self.assertEqual(added[(stream/'CTGP01_N.bfstm').as_posix()], custom/'pBGM_CT_00_N.bfstm')
-                base = P.plan(title, romfs, 'base')
-                self.assertEqual(base[(stream/'pBGM_WU_CAKE_N.bfstm').as_posix()],
-                                 romfs/stream/'pBGM_Cnsw_33_N.bfstm')
-                for season in ('SPRING', 'SUMMER', 'AUTUMN', 'WINTER'):
-                    self.assertEqual(base[(stream/f'pBGM_WU_ANIMAL{season}_F.bfstm').as_posix()],
-                                     romfs/stream/'pBGM_SFC_RAINBOWROAD_F.bfstm')
-                write(custom/'pBGM_CT_02_N.bfstm', b'custom override')
-                self.assertEqual(P.plan(title, romfs, 'added')[(stream/'CTGP03_N.bfstm').as_posix()],
-                                 custom/'pBGM_CT_02_N.bfstm')
+            added = P.plan(title, romfs, 'added')
+            for index, song in songs.items():
+                for kind in ('N', 'F'):
+                    path = (stream/f'CTGP{index+1:02d}_{kind}.bfstm').as_posix()
+                    self.assertEqual(added[path], romfs/stream/f'pBGM_{song}_{kind}.bfstm')
+            self.assertNotIn((stream/'pBGM_Cnsw_33_N.bfstm').as_posix(), added)
+            self.assertEqual(added[(stream/'CTGP01_N.bfstm').as_posix()], custom/'pBGM_CT_00_N.bfstm')
+            base = P.plan(title, romfs, 'base')
+            self.assertEqual(base[(stream/'pBGM_WU_CAKE_N.bfstm').as_posix()],
+                             romfs/stream/'pBGM_Cnsw_33_N.bfstm')
+            for season in ('SPRING', 'SUMMER', 'AUTUMN', 'WINTER'):
+                self.assertEqual(base[(stream/f'pBGM_WU_ANIMAL{season}_F.bfstm').as_posix()],
+                                 romfs/stream/'pBGM_SFC_RAINBOWROAD_F.bfstm')
+            write(custom/'pBGM_CT_02_N.bfstm', b'custom override')
+            self.assertEqual(P.plan(title, romfs, 'added')[(stream/'CTGP03_N.bfstm').as_posix()],
+                             custom/'pBGM_CT_02_N.bfstm')
 
     def test_ctgp_music_uses_stream_instead_of_the_borrowed_prefetch(self):
         def metadata(name):
@@ -315,7 +316,8 @@ class CtgpPackTests(unittest.TestCase):
 
     @unittest.skipUnless(GAME_MENU.is_file(), 'MK8 4.0.1 RomFS required')
     def test_cup_icon_textures_are_added_to_the_games_bntx(self):
-        menu = P.sarc_read(GAME_MENU.read_bytes())
+        original = GAME_MENU.read_bytes()
+        menu = P.sarc_read(original)
         archive = next(b for n, _, _, b, _ in menu['files'] if n == 'mn_L_CupSlctBtn_00.szs')
         bntx = next(f[3] for f in P.sarc_read(P.yaz0_decode(archive))['files'] if f[3][:4] == b'BNTX')
         same = P.bntx_add_textures(bntx, [])  # (the same file: only the _RLT's encoding may differ)
@@ -325,6 +327,10 @@ class CtgpPackTests(unittest.TestCase):
         textures = P.bntx_textures(bntx)
         size = textures['ym_CupIconMushroom^h'][4]
         image = bytes(range(256)) * (size // 256) + bytes(size % 256)
+        icons = [bytes([i]) * size for i in range(16)]
+        self.assertEqual(P.packed_cup_icons(P.cup_select_add_icons(original, icons)), icons)
+        with self.assertRaises(P.PackError):
+            P.cup_select_add_icons(original, [image[:-1]])
         out = P.bntx_add_textures(bntx, [('ym_CupIconCT00^h', 'ym_CupIconMushroom^h', image)])
         added = P.bntx_textures(out)
         self.assertEqual(len(added), len(textures) + 1)
@@ -541,6 +547,39 @@ class CtgpPackTests(unittest.TestCase):
             self.assertEqual(names['11601'], 'CTGP cup 4')
             self.assertEqual(names['11612'], 'CTGP cup 15')
             self.assertEqual(names['1301'], 'Cup 1301')
+
+    def test_unsupported_ctgp_never_replaces_an_installed_pack(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            romfs, sd = fixture(root)
+            local = root/'data'
+            plugin = P.locate(sd)/'romfs/skyline/plugins/CTGPDX.nro'
+            pack = local/'ctgp/pack'
+            plugin.unlink()
+            with self.assertRaisesRegex(P.PackError, r'CTGPDX\.nro'):
+                import_ctgp.import_pack(sd, romfs, local)
+            self.assertFalse(pack.exists())
+            write(plugin, TEST_PLUGIN)
+            original = import_ctgp.import_pack(sd, romfs, local)
+            self.assertTrue(original['names_verified'])
+            self.assertEqual(original['plugin_sha256'], P.PLUGIN_111)
+            preference = local/'ctgp.json'
+            save = local/'user-no-mii/save-ctgp/userdata.dat'
+            write(preference, b'{"enabled":true}')
+            write(save, b'progress')
+            write(plugin, b'unknown plugin')
+            for layout in P.LAYOUTS:
+                with self.subTest(layout=layout):
+                    with self.assertRaisesRegex(P.PackError, r'1\.1\.1'):
+                        import_ctgp.import_pack(sd, romfs, local, reinstall=True, layout=layout)
+            # A source change after planning must also leave the installed pack alone.
+            with patch.object(P, 'plan', return_value={'Course/test.bin': b'new'}):
+                with self.assertRaisesRegex(P.PackError, r'1\.1\.1'):
+                    import_ctgp.import_pack(sd, romfs, local, reinstall=True)
+            self.assertEqual(P.verify(pack), original)
+            self.assertEqual(preference.read_bytes(), b'{"enabled":true}')
+            self.assertEqual(save.read_bytes(), b'progress')
+            self.assertEqual(list(pack.parent.iterdir()), [pack])
 
     def test_build_verify_and_import(self):
         with tempfile.TemporaryDirectory() as folder:

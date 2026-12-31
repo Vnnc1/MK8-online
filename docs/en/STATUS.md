@@ -1,6 +1,6 @@
 # Project status
 
-**English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-27 · [0.9.3 release notes](../releases/0.9.3.md)
+**English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-30 · [0.10.0 release notes](../releases/0.10.0.md)
 
 ## Open items
 
@@ -11,9 +11,15 @@
 
 If the problem persists, [create and review a report](GUIDE.md#reporting-a-problem). Include the steps to reproduce it. For setup problems, start with [troubleshooting](GUIDE.md#troubleshooting).
 
-## Public test 0.9.3
+## Public test 0.10.0
 
-Keep your data folder and choose **Install → Update build** if prompted. The launcher translates the game again and reuses the files that did not change. [Back up your data](GUIDE.md#back-up-first)
+**Start game** opens a local game unless you have joined a room. Choose **Online Play** or online ghosts in Time Trials to connect without restarting. The **Online** tab lets you manage accounts and set a default service. [How to connect](GUIDE.md#connecting-during-play) · [Test details](log/steam-multiplayer.md#connecting-from-the-game)
+
+Windows and Ubuntu finished the same three-lap LAN race. On Windows, a player completed a Worldwide race on each public service and returned to local play after both. After racing on Infinity, the player started a local race and reached Rustendo’s online menu without restarting the game. [Test results](log/steam-multiplayer.md#verification)
+
+## Updating from 0.9.3
+
+Keep your data folder and choose **Install → Update build** after updating the launcher. The new course pages need a full rebuild. The launcher can reuse the extracted game files. [Back up your data](GUIDE.md#back-up-first)
 
 The release workflow opens the Windows portable edition and starts the launcher from both Linux packages before it publishes them. The [package checks](log/launcher-install.md) of 0.9.2 also covered the setup window and upgrades.
 
@@ -21,7 +27,7 @@ Reports are most useful from PCs with an Intel driver older than 31.0.101.2145, 
 
 ## Qualification
 
-These results include earlier builds. The full course sweep was not repeated for 0.9.3.
+These results include earlier builds. The full course sweep was not repeated for 0.10.0.
 
 - **Racing.** A full Mushroom Cup run preserved progress across a restart. All 160 courses loaded in Time Trial (48 base, 48 DLC and 64 CTGP). The course sweep only checked loading.
 - **DLC.** A [verified import or reinstall](log/ctgp-dlc.md) enables the Booster Course Pass. An update preserves the [existing setting](GUIDE.md#booster-course-pass-dlc).
@@ -33,6 +39,10 @@ These results include earlier builds. The full course sweep was not repeated for
 `gameplay_verified` and `multiplayer_verified` remain `false`. Full qualification requires the menu, a complete race, restart with saved progress, picture, audio, controller and clock speed in the same test. Multiplayer needs a separate two-machine check. See the [test roadmap](ROADMAP.md).
 
 ## Latest local validation
+
+The [CTGP Deluxe importer](log/ctgp-dlc.md#offline-launch-in-0100) accepts only 1.1.1 for new imports and replacements. A Windows check matched all 64 courses against an existing pack. Rejected imports kept the installed pack, the enabled setting and the test save intact.
+
+The [Extra courses](GUIDE.md#extra-courses-and-arenas) option adds offline races and Battle arenas alongside the originals. All 96 races and eight arenas from SitBar’s pack reached gameplay across Windows and Ubuntu. The Windows test finished the 1-Up Cup. Water Park T now loads with its custom ramps on both systems. Time Trials keep the original courses. [Test coverage and limits](log/ctgp-dlc.md#extra-courses-and-arenas)
 
 On a laptop with Intel UHD graphics, **Dynamic** resolution held 59–60 FPS on Mario Kart Stadium and Wario's Gold Mine. At 1920×1080 it drew 1152×648 to 1536×864, where 0.9.2 stayed mostly at 768×432. A fixed 1344×756 on Gold Mine went from about 45 to 55–60 FPS. The log explains the [resolution rule](log/graphics.md#dynamic-resolution-by-gpu-time--2026-12-27), the [size of the 3D scene](log/graphics.md#the-3d-scene-changes-size-in-steps--2026-12-27) and the [lighter FSR 1](log/graphics.md#fsr-1-in-one-pass-on-integrated-gpus--2026-12-27).
 

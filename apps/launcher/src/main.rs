@@ -344,14 +344,16 @@ fn main() {
         .unwrap_or(1);
         std::process::exit(code);
     }
-    if let Some(mode) = args
-        .get(1)
-        .filter(|m| *m == "--task-supervisor" || *m == "--game-supervisor")
-    {
-        let result = if mode == "--task-supervisor" {
-            mk8_build_manager::supervisor::run_task()
-        } else {
-            game_session::run()
+    if let Some(mode) = args.get(1).filter(|m| {
+        matches!(
+            m.as_str(),
+            "--task-supervisor" | "--game-supervisor" | "--online-supervisor"
+        )
+    }) {
+        let result = match mode.as_str() {
+            "--task-supervisor" => mk8_build_manager::supervisor::run_task(),
+            "--online-supervisor" => server::entry::run(),
+            _ => game_session::run(),
         };
         let code = match result {
             Ok(code) => code,

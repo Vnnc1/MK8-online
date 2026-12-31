@@ -64,8 +64,6 @@ def import_pack(source, romfs, local, reinstall=False, layout='base'):
         print(f"CTGP Deluxe importado: {manifest['base_courses']} pistas no jogo base, "
               f"{manifest['courses'] - manifest['base_courses']} nas copas do Booster Course Pass (com o DLC ativo).",
               flush=True)
-    if not manifest['names_verified']:
-        print('Aviso: versão do CTGP diferente da 1.1.1; os nomes das pistas podem não corresponder.', flush=True)
     return manifest
 
 

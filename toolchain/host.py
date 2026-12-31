@@ -11,6 +11,7 @@ import sys
 
 from native import (CPU_LEVEL, DEFAULT_COMPILER, GAME_ABI_ID, LINUX_CODE_MODEL, ROOT, TARGET, TARGET_FLAGS, TOOLS, WINDOWS, cc,
                     compiler_env, compiler_path, default_workers, digest)
+from repair import filesystem_path
 
 DEPS = TOOLS / 'deps/packages/ucrt64'
 HOST_NAME = 'mk8drecomp.exe' if WINDOWS else 'mk8drecomp'
@@ -455,8 +456,6 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_infinity(runtime)
     from tls_poll import prepare as prepare_tls_poll
     prepare_tls_poll(runtime)
-    from rustendo import prepare as prepare_rustendo
-    prepare_rustendo(runtime)
     from movie_output import prepare as prepare_movie_output
     prepare_movie_output(runtime)
     from sampler_inline import prepare as prepare_sampler_inline
@@ -931,7 +930,7 @@ def build_host(source, output, workers=None, game_library=None):
         run([sys.executable, source/'tools/gen_vk_shim.py', DEPS/'include', source/'runtime/platform/vulkan-1.exports', shim], output/'vk-shim.log', env)
         patch_vk_shim(shim)
         # Export only the shared runtime ABI used by the generated game code.
-        exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_infinity_friend_mii', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
+        exported = ['rt_dispatch', 'rt_svc', 'rt_brk', 'rt_udf', 'rt_ticks', 'fnprof_hit', 'g_fnprof DATA', 'mk8_no_mii_renderer', 'mk8_infinity_friend_mii', 'mk8_setjmp_arm', 'mk8_yaz0_loop', 'mk8_cup_entry', 'mk8_cup_select', 'mk8_cup_select_gp', 'mk8_cup_by_course', 'mk8_cup_by_slot', 'mk8_course_folder', 'mk8_cups_built', 'mk8_cup_menu_mode', 'mk8_cup_page_id', 'mk8_cup_page_turn', 'mk8_arena_pages', 'mk8_arena_turn', 'mk8_cup_owned', 'mk8_cup_label', 'mk8_stream_path', 'mk8_course_pictures', 'mk8_course_picture_places', 'mk8_course_menu_heap', 'mk8_course_picture_heap', 'mk8_course_picture', 'mk8_panel_record', 'mk8_panel_picture', 'mk8_course_picture_id']
         exports = output/'exports.def'
         exported.extend(['mk8_variant_overlay', 'mk8_split_race_full_speed', 'mk8_frame_skip_cadence', 'mk8_frame_skip_view',
                          'mk8_frame_views', 'mk8_scene_step'])
@@ -1009,9 +1008,12 @@ def build_host(source, output, workers=None, game_library=None):
         print('Runtime Windows pré-compilado do pacote: chave e hashes conferidos, sem recompilar.', flush=True)
         return prebuilt
 
+    # Python can hit MAX_PATH on a pending object even when the compiler wrote it successfully.
+    object_dir = filesystem_path(output/'obj') if WINDOWS else output/'obj'
+
     def compile_one(src):
         relative = relative_of(src)
-        obj = output/'obj'/relative.with_suffix('.o'); obj.parent.mkdir(parents=True, exist_ok=True)
+        obj = object_dir/relative.with_suffix('.o'); obj.parent.mkdir(parents=True, exist_ok=True)
         stamp = obj.with_suffix('.json')
         key = {'environment': environment, 'source': digest(src)}
         if obj.exists() and stamp.exists():
@@ -1026,7 +1028,7 @@ def build_host(source, output, workers=None, game_library=None):
             flags.extend(['-include', 'cstdint'])
         pending = obj.with_suffix('.pending.o')
         require_space(output)
-        run([*cc(cpp=cpp), *common, *flags, '-c', src, '-o', pending], obj.with_suffix('.log'), env)
+        run([*cc(cpp=cpp), *common, *flags, '-c', src, '-o', compiler_path(pending)], obj.with_suffix('.log'), env)
         pending.replace(obj)
         stamp.write_text(json.dumps({'input': key, 'sha256': digest(obj)}), encoding='utf-8')
         return obj
@@ -1034,7 +1036,7 @@ def build_host(source, output, workers=None, game_library=None):
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers or default_workers()) as pool:
         objects = []
         for i, obj in enumerate(pool.map(compile_one, sources), 1):
-            objects.append(obj)
+            objects.append(compiler_path(obj))
             print(f'Runtime {TARGET}: {i}/{len(sources)} unidades', flush=True)
     rsp = output/'host.rsp'
     rsp.write_text('\n'.join('"'+str(p).replace('\\','/')+'"' for p in objects), encoding='utf-8')

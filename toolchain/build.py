@@ -120,6 +120,9 @@ def runtime_matches(prepared, receipt):
 
 
 def prepare_runtime(job, upstream, profile_path):
+    # Staging can exceed MAX_PATH. Keep the original path for compiler arguments and receipts.
+    source = job / "runtime"
+    job = filesystem_path(job)
     require_space(job)
     prepared = job / "runtime"
     print("Etapa: validar e adaptar runtime", flush=True)
@@ -135,7 +138,7 @@ def prepare_runtime(job, upstream, profile_path):
         print("Runtime preparado anteriormente; verificado.", flush=True)
     runtime_hashes = {str(p.relative_to(prepared)): sha(p) for p in prepared.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
     atomic_json(job / "runtime-hashes.json", runtime_hashes)
-    return prepared
+    return source
 
 
 def game_data_root(config, local, identity):
@@ -459,6 +462,13 @@ def guest_has_split_screen_hook(files):
     return bool(imports) and b'mk8_split_race_full_speed' in imports
 
 
+def guest_has_custom_tracks(files):
+    # A CTGP-only guest lacks the Time Trial guard, the expanded menu heap and the Battle selector.
+    required = {b'mk8_cup_menu_mode', b'mk8_course_menu_heap', b'mk8_course_picture_heap',
+                b'mk8_arena_pages', b'mk8_arena_turn'}
+    return required <= (guest_host_imports(files) or set())
+
+
 def prepare_variant_codec(files, output):
     # The same verified file is the launcher's capability check. An old guest stays stock
     # on --finish and runtime-only updates, even if its new host exports the callback.
@@ -566,8 +576,10 @@ def finish(config, local, executable=None):
                  'files': files, 'data_root': str(data), 'shader_root': str(local/'user/shaders'), 'gameplay_verified': False, 'dlc_supported': True,
                  'split_screen_60fps_supported': guest_has_split_screen_hook(files),
                  'pack_supported': True,  # runtime/mk8/support/romfs_overlay.c: MK8_ROMFS_OVERLAY
-                 'cups_supported': True, 'temporal_upscaling_supported': True,
-                 'romfs_long_paths_supported': True, 'infinity_supported': guest_has_infinity_friends(files), 'live_settings_supported': True,
+                 'cups_supported': True, 'custom_tracks_supported': guest_has_custom_tracks(files),
+                 'temporal_upscaling_supported': True,
+                 'romfs_long_paths_supported': True, 'infinity_supported': guest_has_infinity_friends(files),
+                 'online_entry_supported': True, 'live_settings_supported': True,
                  'direct_lan_guest_supported': guest_has_direct_lan(files), 'bloom_supported': True, 'incident_capture_supported': True,
                  'controller_vibration_supported': True, 'dualsense_hd_supported': WINDOWS, 'rumble_intensity_supported': True, 'stick_deadzone_supported': True, 'course_music_supported': True,
                  'menu_themes_supported': True, 'menu_light_themes_supported': False, 'native_menu_palettes': True}
@@ -623,6 +635,7 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
     candidate['temporal_upscaling_supported'] = True
     candidate['romfs_long_paths_supported'] = True
     candidate['infinity_supported'] = guest_has_infinity_friends(candidate['files'])
+    candidate['online_entry_supported'] = True
     candidate['live_settings_supported'] = True
     candidate['menu_themes_supported'] = True
     candidate['menu_light_themes_supported'] = False
@@ -637,6 +650,7 @@ def update_runtime(local, candidate, source, output, identity, *, check_library=
     candidate['course_music_supported'] = True  # runtime/mk8/support/course_music.c (#236)
     candidate['direct_lan_guest_supported'] = guest_has_direct_lan(candidate['files'])
     candidate['cups_supported'] = candidate.get('cups_supported', False)  # (the game library's, kept as it was)
+    candidate['custom_tracks_supported'] = guest_has_custom_tracks(candidate['files'])
     atomic_json(local/'candidate.json', candidate)
 
 

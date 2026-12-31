@@ -2,11 +2,13 @@
 
 [Home](../../README.md) · **English** · [Português (Brasil)](../pt-BR/GUIDE.md) · [Español](../es/GUIDE.md)
 
-**[0.9.3](../releases/0.9.3.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
+**0.10.0 · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
+
+> **Upgrading from 0.9.3?** Keep your data folder and choose **Install → Update build** before playing. The extra pages for courses and Battle arenas require a full rebuild.
 
 - **First race** — [Requirements](#requirements) · [Install and play](#install-and-play) · [Mii](#mii) · [Controls](#controllers)
-- **Play together** — [One screen](#split-screen) · [Online services](#which-server-to-use) · [Steam and LAN](#steam-rooms-with-friends)
-- **Customize** — [DLC](#booster-course-pass-dlc) · [CTGP](#ctgp-deluxe-course-pack) · [Mods](#romfs-mods) · [Variants](#native-cosmetic-variants) · [Fonts](#console-fonts)
+- **Play together** — [One screen](#split-screen) · [Connect in the game](#connecting-during-play) · [Online services](#which-server-to-use) · [Steam and LAN](#steam-rooms-with-friends)
+- **Customize** — [DLC](#booster-course-pass-dlc) · [CTGP](#ctgp-deluxe-course-pack) · [Extra courses](#extra-courses-and-arenas) · [Mods](#romfs-mods) · [Variants](#native-cosmetic-variants) · [Fonts](#console-fonts)
 - **Settings** — [Graphics](#graphics) · [F1 and audio](#in-game-menu-and-settings) · [Discord activity](#discord-rich-presence)
 - **Manage files** — [Update, back up or uninstall](#updating-portable-mode-and-uninstalling) · [Import or restore a save](#importing-save-data)
 - **Get help** — [Troubleshooting](#troubleshooting) · [Freeze or crash](#reporting-a-problem) · [Known issues](STATUS.md#open-items)
@@ -22,13 +24,13 @@
 
 ## Install and play
 
-1. On Windows, run the installer. For the portable ZIP, extract it to a writable folder, keep `portable.txt` beside `Launcher.exe` and open the executable. On Linux, [open the package for your system](LINUX.md#install).
+1. On Windows, run the installer and choose **Get started**. Check the **Application** and **Game and data** folders, then choose **Install**. For the portable ZIP, extract it to a writable folder, keep `portable.txt` beside `Launcher.exe` and open the executable. On Linux, [open the package for your system](LINUX.md#install).
 2. Open **Install → Game files** and choose the option that matches your files.
    - **Game packages** — Select the base game and 4.0.1 update as NSP or NSZ files. If the launcher can’t find `prod.keys` beside them, select your own file. You can also select your Booster Course Pass package.
    - **Already extracted folder** — Choose the folder containing `exefs`, `romfs` and `control.nacp` (or `control/control.nacp`). Check that the launcher detects **4.0.1**. The update must already be applied.
 3. Choose **Prepare game**. The launcher downloads tools and builds the game locally. If it stops, **Try again** reuses completed work.
 4. [Create or import a Mii](#mii) and wait for preparation to finish. To keep play activity private, [turn off Discord Rich Presence](#discord-rich-presence) before starting.
-5. For a first race without an account, open **Play**, click the arrow beside **Start game** and choose **Start offline**. At the title screen, press a button on your controller or **K** on the keyboard.
+5. Choose **Play → Start game**. At the title screen, press a controller button or **K** on the keyboard. Local races need no account. If you already joined a room, the game uses that room.
 
 **Imported the Booster Course Pass?** New imports turn on automatically after verification. Check **Play → Additional content → Booster Course Pass**. If the switch is unavailable, choose **Show log**. [DLC help](#booster-course-pass-dlc)
 
@@ -55,12 +57,14 @@ Use the 4.0.1 update. A cartridge copy converted to NSP is accepted when every e
 
 Select the active Mii at the top of the page. To move it to another PC, save your edits and choose **Export .charinfo**.
 
+**Missing faces in the game?** Close the game and reopen **Mii profile** so the launcher can prepare missing models. Wait for preparation to finish before playing again. The editor can show a face even when the game models are missing.
+
 <details>
-<summary><strong>Mii library, missing faces and amiibo</strong></summary>
+<summary><strong>Mii library, 3D preview and amiibo</strong></summary>
 
-On first use, the launcher checks and caches `AFLResHigh_2_3.dat` from an Internet Archive copy of the former Miitomo library. The editor and the game use different files. If faces are missing in the game, close it and reopen **Mii profile** to prepare missing models.
+On first use, the launcher checks and caches `AFLResHigh_2_3.dat` from an Internet Archive copy of the former Miitomo library.
 
-If the 3D preview is unavailable, you can still edit and save using the numbered options. On Linux, if the WebKit page crashes, the launcher reloads once with WebGL off for that session. Unsaved edits may be lost. If the game was open while preparing the Mii, close the game and reopen **Mii profile** to retry.
+If the 3D preview is unavailable, you can still edit and save using the numbered options. On Linux, if the WebKit page crashes, the launcher reloads once with WebGL off for that session. Unsaved edits may be lost.
 
 To read your own amiibo `.bin` files, open the game's **amiibo** screen and choose **Scan amiibo (F2)**. Pick one file or a folder. Racing Suits unlocked in this menu are stored in the game's save.
 
@@ -167,13 +171,25 @@ On Windows, the game can read motion from one Bluetooth Switch Pro Controller wh
 
 </details>
 
+## Connecting during play
+
+1. Select **Online Play** for one or two players, or choose online ghosts in Time Trials. Opening a solo Time Trial keeps you offline.
+2. If you haven’t set a default and only one account is signed in, the game uses that account. To pick a preferred service before playing, go to **Online**, choose [Infinity](#infinity-account) or [Rustendo](#rustendo-account) and select **Set as default**. If both accounts are signed in with no default, the launcher asks you to choose.
+3. Stay in the game during **Connecting…**. If **Continue in the launcher** appears, sign in if needed and select **Connect to Infinity** or **Connect to Rustendo**. The same game continues. Press **B** while waiting or choose **Cancel** in the launcher to back out.
+
+Return to the game's main menu to disconnect. You can then keep playing locally, switch accounts or sign out. While you play on Infinity, other launcher windows can’t change that account. Closing the launcher window during this type of session minimizes it so it can handle sign-in and keep the connection alive.
+
 ## Which server to use
 
 - **On one PC** — [Set up split-screen](#split-screen). No online account is required.
-- **Worldwide** — Under **Play**, choose [Infinity](#infinity-account) or [Rustendo](#rustendo-account), then **Start game**. The launcher shows the lower server response time. This helps when joining a room. Race quality also depends on the connection between players.
+- **Worldwide** — Select **Online Play** in the game. To set up an account ahead of time, open **Online** in the launcher and choose [Infinity](#infinity-account) or [Rustendo](#rustendo-account).
 - **With Steam friends** — [Create or join a room](#steam-rooms-with-friends) in the launcher. The game uses [LAN Play](#lan-play) for these rooms.
 
-For a local game in 0.9.3, use the arrow next to **Start game** and choose **Start offline**. Turn off CTGP Deluxe before joining an online room.
+Turn off CTGP Deluxe and any packs set to **Extra courses** before starting the game to play online. This includes packs containing only Battle arenas.
+
+Opening **Online** checks how quickly Infinity in São Paulo and Rustendo in Falkenstein respond. The launcher recommends the faster service. A server's distance matters most when joining rooms. During a race, the distance between players matters more.
+
+The check opens a connection to each game server without sending account information. Results are cached for 30 minutes. Local play alone does not trigger these checks.
 
 ## Infinity account
 
@@ -181,13 +197,14 @@ Signing in joins the Infinity Discord server. You must stay in that server to pl
 
 1. Open **Online → Infinity → Sign in with Discord**. Check that the browser and launcher show the same code. If no browser opens, choose **Copy link** and paste the address into one.
 2. Accept the rules and choose a gamertag if asked.
-3. On **Play**, check the selected server, then choose **Start game**. If the server fills up, wait or select **Leave the line**.
-4. Choose **Online Play** in the game.
+3. If the game is waiting, choose **Connect to Infinity**. Otherwise, select **Online Play** in the game.
+
+The launcher selects an available official server unless you already chose one. To change servers, select **Use this server**. A full server puts you in line when the game requests a connection. You can check your position and cancel under **Online → Infinity**.
 
 <details>
 <summary><strong>Change servers, see rooms and sign out</strong></summary>
 
-To play on another server, choose **Change server**, then **Use this server**. The official servers come first; open **Community servers** for the ones other people run. The launcher remembers your choice until you sign in again.
+Official servers appear first. Expand **Community servers** to see other options. The launcher remembers your server choice until you sign in again.
 
 In an Infinity session, choose **F1 → Online → Open Infinity** to see who is on the server, the rooms anyone can join with the course being raced, your own room with its Room ID, and your friends. A room for friends is listed only for who is in it. To join a race or a friend, use **Online Play** in the game. A server older than DeluxeKartMP 0.3.0 does not list its rooms there.
 
@@ -200,7 +217,7 @@ Infinity games on this computer share the account. Signing out affects all of th
 Rustendo is our own online server, still **experimental**. Expect bugs and disconnects. Its server is in Falkenstein, Germany. You need an account at [rustendo.network](https://rustendo.network) with a confirmed email.
 
 1. Open **Online → Rustendo** and choose **Sign in to Rustendo**. The sign-in opens in your browser; if you closed it, choose **Open the browser again**. If no browser opens, choose **Copy link** and paste the address into one.
-2. Once you are signed in, choose **Play on Rustendo**.
+2. If the game is waiting, choose **Connect to Rustendo**. Otherwise, return to the game and choose **Online Play**.
 
 In a Rustendo session, **F1 → Online** shows your player name. Choose **Open Rustendo** to check your friends. Rustendo does not list rooms here.
 
@@ -208,7 +225,7 @@ Your Rustendo friends show up in the game, but joining a friend's room from the 
 
 ## Steam rooms with friends
 
-Each PC needs the same game version (4.0.1) and DLC setting, CTGP off, a Mii and a signed-in Steam account. Turn on **Settings → Launcher settings → Steam integration**. Steam displays **Spacewar**, its test app. The launcher looks for a compatible Steam library in installed games.
+Each PC needs the same game version (4.0.1) and DLC setting, CTGP and extra courses off, a Mii and a signed-in Steam account. Turn on **Settings → Launcher settings → Steam integration**. Steam displays **Spacewar**, its test app. The launcher looks for a compatible Steam library in installed games.
 
 1. As host, choose **Online → Steam → Create room**, then **Invite** next to a friend under **Steam friends**, or use **Invite through Steam**. The host's game opens and creates the LAN room.
 2. **Friend:** accept the invite in the launcher (**Accept**), in Steam chat, or with **Join** under the friend's room, and choose **one or two local players**. The game opens the LAN room list and joins; with two players, the second one registers and picks a Mii first.
@@ -221,9 +238,9 @@ If automatic entry stops, keep the Steam room connected. At the main menu hold *
 <details>
 <summary><strong>Missing friends, Steam library errors and Spacewar</strong></summary>
 
-**Known limits:** a friend whose launcher is closed will see Steam try to open Spacewar; open the launcher and use **Join** instead. A full race between two PCs is not yet qualified, and only two players have been tested (the game supports up to 12 on LAN).
+**Known limits.** If your friend's launcher is closed, Steam may try to open Spacewar. Open the launcher and use **Join** instead. A full Steam race on two PCs still needs testing. Two-player LAN tests use a separate connection.
 
-**Steam DLL:** the launcher tries the configured DLL, the data folder and the executable folder, then searches installed Steam libraries, moving to the next candidate if one cannot initialize the required interfaces. If it still reports a missing `SteamAPI_SteamFriends_v017`, set `MK8_STEAM_DLL` to the full path of a compatible `steam_api64.dll` (`libsteam_api.so` on Linux) and restart the launcher.
+**Steam library.** The Steam client alone may lack the library the launcher needs. The launcher checks the configured path, the data folder, the executable folder and installed Steam games until it finds a compatible library. If none works or you see a missing `SteamAPI_SteamFriends_v017` error, set `MK8_STEAM_DLL` to the full path of a compatible 64-bit `steam_api64.dll` (Windows) or `libsteam_api.so` (Linux) from a trusted installed game. Restart the launcher.
 
 You can play without opening Spacewar. Turn off **Settings → Launcher settings → Steam integration**. If Steam is already connected, restart the launcher. Turn integration back on to use Steam rooms.
 
@@ -237,16 +254,20 @@ To add it later, select your Booster Course Pass v65536 NSP or NSZ and your keys
 
 ## CTGP Deluxe course pack
 
-CTGP Deluxe 1.1.1 targets MK8 3.0.3. MK8-online adapts its course resources to 4.0.1 without running the original plugin. Compatibility is incomplete: track-specific bugs, graphical defects and performance drops remain.
+**Offline only.** CTGP Deluxe 1.1.1 targets MK8 3.0.3. MK8-online adapts its course files to 4.0.1 without running the CTGP plugin. Some courses have graphical glitches, slowdowns or other bugs.
 
-1. Download CTGP Deluxe from [ctgpdx.com](https://www.ctgpdx.com/download) (personal use) and extract it.
-2. **Play → Additional content → CTGP Deluxe**: choose the extracted folder (the one with `atmosphere/`) and click **Import CTGP…**. On the same disk as the data folder it takes seconds and no extra space (hard links). Choose where the courses go:
-   - **16 new cups (default)** — all 64 courses on two more cup pages (L/R), with their own names, images, music and icons.
-   - **Replace the base game's cups** — 48 courses, +16 with the DLC.
-   - **Replace the DLC's cups** — 48 courses next to the 48 originals; needs the Booster Course Pass.
-3. In **Play → Additional content → CTGP Deluxe**, turn on the switch after the launcher verifies the import. A new import starts disabled. Turn it off to play the original game. With CTGP on, the game uses its own saves, created once as a copy of yours.
+1. Extract the full [CTGP Deluxe 1.1.1 ZIP](https://www.ctgpdx.com/download) into its own folder for personal use. Keep the original files intact. The launcher can share files with this folder through hard links.
+2. Open **Play → Additional content → CTGP Deluxe** and select the extracted folder containing `atmosphere/`. Choose a layout before importing. Allow space for the generated files and keep another 4 GiB free. If the launcher can't link the files, it needs room for a copy too.
+   - **In 16 new cups** (default) — all 64 courses on two more cup pages (L/R), with their own names, images, music and icons.
+   - **In place of the base game's cups** — 48 courses, plus 16 with DLC.
+   - **In place of the DLC's cups** — 48 courses alongside the 48 originals. Choose CTGP cups 1–12 or 5–16. Both options require the Booster Course Pass to be enabled.
+3. Choose **Import CTGP…**. A new import starts disabled. After verification, turn on the switch. To change layouts later, select the folder again, pick a layout and choose **Import again…**.
 
-When CTGP Deluxe is enabled, **Start game** opens offline and keeps your DLC setting. CTGP's own menus and random button are unavailable. Time Trial staff ghosts are the original course's. MK8-online does not distribute CTGP.
+The importer checks the version using `CTGPDX.nro`. If the file is missing or does not match 1.1.1, the import stops and leaves your installed pack, settings and saves intact.
+
+**Start game** keeps your DLC setting. CTGP uses a separate save, initially copied from your regular save. The CTGP menus and random button are unavailable. Time Trial staff ghosts belong to the original courses. MK8-online does not distribute CTGP.
+
+To play online, use online ghosts or join a LAN or Steam room, close the game, turn off CTGP and any [extra course packs](#extra-courses-and-arenas), then start the game again.
 
 <details>
 <summary><strong>Updating a pack imported before 0.7.1</strong></summary>
@@ -261,10 +282,10 @@ Close the game and open **Play → Additional content → RomFS mods**. Use trus
 
 1. **Get a file.** In **Browse GameBanana**, choose a category, open a listing, check its requirements and select **Download**. If you already have a ZIP, RAR or 7Z, skip this step.
 2. **Install it.** Choose **Install from file**, pick the archive and confirm the name or folders. A download alone does not install a mod. New mods start disabled.
-3. **Choose how to use it.** For a character skin that keeps the original, choose [Use as → Variant](#native-cosmetic-variants). **Replacement** changes the asset everywhere on your PC.
+3. **Choose how to use it.** For a character skin that keeps the original, choose [Use as → Variant](#native-cosmetic-variants). For courses, choose [Extra courses](#extra-courses-and-arenas) to keep the originals. **Replacement** changes the asset everywhere on your PC.
 4. **Enable and play.** Turn on the mod and start the game. For a variant, select the original driver or press **X** on the original kart, tire or glider. Use **L/R** to change driver pages.
 
-**Missing a choice?** Check that the original is unlocked and that the mod is enabled. Variants support up to four local players. Turn off CTGP, 5–8 player mode and conflicting menu replacements. Mii outfits are unsupported.
+**Missing a choice?** Check that the original is unlocked and the mod is enabled. Variants support up to four local players. Turn off 5–8 player mode and conflicting menu replacements. CTGP on its own disables variants. You can combine variants with CTGP when using [extra courses](#extra-courses-and-arenas). Mii outfits are unsupported.
 
 <details>
 <summary><strong>GameBanana categories, downloads and manual installation</strong></summary>
@@ -290,9 +311,34 @@ On builds with the native selector, leave **Use drivers as variants** checked to
 
 Use **Search installed mods** to find a mod by name. Select **Enabled only** to narrow the results to active mods. The numbers still show the full load order. Clear the filters to reorder mods if any rows are hidden.
 
-Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file. When a crash leaves a mod report, the launcher automatically tries to reproduce it through the title screen in an offline test profile. It disables the mod or combination it isolates and shows the result with **Open log**. If the startup check cannot isolate the crash, the message lists all the active mods it disabled for recovery. Crashes during a race or online may need the original scenario to reproduce.
+Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file.
+
+After a crash, the launcher can test ordinary replacements offline up to the title screen. It disables the mods it isolates and offers **Open log**. If it cannot isolate the cause, or if the report includes a variant or extra course, it disables the flagged mods together. Re-enable them one at a time to narrow down the cause.
 
 A replacement that changes `UI/cmn/common.sarc` or `menu.sarc` can disable the native Menu entry. Agree on manual mods with Steam friends. Use the dedicated importer for CTGP.
+
+</details>
+
+### Extra courses and arenas
+
+Prepare or update the game with this launcher to add compatible RomFS courses and Battle arenas alongside the originals for offline play. For CTGP Deluxe, use the [CTGP importer](#ctgp-deluxe-course-pack).
+
+1. In **RomFS mods**, use **Install from file** if you haven’t installed the pack yet. Click **Replacement** in the pack’s **Use as** column and select **Extra courses**.
+2. Search by cup or course name, or type **Battle arena** to find arenas. Select the courses and arenas you want, edit their names if needed, click **Save** and enable the pack.
+3. Start the game offline. In VS Race and Battle, choose courses or arenas manually. Press **L/R** to switch pages on the cup screen (Grand Prix and VS Race) or the arena screen (Battle).
+
+The game fills empty slots with originals. Courses based on DLC slots need the Booster Course Pass enabled. Time Trials keep the original courses and ghosts. Disable extra course packs before joining a room or going online.
+
+Each course lineup starts with a copy of your regular save. Changing the selection or pack order can switch saves. Disable the packs and CTGP to return to your usual progress. Keep the `save-tracks-…` folders under **Open active saves** to reuse a lineup.
+
+<details>
+<summary><strong>Combining packs and troubleshooting</strong></summary>
+
+- Up to 48 extra cups fit across four pages. CTGP Deluxe uses 16 of those. To use both, import CTGP with the default 16 new cups. Battle has room for eight extra pages.
+- Packs that use the same original slot can coexist in different cups or on different arena pages. A missing thumbnail uses the original picture.
+- If another mod replaces the course menu or object table, the launcher names the mod and file. Disable that replacement and try again.
+- If the launcher reports a missing track object, reinstall the complete pack, including its `Data` and `MapObj` folders. If two packs define the same new object differently, enable one at a time.
+- This mode skips global changes such as menu replacements and trophies. Packs that depend on code patches or a different game version may look wrong or stop loading. Disable the affected course and restart.
 
 </details>
 
@@ -433,7 +479,7 @@ The main menu's **Info** button opens a local **How to Play** window covering co
 
 **Mods → Mod presets** saves order and enabled states in three local slots. Choose a slot, optionally enter a preset name and confirm **Save current setup**. A preset always includes the full list, even during a search. **Load preset** requires the same installed mod folder IDs. Adding or removing a mod prevents loading and leaves the current setup intact. Presets contain no mod files.
 
-**F1 → Mods** lists installed mods in load order. Search by name, author or category. Open a mod and select its name to enable or disable it. Press left or right on **Load order** to move it in the full list, even when searching. When two enabled mods replace the same file, the later one wins. Save your progress and return to the list. For ordinary replacements, confirm **Restart the game to apply**. If you see **Variant changes**, close the game and reopen it from the launcher to refresh the selector. This also applies to presets that change variants. Variants are excluded from shared-file conflicts. Install or remove mods in **Play → Additional content** in the launcher.
+**F1 → Mods** lists installed mods in load order. Search by name, author or category. Open a mod and select its name to enable or disable it. Press left or right on **Load order** to move it in the full list, even when searching. When two enabled mods replace the same file, the later one wins. Save your progress and return to the list. For ordinary replacements, confirm **Restart the game to apply**. Changes to variants or extra courses require a full relaunch, as do changes to any mod or preset while extra courses are active. When you see **Relaunch required**, close the game and start it again from the launcher. Install or remove mods in **Play → Additional content** in the launcher.
 
 </details>
 
@@ -451,7 +497,7 @@ Use **Play → Saves → Open active saves** to locate progress or **Open import
 - **Windows portable** — Keep `portable.txt` and `portable/` beside `Launcher.exe`. For 0.8.1 or earlier, download the portable ZIP, close both windows and replace only `Launcher.exe`. From 0.9.0, use **Update now**.
 - **RecompLauncher** — Update MK8-online in RecompLauncher. The built-in updater is disabled for managed installations.
 
-If the launcher prompts you, use **Install → Prepare game → Update build**. You can play when it finishes. A compatible build can reuse previous work. Allow time for a full build when upgrading from 0.8.1.
+If prompted, choose **Install → Update build**. Upgrading from 0.9.3 requires a full rebuild. You can play when it finishes.
 
 <details>
 <summary><strong>Move a Windows portable installation or change drives</strong></summary>
@@ -467,7 +513,7 @@ Older Windows copies may keep shared files under both `imports` and `game-data`.
 <details>
 <summary><strong>Launch a prepared game directly and manage tool storage</strong></summary>
 
-**Direct play:** `Launcher.exe --play` starts an already prepared solo game without the launcher window. Add `--data-dir "D:\MK8\data"` to select existing data. It still validates files, Vulkan and resource locks, but does not install tools or build the game. Errors return a nonzero exit code. Steam rooms still need the launcher.
+**Direct play:** `Launcher.exe --play` starts an already prepared solo game without the launcher window. Add `--data-dir "D:\MK8\data"` to select existing data. It still validates files, Vulkan and resource locks, but does not install tools or build the game. Errors return a nonzero exit code. Use the launcher window for Steam rooms and online sign-in.
 
 After an update, completing **Install → Prepare game → Tools** removes recognized obsolete tool versions once the active tools pass verification. Keep the active tools for repairs and rebuilds.
 
@@ -530,6 +576,9 @@ With the updated runtime, the first qualifying gap between frames over 100 ms an
 
 ## Troubleshooting
 
+**The game won’t connect**
+
+Check that you updated the game build and turned off CTGP and extra course packs. Try **Online Play** again. If you see **Continue in the launcher**, [choose an account](#connecting-during-play). If it still fails, report the service and, if known, whether the connection was direct or relayed.
 **The game froze or closed unexpectedly**
 
 If the window is still open, leave it open. [Create a report](#reporting-a-problem) before starting another game. If the launcher already saved a crash ZIP, look under **Support**.
@@ -544,7 +593,7 @@ Open **Install → Prepare game → Tools** and read the first error. Use **Try 
 
 **The update or DLC seems to be missing**
 
-Finish **Install → Prepare game → Update build** if prompted. For missing courses, check the [Booster Course Pass switch and log](#booster-course-pass-dlc).
+Complete **Install → Update build** if prompted. For missing courses, check the [Booster Course Pass switch and log](#booster-course-pass-dlc).
 
 **The game stutters or runs slowly**
 

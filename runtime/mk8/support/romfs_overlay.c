@@ -74,7 +74,9 @@ static const char *game_layouts(bool user_common, bool user_menu) {
     if (!pack) return settings;
 
     static char overlays[8192];
-    int length = snprintf(overlays, sizeof overlays, "%s\n%s", pack, settings);
+    // The private track menu already includes the active settings and character selector panes.
+    bool tracks = getenv("MK8_CUSTOM_TRACKS") != NULL;
+    int length = snprintf(overlays, sizeof overlays, "%s\n%s", tracks ? settings : pack, tracks ? pack : settings);
     if (length < 0 || (size_t)length >= sizeof overlays)
         FATAL("[mk8:settings] combined overlays too long\n");
     return overlays;

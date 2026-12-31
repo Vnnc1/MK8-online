@@ -2,11 +2,13 @@
 
 [Início](../../README.pt-BR.md) · [English](../en/GUIDE.md) · **Português (Brasil)** · [Español](../es/GUIDE.md)
 
-**[0.9.3](../releases/0.9.3.md) · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
+**0.10.0 · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
+
+> **Vai atualizar da versão 0.9.3?** Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** antes de jogar. As novas páginas de pistas e arenas de Batalha exigem uma compilação completa.
 
 - **Primeira corrida** — [Requisitos](#requisitos) · [Instalar e jogar](#instalar-e-jogar) · [Mii](#mii) · [Controles](#controles)
-- **Jogar com amigos** — [Tela dividida](#tela-dividida) · [Serviços online](#qual-servidor-usar) · [Steam e LAN](#salas-steam-com-amigos)
-- **Personalizar** — [DLC](#dlc-booster-course-pass) · [CTGP](#pacote-de-pistas-ctgp-deluxe) · [Mods](#mods-de-romfs) · [Variantes](#variantes-cosméticas-nativas) · [Fontes](#fontes-do-console)
+- **Jogar com amigos** — [Tela dividida](#tela-dividida) · [Conectar no jogo](#conexão-durante-o-jogo) · [Serviços online](#qual-servidor-usar) · [Steam e LAN](#salas-steam-com-amigos)
+- **Personalizar** — [DLC](#dlc-booster-course-pass) · [CTGP](#pacote-de-pistas-ctgp-deluxe) · [Pistas extras](#pistas-e-arenas-extras) · [Mods](#mods-de-romfs) · [Variantes](#variantes-cosméticas-nativas) · [Fontes](#fontes-do-console)
 - **Configurar** — [Gráficos](#gráficos) · [F1 e áudio](#menu-do-jogo-e-configurações) · [Atividade no Discord](#discord-rich-presence)
 - **Arquivos** — [Atualizar, fazer backup ou desinstalar](#atualização-modo-portátil-e-desinstalação) · [Importar ou restaurar um save](#importar-saves)
 - **Ajuda** — [Solução de problemas](#solução-de-problemas) · [Travamentos e falhas](#relatar-um-problema) · [Problemas conhecidos](STATUS.md#pendências)
@@ -22,13 +24,13 @@
 
 ## Instalar e jogar
 
-1. No Windows, execute o instalador. Para usar o ZIP portátil, extraia o conteúdo em uma pasta gravável e abra o `Launcher.exe` com o `portable.txt` ao lado. No Linux, [abra o pacote do seu sistema](LINUX.md#instalação).
+1. No Windows, execute o instalador e clique em **Começar**. Confira as pastas **Programa** e **Jogo e dados** e escolha **Instalar**. Para usar o ZIP portátil, extraia o conteúdo em uma pasta gravável e abra o `Launcher.exe` com o `portable.txt` ao lado. No Linux, [abra o pacote do seu sistema](LINUX.md#instalação).
 2. Abra **Instalar → Arquivos do jogo** e escolha a opção que corresponde aos seus arquivos.
    - **Pacotes do jogo** — Selecione o jogo base e a atualização 4.0.1 em NSP ou NSZ. Se o launcher não encontrar o `prod.keys` na mesma pasta, selecione o arquivo do seu console. Você também pode selecionar o pacote do Booster Course Pass.
    - **Pasta já extraída** — Escolha a pasta que contém `exefs`, `romfs` e `control.nacp` (ou `control/control.nacp`). Confira se o launcher detectou a versão **4.0.1**. A atualização precisa estar aplicada.
 3. Escolha **Preparar jogo**. O launcher baixa as ferramentas e compila o jogo no seu PC. Se a preparação parar, **Tentar de novo** reaproveita as etapas concluídas.
 4. [Crie ou importe um Mii](#mii) e aguarde o fim da preparação. Para ocultar sua atividade, [desative o Discord Rich Presence](#discord-rich-presence) antes de iniciar o jogo.
-5. Para correr sem uma conta, abra **Jogar**, clique na seta ao lado de **Iniciar jogo** e selecione **Iniciar offline**. Na tela de título, pressione um botão do controle ou **K** no teclado.
+5. Selecione **Jogar → Iniciar jogo**. Na tela de título, pressione um botão do controle ou **K** no teclado. Para uma corrida local, você não precisa de conta. Se já tiver entrado em uma sala, o jogo usará essa sala.
 
 **Importou o Booster Course Pass?** Novas importações ativam o pacote após a verificação. Confira em **Jogar → Conteúdo adicional → Booster Course Pass**. Se o interruptor estiver indisponível, escolha **Ver log**. [Ajuda com o DLC](#dlc-booster-course-pass)
 
@@ -55,12 +57,14 @@ Em **Instalar → Preparar jogo → Ferramentas**, é possível acompanhar o pro
 
 Selecione o Mii ativo no topo da página. Para levá-lo a outro PC, salve as alterações e escolha **Exportar .charinfo**.
 
+**Os rostos não aparecem no jogo?** Feche o jogo e abra **Perfil Mii** de novo para que o launcher prepare os modelos que faltam. Aguarde o fim da preparação antes de jogar. O editor pode mostrar o rosto mesmo quando faltam os modelos do jogo.
+
 <details>
-<summary><strong>Biblioteca Mii, rostos ausentes e amiibo</strong></summary>
+<summary><strong>Biblioteca Mii, prévia 3D e amiibo</strong></summary>
 
-No primeiro uso, o launcher verifica e guarda `AFLResHigh_2_3.dat` de uma cópia da biblioteca do Miitomo no Internet Archive. O editor e o jogo usam arquivos diferentes. Se faltarem rostos no jogo, feche-o e reabra **Perfil Mii** para preparar os modelos.
+No primeiro uso, o launcher verifica e guarda `AFLResHigh_2_3.dat` de uma cópia da biblioteca do Miitomo no Internet Archive.
 
-Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas. No Linux, se a página do WebKit travar, o launcher a recarrega uma vez com o WebGL desligado até o fim da sessão. Você pode perder edições não salvas. Se o jogo estava aberto durante a preparação do Mii, feche o jogo e abra **Perfil Mii** de novo para tentar outra vez.
+Se a prévia 3D estiver indisponível, você ainda pode editar e salvar usando as opções numeradas. No Linux, se a página do WebKit travar, o launcher a recarrega uma vez com o WebGL desligado até o fim da sessão. Você pode perder edições não salvas.
 
 Para ler seus arquivos amiibo `.bin`, abra a tela **amiibo** do jogo e escolha **Ler amiibo (F2)**. Você pode selecionar um arquivo ou uma pasta. Os trajes desbloqueados nessa tela ficam no save do jogo.
 
@@ -167,13 +171,25 @@ No Windows, o jogo pode ler os sensores de movimento de um Switch Pro Controller
 
 </details>
 
+## Conexão durante o jogo
+
+1. Selecione **Jogar on-line** para um ou dois jogadores ou escolha os fantasmas online no Contra-relógio. Abrir o Contra-relógio para jogar sozinho mantém o jogo offline.
+2. Se ainda não definiu um serviço padrão e só uma conta está conectada, o jogo usa essa conta. Para definir a preferência antes de jogar, abra **Online**, escolha [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e selecione **Usar por padrão**. Se as duas contas estiverem conectadas e não houver um padrão, o launcher pedirá que você escolha.
+3. Aguarde a conexão no jogo. Se aparecer **Continue no launcher**, faça login se necessário e selecione **Conectar ao Infinity** ou **Conectar ao Rustendo**. O jogo continua sem reiniciar. Para desistir, pressione **B** durante a espera ou escolha **Cancelar** no launcher.
+
+Volte ao menu principal do jogo para se desconectar. Você pode continuar jogando localmente, trocar de conta ou sair dela. Enquanto você joga no Infinity, outras janelas do launcher não podem alterar essa conta. Se fechar a janela do launcher nesse modo, ela será minimizada para que o launcher possa cuidar do login e manter a conexão.
+
 ## Qual servidor usar
 
 - **No mesmo PC** — [Configure a tela dividida](#tela-dividida). Não é preciso ter conta online.
-- **Mundial** — Em **Jogar**, escolha [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo) e clique em **Iniciar jogo**. O launcher indica o servidor com menor tempo de resposta. Isso ajuda na entrada na sala. A qualidade da corrida também depende da conexão entre os jogadores.
+- **Mundial** — Escolha **Jogar on-line** no jogo. Para preparar a conta com antecedência, abra **Online** no launcher e escolha [Infinity](#conta-infinity) ou [Rustendo](#conta-rustendo).
 - **Com amigos da Steam** — [Crie uma sala ou entre em uma](#salas-steam-com-amigos) pelo launcher. O jogo usa [LAN Play](#lan-play) para essas salas.
 
-Para jogar localmente na versão 0.9.3, use a seta ao lado de **Iniciar jogo** e escolha **Iniciar offline**. Desative o CTGP Deluxe antes de entrar em uma sala online.
+Para jogar online, desative o CTGP Deluxe e os pacotes configurados como **Pistas extras** antes de iniciar o jogo. Isso inclui os pacotes que só adicionam arenas de batalha.
+
+Ao abrir **Online**, o launcher mede quanto tempo o Infinity em São Paulo e o Rustendo em Falkenstein levam para responder e recomenda o serviço mais rápido. A distância até o servidor pesa mais na entrada em salas. Durante a corrida, a distância entre os jogadores importa mais.
+
+A medição abre uma conexão com cada servidor sem enviar dados da conta. Os resultados valem por 30 minutos. Jogar apenas localmente não dispara essa medição.
 
 ## Conta Infinity
 
@@ -181,13 +197,14 @@ O login adiciona você ao servidor do Infinity no Discord. Para jogar, é precis
 
 1. Abra **Online → Infinity → Entrar com o Discord**. Confira se o código no navegador é o mesmo do launcher. Se nenhum navegador abrir, escolha **Copiar link** e cole o endereço em um deles.
 2. Aceite as regras e escolha um gamertag se necessário.
-3. Em **Jogar**, confira o servidor selecionado e clique em **Iniciar jogo**. Se o servidor lotar, aguarde ou use **Sair da fila**.
-4. Escolha **Jogar on-line** no jogo.
+3. Se o jogo estiver aguardando, escolha **Conectar ao Infinity**. Caso contrário, selecione **Jogar on-line** no jogo.
+
+Se você ainda não escolheu um servidor, o launcher seleciona um servidor oficial com vaga. Para trocar, selecione **Usar este servidor**. Se o servidor estiver cheio quando o jogo solicitar a conexão, você entra na fila. Em **Online → Infinity**, você pode consultar a posição e cancelar a entrada.
 
 <details>
 <summary><strong>Trocar de servidor, ver salas e sair da conta</strong></summary>
 
-Para jogar em outro servidor, escolha **Trocar servidor** e depois **Usar este servidor**. Os oficiais aparecem primeiro; abra **Servidores da comunidade** para ver os de outras pessoas. O launcher guarda sua escolha até você entrar com o Discord de novo.
+Os servidores oficiais aparecem primeiro. Abra **Servidores da comunidade** para ver outras opções. O launcher guarda sua escolha de servidor até você entrar com o Discord de novo.
 
 Em uma sessão do Infinity, escolha **F1 → Online → Abrir Infinity** para ver quantas pessoas estão no servidor, as salas abertas a todos com a pista em jogo, a sua sala com o ID dela e os seus amigos. Uma sala de amigos só aparece para quem está nela. Para entrar em uma corrida ou na partida de um amigo, use o **Jogar on-line** do jogo. Um servidor anterior ao DeluxeKartMP 0.3.0 não lista as salas ali.
 
@@ -200,7 +217,7 @@ Os jogos do Infinity neste computador compartilham a conta. Sair da conta afeta 
 O Rustendo é o nosso próprio servidor online, ainda **experimental**. Pode haver falhas e desconexões. O servidor fica em Falkenstein, Alemanha. Você precisa de uma conta em [rustendo.network](https://rustendo.network) com o e-mail confirmado.
 
 1. Abra **Online → Rustendo** e escolha **Entrar no Rustendo**. O login abre no navegador; se você o fechou, escolha **Abrir o navegador de novo**. Se nenhum navegador abrir, escolha **Copiar link** e cole o endereço em um deles.
-2. Depois de entrar, escolha **Jogar no Rustendo**.
+2. Se o jogo estiver aguardando, escolha **Conectar ao Rustendo**. Caso contrário, volte ao jogo e selecione **Jogar on-line**.
 
 Em uma sessão do Rustendo, **F1 → Online** mostra seu nome de jogador. Escolha **Abrir Rustendo** para ver seus amigos. O Rustendo não lista salas nesse menu.
 
@@ -208,7 +225,7 @@ Seus amigos do Rustendo aparecem no jogo, mas entrar na sala de um amigo pela li
 
 ## Salas Steam com amigos
 
-Em cada PC, use a mesma versão do jogo (4.0.1) e configuração de DLC, com o CTGP desligado, um Mii e uma conta conectada à Steam. Ative **Configurações → Configurações do launcher → Integração com a Steam**. A Steam exibe **Spacewar**, o aplicativo de teste dela. O launcher procura uma biblioteca compatível nos jogos instalados.
+Em cada PC, use a mesma versão do jogo (4.0.1) e configuração de DLC, com o CTGP e as pistas extras desativados, um Mii e uma conta conectada à Steam. Ative **Configurações → Configurações do launcher → Integração com a Steam**. A Steam exibe **Spacewar**, o aplicativo de teste dela. O launcher procura uma biblioteca compatível nos jogos instalados.
 
 1. Como anfitrião, escolha **Online → Steam → Criar sala**, depois **Convidar** ao lado do amigo em **Amigos da Steam**, ou use **Convidar pela Steam**. O jogo do anfitrião abre e cria a sala LAN.
 2. **Amigo:** aceite o convite no launcher (**Aceitar**), no chat da Steam ou com **Entrar** na sala do amigo e escolha **um ou dois jogadores locais**. O jogo abre a lista de salas LAN e entra; com dois jogadores, o segundo se registra e escolhe o Mii antes.
@@ -221,9 +238,9 @@ Se a entrada automática parar, mantenha a sala da Steam conectada. No menu prin
 <details>
 <summary><strong>Amigos ausentes, erros de biblioteca da Steam e Spacewar</strong></summary>
 
-**Limites conhecidos:** um amigo com o launcher fechado verá a Steam tentar abrir o Spacewar; abra o launcher e use **Entrar**. Uma corrida completa entre dois PCs ainda não foi qualificada, e só dois jogadores foram testados (o jogo aceita até 12 em LAN).
+**Limites conhecidos.** Se o launcher do seu amigo estiver fechado, a Steam pode tentar abrir o Spacewar. Abra o launcher e escolha **Entrar**. Ainda falta testar uma corrida completa pela Steam entre dois PCs. Os testes de LAN com dois jogadores usam outra conexão.
 
-**DLL Steam:** o launcher tenta a DLL configurada, a pasta de dados e a pasta do executável e depois procura nas bibliotecas Steam instaladas, passando à próxima candidata se uma não inicializar as interfaces necessárias. Se ainda faltar `SteamAPI_SteamFriends_v017`, aponte `MK8_STEAM_DLL` para o caminho completo de uma `steam_api64.dll` compatível (`libsteam_api.so` no Linux) e reabra o launcher.
+**Biblioteca da Steam.** O cliente da Steam por si só pode não incluir a biblioteca necessária. O launcher procura no caminho configurado, na pasta de dados, na pasta do executável e nos jogos instalados pela Steam até encontrar uma biblioteca compatível. Se nenhuma funcionar ou aparecer um erro de ausência de `SteamAPI_SteamFriends_v017`, defina `MK8_STEAM_DLL` com o caminho completo de uma biblioteca compatível de 64 bits de um jogo instalado de confiança. Use `steam_api64.dll` no Windows ou `libsteam_api.so` no Linux. Reabra o launcher.
 
 Você pode jogar sem abrir o Spacewar. Desative **Configurações → Configurações do launcher → Integração com a Steam**. Se a Steam já estiver conectada, reinicie o launcher. Para usar as salas Steam, ative a integração de novo.
 
@@ -237,16 +254,20 @@ Para adicionar o pacote depois, selecione o NSP ou NSZ do Booster Course Pass v6
 
 ## Pacote de pistas CTGP Deluxe
 
-O CTGP Deluxe 1.1.1 foi feito para o MK8 3.0.3. O MK8-online adapta seus recursos de pistas ao 4.0.1 sem executar o plugin original. A compatibilidade é incompleta: persistem bugs por pista, defeitos gráficos e quedas de desempenho.
+**Somente offline.** O CTGP Deluxe 1.1.1 foi feito para o MK8 3.0.3. O MK8-online adapta os arquivos das pistas para a versão 4.0.1 sem executar o plugin do CTGP. Algumas pistas ainda apresentam falhas gráficas, lentidão ou outros problemas.
 
-1. Baixe o CTGP Deluxe em [ctgpdx.com](https://www.ctgpdx.com/download) (uso pessoal) e extraia.
-2. **Jogar → Conteúdo adicional → CTGP Deluxe**: escolha a pasta extraída (a que tem `atmosphere/`) e clique em **Importar CTGP…**. No mesmo disco da pasta de dados leva segundos e não ocupa espaço extra (hardlinks). Escolha onde ficam as pistas:
+1. Extraia o [ZIP completo do CTGP Deluxe 1.1.1](https://www.ctgpdx.com/download) em uma pasta separada para uso pessoal. Mantenha os arquivos originais intactos. O launcher pode compartilhar arquivos com essa pasta por meio de links físicos.
+2. Abra **Jogar → Conteúdo adicional → CTGP Deluxe** e selecione a pasta extraída que contém `atmosphere/`. Escolha onde colocar as pistas antes de importar. Reserve espaço para os arquivos gerados e mais 4 GiB livres. Se o launcher não conseguir criar links diretos para os arquivos, será preciso espaço também para uma cópia.
    - **Em 16 copas novas (padrão)** — as 64 pistas em mais duas páginas de copas (L/R), com nomes, imagens, músicas e ícones próprios.
-   - **No lugar das copas do jogo base** — 48 pistas, +16 com o DLC.
-   - **No lugar das copas do DLC** — 48 pistas ao lado das 48 originais; requer o Booster Course Pass.
-3. Em **Jogar → Conteúdo adicional → CTGP Deluxe**, ligue o interruptor depois que o launcher verificar a importação. Uma nova importação começa desativada. Desligue o interruptor para jogar o jogo original. Com o CTGP ligado, o jogo usa saves próprios, criados uma vez como cópia dos seus.
+   - **No lugar das copas do jogo base** — 48 pistas, mais 16 com o DLC ativo.
+   - **No lugar das copas do DLC** — 48 pistas ao lado das 48 originais. Escolha as copas 1 a 12 ou 5 a 16 do CTGP. As duas opções exigem o Booster Course Pass ativo.
+3. Clique em **Importar CTGP…**. Uma nova importação começa desativada. Após a verificação, ligue o interruptor. Para mudar a disposição depois, selecione a pasta de novo, escolha a nova disposição e clique em **Importar novamente…**.
 
-Com o CTGP Deluxe ativado, **Iniciar jogo** abre offline e mantém a configuração da DLC. Os menus próprios e o botão aleatório do CTGP não estão disponíveis. Os fantasmas de staff são os da pista original. O MK8-online não distribui o CTGP.
+O importador identifica a versão pelo arquivo `CTGPDX.nro`. Se o arquivo estiver ausente ou não corresponder à versão 1.1.1, a importação para e preserva o pacote instalado, as configurações e os saves.
+
+**Iniciar jogo** mantém a configuração do DLC. O CTGP usa um save separado, criado a partir de uma cópia do seu save normal. Os menus próprios e o botão aleatório do CTGP ficam indisponíveis. Os fantasmas da equipe no Contra-relógio são os das pistas originais. O MK8-online não distribui o CTGP.
+
+Para jogar online, usar fantasmas online ou entrar em uma sala LAN ou Steam, feche o jogo, desative o CTGP e os pacotes de [pistas extras](#pistas-e-arenas-extras) e abra o jogo de novo.
 
 <details>
 <summary><strong>Atualizar um pacote importado antes da 0.7.1</strong></summary>
@@ -261,10 +282,10 @@ Feche o jogo e abra **Jogar → Conteúdo adicional → Mods RomFS**. Use mods d
 
 1. **Obtenha o arquivo.** Em **Explorar GameBanana**, escolha a categoria, abra a página do mod, confira os requisitos e selecione **Baixar**. Se já tiver um ZIP, RAR ou 7Z, pule essa etapa.
 2. **Instale o mod.** Escolha **Instalar de um arquivo**, selecione o arquivo e confirme o nome ou as pastas. O download sozinho não instala o mod. Novos mods começam desativados.
-3. **Escolha como usar.** Para manter o piloto original, escolha [Usar como → Variante](#variantes-cosméticas-nativas). **Substituição** altera o recurso em todo o jogo nesse PC.
+3. **Escolha como usar.** Para manter o piloto original, escolha [Usar como → Variante](#variantes-cosméticas-nativas). Para manter as pistas originais, escolha [Pistas extras](#pistas-e-arenas-extras). **Substituição** altera o recurso em todo o jogo nesse PC.
 4. **Ative e jogue.** Ligue o mod e inicie o jogo. Para uma variante, selecione o piloto original ou pressione **X** no kart, pneu ou planador original. Use **L/R** para trocar a página de pilotos.
 
-**A opção não apareceu?** Confira se o original está desbloqueado e se o mod está ativo. As variantes aceitam até quatro jogadores locais. Desative o CTGP, o modo de 5 a 8 jogadores e as substituições de menu incompatíveis. Trajes Mii não são compatíveis.
+**A opção não apareceu?** Confira se o original está desbloqueado e se o mod está ativo. As variantes aceitam até quatro jogadores locais. Desative o modo de 5 a 8 jogadores e as substituições de menu incompatíveis. O CTGP sozinho desativa as variantes. Você pode combiná-las com o CTGP ao usar [pistas extras](#pistas-e-arenas-extras). Trajes Mii não são compatíveis.
 
 <details>
 <summary><strong>Categorias do GameBanana, downloads e instalação manual</strong></summary>
@@ -290,9 +311,34 @@ Em builds com o seletor nativo, deixe **Usar os pilotos como variantes** marcado
 
 Use **Buscar nos mods instalados** para localizar um mod pelo nome. Marque **Somente ativos** para limitar a busca aos mods ativos. Os números continuam indicando a ordem de carregamento completa. Se houver linhas ocultas, limpe os filtros para mudar a ordem dos mods.
 
-Use a tabela para ativar, renomear, excluir ou mudar a ordem dos mods. As mudanças valem na próxima execução. Os mods mais abaixo têm prioridade quando substituem o mesmo arquivo. Quando uma falha deixa um registro de mods, o launcher tenta reproduzi-la automaticamente até a tela de título, offline e num perfil de teste. Ele desativa o mod ou a combinação que conseguiu isolar e mostra o resultado com a opção **Abrir log**. Se o teste não isolar a falha, a mensagem lista todos os mods ativos que foram desativados para recuperar o jogo. Falhas durante uma corrida ou online podem exigir o cenário original para reprodução.
+Use a tabela para ativar, renomear, excluir ou mudar a ordem dos mods. As mudanças valem na próxima execução. Os mods mais abaixo têm prioridade quando substituem o mesmo arquivo.
+
+Após uma falha, o launcher pode testar as substituições comuns offline até a tela de título. Ele desativa os mods que conseguiu isolar e oferece a opção **Abrir log**. Se não conseguir isolar a causa ou se o registro incluir uma variante ou pista extra, ele desativa os mods sinalizados em conjunto. Reative um por vez para identificar a causa.
 
 Uma substituição que altera `UI/cmn/common.sarc` ou `menu.sarc` pode desativar a entrada nativa do Menu. Combine os mods manuais com os amigos da Steam. Use o importador próprio para o CTGP.
+
+</details>
+
+### Pistas e arenas extras
+
+Prepare ou atualize o jogo com este launcher. Com mods de RomFS compatíveis, você pode adicionar pistas e arenas de Batalha às originais para jogar offline. Para o CTGP Deluxe, use o [importador próprio](#pacote-de-pistas-ctgp-deluxe).
+
+1. Em **Mods RomFS**, use **Instalar de um arquivo** se ainda não instalou o pacote. Na coluna **Usar como**, clique em **Substituição** ao lado do pacote e selecione **Pistas extras**.
+2. Pesquise pelo nome da copa ou da pista. Para encontrar as arenas, digite **Arena de batalha**. Marque as pistas e arenas desejadas, edite os nomes se quiser, clique em **Salvar** e ative o pacote.
+3. Inicie o jogo offline. No VS e na Batalha, escolha as pistas ou arenas manualmente. Use **L/R** para mudar de página na seleção de copas (Grand Prix e VS) ou de arenas (Batalha).
+
+O jogo completa as vagas com as pistas e arenas originais. As pistas que usam vagas da DLC exigem o Booster Course Pass ativo. O Contra o relógio mantém as pistas e os fantasmas originais. Desative os pacotes de pistas extras antes de entrar em uma sala ou jogar online.
+
+Cada conjunto de pistas começa com uma cópia do save normal. Mudar a seleção ou a ordem dos pacotes pode trocar o save ativo. Para retomar o progresso normal, desative os pacotes e o CTGP. Se pretende usar o mesmo conjunto de novo, mantenha as pastas `save-tracks-…` em **Abrir saves ativos**.
+
+<details>
+<summary><strong>Combinar pacotes e resolver problemas</strong></summary>
+
+- Cabem até 48 copas extras em quatro páginas. O CTGP Deluxe ocupa 16 delas. Para combinar os pacotes, importe o CTGP com a opção padrão de 16 copas novas. A Batalha aceita até oito páginas extras.
+- Mods para a mesma vaga original podem ficar em copas ou páginas de arenas diferentes. Se faltar uma miniatura, o jogo mostra a imagem original.
+- Se outro mod substituir o menu de pistas ou a tabela de objetos, o launcher indica o mod e o arquivo. Desative a substituição e tente de novo.
+- Se o launcher indicar que falta um objeto da pista, reinstale o pacote completo, incluindo as pastas `Data` e `MapObj`. Se dois pacotes definirem o mesmo objeto novo de formas diferentes, ative um de cada vez.
+- Esse modo ignora mudanças globais, como a substituição dos menus e troféus. Pacotes que dependem de alterações no código ou de outra versão do jogo podem apresentar falhas visuais ou travar ao carregar. Desmarque a pista afetada e reinicie o jogo.
 
 </details>
 
@@ -433,7 +479,7 @@ O botão **Info** do menu principal abre a janela local **How to Play**, com con
 
 **Mods → Perfis de mods** guarda a ordem e a seleção em três perfis locais. Escolha o perfil, digite um nome opcional e confirme **Salvar seleção atual**. O perfil inclui todos os mods, mesmo durante uma busca. **Carregar perfil** exige as mesmas pastas de mods. Se alguma mudou, a seleção é preservada. O perfil não inclui os arquivos dos mods.
 
-**F1 → Mods** lista os mods instalados em ordem de carregamento. Busque por nome, autor ou categoria. Abra um mod e selecione o nome para ativá-lo ou desativá-lo. Use esquerda ou direita em **Ordem de carga** para mudar sua posição na lista completa, mesmo com a busca ativa. Se dois mods ativos substituírem o mesmo arquivo, o último tem prioridade. Salve seu progresso e volte à lista. Para substituições comuns, confirme **Reiniciar para aplicar**. Se aparecer **Alterações de variantes**, feche o jogo e reabra pelo launcher para atualizar o seletor. Isso também vale para perfis que alteram variantes. As variantes ficam fora da lista de arquivos em conflito. Instale ou remova mods em **Jogar → Conteúdo adicional** no launcher.
+**F1 → Mods** lista os mods instalados em ordem de carregamento. Busque por nome, autor ou categoria. Abra um mod e selecione o nome para ativá-lo ou desativá-lo. Use esquerda ou direita em **Ordem de carga** para mudar sua posição na lista completa, mesmo com a busca ativa. Se dois mods ativos substituírem o mesmo arquivo, o último tem prioridade. Salve seu progresso e volte à lista. Para substituições comuns, confirme **Reiniciar para aplicar**. Mudanças em variantes ou pistas extras exigem reabrir o jogo. Com pistas extras ativas, isso vale para qualquer alteração nos mods ou perfis. Ao ver **Reabrir o jogo**, feche o jogo e abra-o de novo pelo launcher. Instale ou remova mods em **Jogar → Conteúdo adicional** no launcher.
 
 </details>
 
@@ -451,7 +497,7 @@ Em **Jogar → Saves**, use **Abrir saves ativos** para localizar o progresso ou
 - **Portátil do Windows** — Mantenha `portable.txt` e `portable/` ao lado do `Launcher.exe`. Até a 0.8.1, baixe o ZIP portátil, feche as duas janelas e substitua apenas o `Launcher.exe`. A partir da 0.9.0, use **Atualizar agora**.
 - **RecompLauncher** — Atualize o MK8-online pelo RecompLauncher. O atualizador interno fica desativado nessas instalações.
 
-Se o launcher pedir, use **Instalar → Preparar jogo → Atualizar a build**. Aguarde o término para jogar. O launcher reaproveita arquivos compatíveis. Ao atualizar da versão 0.8.1, reserve tempo para uma compilação completa.
+Se o launcher pedir, escolha **Instalar → Atualizar a build**. A atualização a partir da versão 0.9.3 exige recompilar o jogo inteiro. Aguarde o término para jogar.
 
 <details>
 <summary><strong>Mover uma instalação portátil do Windows ou trocar de unidade</strong></summary>
@@ -467,7 +513,7 @@ No Windows, versões antigas podem compartilhar arquivos entre `imports` e `game
 <details>
 <summary><strong>Iniciar diretamente o jogo preparado e gerenciar as ferramentas</strong></summary>
 
-**Inicialização direta:** `Launcher.exe --play` abre o jogo solo já preparado sem a janela do launcher. Acrescente `--data-dir "D:\MK8\data"` para selecionar dados existentes. As validações de arquivos, Vulkan e bloqueios continuam; não instala ferramentas nem recompila. Erros retornam código de saída diferente de zero. Salas Steam continuam pelo launcher.
+**Inicialização direta:** `Launcher.exe --play` abre o jogo solo já preparado sem a janela do launcher. Acrescente `--data-dir "D:\MK8\data"` para selecionar dados existentes. As validações de arquivos, Vulkan e bloqueios continuam; não instala ferramentas nem recompila. Erros retornam código de saída diferente de zero. Para entrar em salas Steam ou fazer login online, use a janela do launcher.
 
 Após uma atualização, conclua a etapa **Instalar → Preparar jogo → Ferramentas**. O launcher verifica as ferramentas ativas e remove as versões antigas que reconhece. Mantenha as ferramentas ativas para reparos e recompilações.
 
@@ -530,6 +576,9 @@ Com o runtime atualizado, o primeiro intervalo entre quadros acima de 100 ms e a
 
 ## Solução de problemas
 
+**O jogo não conecta**
+
+Confira se atualizou a build do jogo e desativou o CTGP e os pacotes de pistas adicionais. Selecione **Jogar on-line** de novo. Se aparecer **Continue no launcher**, [escolha a conta](#conexão-durante-o-jogo). Se a falha persistir, informe o serviço e, se souber, se usou conexão direta ou relay.
 **O jogo travou ou fechou sozinho**
 
 Se a janela ainda estiver aberta, mantenha-a assim. [Gere um relatório](#relatar-um-problema) antes de abrir outro jogo. Se o launcher já salvou um ZIP da falha, procure em **Suporte**.
@@ -544,7 +593,7 @@ Abra **Instalar → Preparar jogo → Ferramentas** e leia o primeiro erro. Apó
 
 **A atualização ou o DLC não aparece**
 
-Conclua **Instalar → Preparar jogo → Atualizar a build** se o launcher pedir. Para pistas ausentes, confira o [interruptor e o log do Booster Course Pass](#dlc-booster-course-pass).
+Conclua **Instalar → Atualizar a build** se o launcher pedir. Para pistas ausentes, confira o [interruptor e o log do Booster Course Pass](#dlc-booster-course-pass).
 
 **O jogo engasga ou fica lento**
 

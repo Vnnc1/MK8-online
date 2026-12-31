@@ -33,10 +33,9 @@
           <p><img src="/service-icons/infinity.png" alt="" width="28" height="28"><span><strong>Infinity</strong> Servidor oficial em São Paulo, Brasil: latência mais baixa para a América do Sul. Entrada com o Discord.</span></p>
           <p><img src="/service-icons/rustendo.png" alt="" width="28" height="28"><span><strong>Rustendo</strong> <span class="service-badge">Experimental</span> Servidor na Alemanha: latência mais baixa para a Europa e, em geral, para a América do Norte, que ainda não tem servidor próprio. Conta em rustendo.network.</span></p>
         </div>
-        <p id="online-notice-advice" class="server-advice" role="status" hidden></p>
         <p class="vote-label">O que você precisa saber</p>
         <ul>
-          <li>Pode haver bugs e quedas, principalmente no Rustendo, que é experimental. Para jogar sem internet, use Iniciar offline na seta ao lado de Iniciar jogo.</li>
+          <li>O jogo começa offline. Escolha um modo online no jogo para se conectar.</li>
           <li>A corrida liga os jogadores direto entre si: a distância entre vocês pesa mais na corrida do que a distância até o servidor.</li>
           <li>Depois de atualizar o launcher, use Instalar → Atualizar a build antes de jogar: o online faz parte da build do jogo.</li>
         </ul>
@@ -225,6 +224,10 @@
             <input type="radio" name="mode" value="replacement">
             <span><strong>Substituição</strong>Aplica os arquivos do mod em todo o jogo.</span>
           </label>
+          <label class="mod-mode" id="mod-tracks-option" hidden>
+            <input type="radio" name="mode" value="tracks">
+            <span><strong>Pistas extras</strong>Use L/R para trocar de página no Grand Prix, no VS ou na Batalha offline. As pistas e arenas originais completam as vagas. O Contra o relógio mantém as pistas e os fantasmas originais.</span>
+          </label>
           <label class="mod-mode" id="mod-variant-option">
             <input type="radio" name="mode" value="variant">
             <span><strong>Variante</strong><span id="mod-variant-hint"></span></span>
@@ -246,7 +249,7 @@
               <button type="button" id="mod-driver-select" class="ghost">Selecionar visíveis</button>
               <button type="button" id="mod-driver-clear" class="link">Desmarcar visíveis</button>
             </div>
-            <div class="mod-driver-head"><span>Piloto original</span><span>Nome no jogo</span></div>
+            <div class="mod-driver-head"><span id="mod-base-title">Piloto original</span><span>Nome no jogo</span></div>
             <div id="mod-driver-list"><p id="mod-driver-empty" class="hint" hidden>Nenhum piloto encontrado.</p></div>
           </section>
           <div id="mod-link-fields">
@@ -653,26 +656,11 @@
               <img id="play-banner-image" alt="Mario Kart 8 Deluxe" />
             </div>
             <div class="play-actions">
-              <div class="play-split">
-                <div class="play-launch">
-                  <button id="play-main" type="button" class="primary play-primary" disabled>Iniciar jogo</button>
-                  <button id="play-options" type="button" aria-label="Opções de início" aria-expanded="false" aria-controls="play-options-panel" disabled><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-                </div>
-                <div id="play-options-panel" hidden>
-                  <button id="play-offline" type="button" disabled>Iniciar offline</button>
-                </div>
-              </div>
-              <div id="play-network" class="play-network" role="radiogroup" aria-label="Servidor online" hidden>
-                <button type="button" role="radio" aria-checked="true" data-network="infinity"><img src="/service-icons/infinity.png" alt="" width="22" height="22"><span class="play-network-name">Infinity</span><small class="play-network-ms"></small></button>
-                <button type="button" role="radio" aria-checked="false" data-network="rustendo"><img src="/service-icons/rustendo.png" alt="" width="22" height="22"><span class="play-network-name">Rustendo</span><span class="service-badge">Experimental</span><small class="play-network-ms"></small></button>
+              <div class="play-launch">
+                <button id="play-main" type="button" class="primary play-primary" disabled>Iniciar jogo</button>
               </div>
               <button id="play-prepare" type="button" class="ghost" data-goto="install" hidden>Preparar jogo</button>
-              <div id="play-server" class="play-server" hidden>
-                <span id="play-server-name" role="status"></span>
-                <button id="play-server-change" type="button" class="ghost">Trocar servidor</button>
-              </div>
-              <p id="play-beta" class="hint play-beta" hidden>Iniciar jogo entra no online do Infinity. Para jogar sem internet, use Iniciar offline na seta.</p>
-              <p id="play-server-error" class="field-error" role="alert" hidden></p>
+              <p id="play-hint" class="hint" role="status" hidden></p>
               <p id="game-state" class="hint" role="status" hidden></p>
               <button id="review-crashed-mods" type="button" class="ghost" hidden>Revisar mods após a falha</button>
               <p id="mii-preparation-state" class="hint" role="status" aria-live="polite" hidden></p>
@@ -753,11 +741,11 @@
                 <span id="ctgp-title">CTGP Deluxe</span>
                 <input type="checkbox" id="ctgp-enabled" class="addon-switch" role="switch" aria-describedby="ctgp-hint" disabled>
               </label>
-              <p id="ctgp-hint" class="hint">Importe a pasta extraída do ZIP oficial do CTGP Deluxe.</p>
+              <p id="ctgp-hint" class="hint">Adaptação não oficial para jogar offline. Extraia o ZIP oficial do CTGP Deluxe 1.1.1 e selecione a pasta.</p>
               <div id="ctgp-files" class="files">
                 <div class="file-tile" id="tile-ctgp-source">
                   <span class="ft-icon" aria-hidden="true">C</span>
-                  <span class="ft-text"><strong>Pasta do CTGP Deluxe</strong><small>A pasta extraída do ZIP, com atmosphere/</small></span>
+                  <span class="ft-text"><strong>Pasta do CTGP Deluxe</strong><small>Pasta da versão 1.1.1 que contém atmosphere/</small></span>
                   <input id="ctgp-source" aria-label="Pasta do CTGP Deluxe" spellcheck="false" placeholder="Caminho da pasta" />
                   <button type="button" class="ghost" data-browse="ctgp-source" data-kind="ctgp" aria-label="Escolher a pasta do CTGP Deluxe" hidden>Escolher</button>
                 </div>
@@ -778,8 +766,9 @@
               <pre id="ctgp-log" class="log" aria-label="Log do CTGP" hidden></pre>
               <details class="fine">
                 <summary>Detalhes do CTGP</summary>
+                <p class="fine">O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.</p>
                 <p class="fine">Em copas novas: as 64 pistas do CTGP ficam em 16 copas próprias, nas páginas depois das do jogo (L/R na tela de copas), com nomes, imagens, músicas e ícones delas; nenhuma pista original sai do lugar. Os recordes de cada pista do CTGP ficam nos saves próprios do CTGP, junto com os da pista original da mesma vaga.</p>
-                <p class="fine">No lugar das copas do jogo base: 48 pistas nas 12 copas do jogo e, com o Booster Course Pass ativado, mais 16 nas 4 primeiras copas do DLC. No lugar das copas do DLC: 48 pistas nas 12 copas do Booster Course Pass e o jogo base continua original (requer o DLC importado e ativado). Trocar a disposição importa o pacote de novo, em segundos. Com o CTGP ativado o jogo usa saves próprios, criados como cópia dos seus. Nas salas da Steam, todos precisam do mesmo pacote: o mesmo CTGP ativado ou todos sem ele.</p>
+                <p class="fine">No lugar das copas do jogo base: 48 pistas nas 12 copas do jogo e, com o Booster Course Pass ativado, mais 16 nas 4 primeiras copas do DLC. No lugar das copas do DLC: 48 pistas nas 12 copas do Booster Course Pass e o jogo base continua original (requer o DLC importado e ativado). Trocar a disposição importa o pacote de novo, em segundos. Com o CTGP ativado o jogo usa saves próprios, criados como cópia dos seus.</p>
                 <p class="fine">Baixe o CTGP Deluxe em <a href="https://www.ctgpdx.com/download" target="_blank" rel="noopener">ctgpdx.com</a>, para uso pessoal. O MK8-online não distribui o pacote: ele é lido da sua cópia e fica só neste computador.</p>
               </details>
             </article>
@@ -841,6 +830,12 @@
             <button id="online-rustendo" type="button" aria-pressed="false" aria-controls="online-rustendo-panel"><img src="/service-icons/rustendo.png" alt="" width="24" height="24"><span>Rustendo</span><span class="service-badge">Experimental</span></button>
             <button id="online-steam" type="button" aria-pressed="true" aria-controls="online-steam-panel"><img src="/service-icons/steam.svg" alt="" width="24" height="24"><span>Steam</span></button>
           </div>
+          <div id="online-choice" class="row" hidden>
+            <p id="online-prompt" role="status"></p>
+            <button id="online-default" type="button" class="ghost" hidden>Usar por padrão</button>
+            <button id="online-connect" type="button" class="primary" hidden>Conectar</button>
+            <button id="online-cancel" type="button" hidden>Cancelar</button>
+          </div>
           <section id="online-infinity-panel" class="online-panel" aria-labelledby="online-infinity" hidden>
             <div class="online-block">
               <h2>Conta Infinity</h2>
@@ -875,6 +870,7 @@
               <h2>Servidores</h2>
               <p id="infinity-count" class="hint" role="status"></p>
               <p id="infinity-play" role="status"></p>
+              <button id="infinity-leave" type="button" hidden>Cancelar</button>
               <p id="infinity-play-error" class="field-error" role="alert" hidden></p>
               <section id="infinity-official" aria-labelledby="infinity-official-title" hidden>
                 <h3 id="infinity-official-title">Servidores oficiais</h3>
@@ -889,7 +885,7 @@
           </section>
           <section id="online-rustendo-panel" class="online-panel" aria-labelledby="online-rustendo" hidden>
             <div class="online-block">
-              <p class="beta-note" role="note"><strong>EXPERIMENTAL</strong> O Rustendo ainda é experimental: pode ter bugs e quedas. Se algo falhar, inicie offline pela seta ao lado de Iniciar jogo e relate o problema.</p>
+              <p class="beta-note" role="note"><strong>EXPERIMENTAL</strong> O Rustendo ainda é experimental e pode perder a conexão. Se isso acontecer, volte ao menu do jogo e tente novamente.</p>
               <h2>Conta Rustendo</h2>
               <p id="rustendo-profile" role="status"></p>
               <p id="rustendo-error" class="field-error" role="alert" hidden></p>
@@ -897,7 +893,6 @@
                 <button id="rustendo-login" type="button" class="primary">Entrar no Rustendo</button>
                 <button id="rustendo-reopen" type="button" hidden>Abrir o navegador de novo</button>
                 <button id="rustendo-cancel" type="button" class="ghost" hidden>Cancelar login</button>
-                <button id="rustendo-play" type="button" class="primary" hidden>Jogar no Rustendo</button>
                 <button id="rustendo-logout" type="button" hidden>Sair do Rustendo</button>
               </div>
               <div id="rustendo-link" class="sign-in-link" hidden>

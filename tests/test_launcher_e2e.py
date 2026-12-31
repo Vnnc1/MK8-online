@@ -100,7 +100,7 @@ class LauncherTests(unittest.TestCase):
             return font?.status === 'loaded';
         }"""))
 
-    def test_play_default_and_offline_dropdown(self):
+    def test_primary_play_starts_locally_by_keyboard(self):
         page = self.page()
         token = page.locator('meta[name="mk8-token"]').get_attribute("content")
         headers = {"X-MK8-Token": token}
@@ -131,45 +131,15 @@ class LauncherTests(unittest.TestCase):
             return fontFamily.startsWith('Orbitron') && font?.status === 'loaded' &&
                 Math.abs(parseFloat(fontSize) / node.offsetHeight - 0.4) < 0.01;
         }"""))
-        # Start game plays on Infinity: without an account it opens the sign-in and starts nothing.
-        expect(page.locator("#play-beta")).to_be_visible()
-        start.click()
-        expect(page.locator("#session")).to_be_visible()
-        expect(page.locator("#online-infinity")).to_have_attribute("aria-pressed", "true")
-        self.assertEqual(launches, [])
-        page.locator('[data-tab="play"]').click()
-        selectors = page.locator("#play .play-shortcuts")
-        before = selectors.bounding_box()
-        # The server picker sits right under Start game; the options panel floats over it without moving it.
-        network = page.locator("#play-network")
-        below = network.bounding_box() if network.is_visible() else before
-        toggle = page.locator("#play-options")
-        panel = page.locator("#play-options-panel")
-        offline = page.locator("#play-offline")
-        toggle.click()
-        expect(offline).to_be_focused()
-        expect(offline).to_have_text("Start offline")
-        expect(offline).to_have_css("text-transform", "none")
-        expect(panel).to_have_css("animation-name", "play-options-slide")
-        panel.evaluate("node => Promise.all(node.getAnimations().map(animation => animation.finished))")
-        self.assertEqual(selectors.bounding_box(), before)
-        if network.is_visible():
-            self.assertEqual(network.bounding_box(), below)
-        start_box, offline_box = start.bounding_box(), offline.bounding_box()
-        self.assertAlmostEqual(offline_box["x"] - start_box["x"], 13.5, delta=1)
-        self.assertEqual(offline_box["x"] + offline_box["width"], start_box["x"] + start_box["width"])
-        self.assertEqual(offline_box["y"], start_box["y"] + start_box["height"])
-        self.assertGreater(offline_box["y"] + offline_box["height"], below["y"])
-        page.keyboard.press("Escape")
-        expect(toggle).to_be_focused()
-        expect(offline).to_be_hidden()
+        expect(page.locator("#play-hint")).to_have_text("Choose an online mode in the game to connect.")
+        expect(page.locator("#play-options, #play-network, #play-offline")).to_have_count(0)
         page.emulate_media(reduced_motion="reduce")
-        toggle.click()
-        expect(panel).to_have_css("animation-name", "none")
         with page.expect_response("**/api/play"):
-            offline.click()
+            start.press("Enter")
         page.wait_for_function("() => !busy")
-        self.assertEqual(launches, [{"startup": "offline"}])
+        expect(start).to_be_focused()
+        expect(page.locator("#play")).to_be_visible()
+        self.assertEqual(launches, [{"startup": "auto"}])
         page.locator("#language").select_option("pt-BR")
         page.close()
 
@@ -511,6 +481,56 @@ class LauncherTests(unittest.TestCase):
         expect(dialog.get_by_label("Target variant")).to_have_value("0")
         expect(dialog.get_by_label("Minimap")).not_to_be_checked()
 
+    def test_extra_courses_filter_by_cup_and_keep_hidden_selections(self):
+        page = self.page(viewport={"width": 900, "height": 720})
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        marker = {"id": "Tracks", "tracks": {"Gu_Cake": {"disabled": True}}}
+        listing = {"mods": [{"id": "Tracks", "enabled": True}], "variants": {"Tracks": {"active": True, "marker": marker}},
+                   "variant_support": True, "track_support": True, "crashed": [], "recovery": False}
+        calls = []
+
+        def mods(route):
+            change = route.request.post_data_json or {}
+            data = listing
+            if change.get("action") == "inspect":
+                data = {"drivers": {}, "parts": [], "links": [], "extra": False, "tracks": [
+                    {"id": "Gu_Cake", "base": "Sweet Sweet Canyon", "name": "<Green>", "cup": "First"},
+                    {"id": "Cnsw_44", "base": "Yoshi's Island", "name": "Garden", "cup": "Second", "dlc": True},
+                    {"id": "Bu_BattleStadium", "base": "Battle Stadium", "name": "Fort", "battle": True},
+                ]}
+            elif change:
+                calls.append(change)
+            route.fulfill(json={"ok": True, "data": data})
+
+        page.route("**/api/mods", mods)
+        page.locator('[data-tab="play"]').click()
+        page.locator('[aria-controls="play-content-panel"]').click()
+        page.locator('[data-play-addon="mods"]').click()
+        page.get_by_role("button", name="Extra courses Tracks").click()
+        dialog = page.get_by_role("dialog", name="Tracks")
+        expect(dialog.get_by_text("2 of 3 courses selected")).to_be_visible()
+        expect(dialog.get_by_placeholder("<Green>")).to_be_disabled()
+        search = dialog.get_by_role("searchbox")
+        search.fill("arena")
+        expect(dialog.get_by_placeholder("Fort")).to_be_visible()
+        expect(dialog.get_by_placeholder("Garden")).to_be_hidden()
+        search.fill("First")
+        expect(dialog.get_by_placeholder("Fort")).to_be_hidden()
+        expect(dialog.get_by_placeholder("Garden")).to_be_hidden()
+        dialog.get_by_role("button", name="Select visible").click()
+        dialog.get_by_label("In-game name for Sweet Sweet Canyon").fill("Hill")
+        page.set_viewport_size({"width": 390, "height": 754})
+        self.assertTrue(dialog.evaluate("d => d.clientWidth >= d.scrollWidth"))
+        dialog.get_by_role("button", name="Save").click()
+        expect(dialog).to_be_hidden()
+        self.assertEqual(calls[0]["mode"], "tracks")
+        self.assertEqual(calls[0]["choices"], {
+            "Gu_Cake": {"disabled": False, "label": "Hill"}, "Cnsw_44": {"disabled": False},
+            "Bu_BattleStadium": {"disabled": False},
+        })
+
     def test_driver_collection_filter_edit_and_refuse_empty_selection(self):
         page = self.page(viewport={"width": 860, "height": 620})
         self.addCleanup(page.close)
@@ -677,7 +697,23 @@ class LauncherTests(unittest.TestCase):
         page.evaluate("refresh()")
         page.locator("#play-main").click()
         expect(page.locator("#notice")).to_have_text("Starting the game with CTGP Deluxe and DLC enabled. Please wait…")
-        expect(page.locator("#play-beta")).to_be_hidden()  # CTGP plays offline, without Infinity
+        expect(page.locator("#play-hint")).to_be_hidden()  # CTGP plays offline, without Infinity
+
+    def test_extra_courses_route_primary_play_offline_without_sign_in(self):
+        page = self.page()
+        self.addCleanup(page.close)
+        page.locator("#language").select_option("en")
+        status = page.evaluate("api('status')")
+        status.update(candidate=True, tracks_enabled=True)
+        page.route("**/api/status", lambda route: route.fulfill(json={"ok": True, "data": status}))
+        page.route("**/api/mii/active", lambda route: route.fulfill(json={"ok": True, "data": "Pilot"}))
+        page.route("**/api/play", lambda route: route.fulfill(json={"ok": True, "data": {}}))
+        page.locator('[data-tab="play"]').click()
+        page.evaluate("refresh()")
+        expect(page.locator("#play-hint")).to_be_hidden()
+        with page.expect_request("**/api/play") as request:
+            page.locator("#play-main").click()
+        self.assertEqual(request.value.post_data_json, {"startup": "auto"})
 
     def test_play_feedback_prevents_duplicate_starts_and_stops_the_running_pid(self):
         page = self.page()
@@ -693,10 +729,8 @@ class LauncherTests(unittest.TestCase):
         page.locator('[data-tab="play"]').click()
         page.evaluate("refresh()")
         button = page.locator("#play-main")
-        # Start offline (Start game itself enters Infinity) shows its start on the main button.
-        page.locator("#play-options").click()
         with page.expect_request("**/api/play"):
-            page.locator("#play-offline").click()
+            button.click()
         expect(button).to_have_text("Starting game…")
         expect(button).to_be_disabled()
         button.evaluate("button => button.click()")
@@ -704,7 +738,8 @@ class LauncherTests(unittest.TestCase):
         status["game_pid"] = 8765
         launches[0].fulfill(json={"ok": True, "data": {}})
         expect(button).to_have_text("Stop game")
-        expect(page.locator("#play-options")).to_be_hidden()
+        expect(page.locator("#play-hint")).to_be_hidden()
+        expect(button).to_be_focused()
         with page.expect_request("**/api/game/stop"):
             button.click()
         expect(button).to_have_text("Stopping game…")

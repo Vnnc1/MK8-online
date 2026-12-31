@@ -10,6 +10,7 @@ import unittest
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+LIBRARY_OFFLINE = 'Biblioteca indisponível neste teste offline.'
 
 # Infinity points at a closed local port: no test reaches the real services.
 os.environ["MK8_INFINITY_ACCOUNTS"] = os.environ["MK8_INFINITY_DIRECTORY"] = "http://127.0.0.1:9"
@@ -44,7 +45,7 @@ class MiiDesignFlowTests(unittest.TestCase):
         self.errors = []
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
         self.page.route('**/api/mii/composer/download', lambda route: route.fulfill(json={
-            'ok':True, 'data':{'state':'failed','detail':'Biblioteca indisponível neste teste offline.'}}))
+            'ok':True, 'data':{'state':'failed','detail':LIBRARY_OFFLINE}}))
         self.page.goto(self.url+'/#miis')
         expect(self.page.locator('#mii-continue')).to_be_enabled(timeout=30000)
         self.token = self.page.locator('meta[name="mk8-token"]').get_attribute('content')
@@ -73,9 +74,9 @@ class MiiDesignFlowTests(unittest.TestCase):
             route.fulfill(json={'ok':True,'data':{}})
         page.route('**/api/play', play)
         page.route('**/api/steam/friends', lambda route: route.fulfill(json={'ok':True,'data':{}}))
+        page.evaluate("refresh()")
         page.locator('[data-tab="play"]').click()
-        page.locator('#play-options').click()
-        page.locator('#play-offline').click()
+        page.locator('#play-main').click()
         expect(page.locator('#mii-play-prompt')).to_be_visible()
         page.locator('#mii-play-cancel').click()
         expect(page.locator('#play')).to_be_visible()
@@ -86,8 +87,7 @@ class MiiDesignFlowTests(unittest.TestCase):
         page.locator('#mii-play-cancel').click()
         expect(page.locator('#session')).to_be_visible()
         page.locator('[data-tab="play"]').click()
-        page.locator('#play-options').click()
-        page.locator('#play-offline').click()
+        page.locator('#play-main').click()
         page.locator('#mii-name').fill('Piloto')
         page.locator('#mii-continue').click()
         expect(page.locator('#mii-workshop')).to_be_visible()
@@ -97,13 +97,12 @@ class MiiDesignFlowTests(unittest.TestCase):
         with page.expect_response('**/api/play'):
             page.locator('#mii-save').click()
         page.wait_for_function('() => !busy')
-        self.assertEqual(calls, [{'startup':'offline'}])
+        self.assertEqual(calls, [{'startup':'auto'}])
         page.locator('[data-tab="play"]').click()
-        page.locator('#play-options').click()
         with page.expect_response('**/api/play'):
-            page.locator('#play-offline').click()
+            page.locator('#play-main').click()
         page.wait_for_function('() => !busy')
-        self.assertEqual(calls, [{'startup':'offline'}, {'startup':'offline'}])
+        self.assertEqual(calls, [{'startup':'auto'}, {'startup':'auto'}])
 
     def test_direct_play_editor_can_be_cancelled_without_starting_a_game(self):
         page = self.page
@@ -289,6 +288,8 @@ class MiiDesignFlowTests(unittest.TestCase):
 
     def test_reopening_profile_retries_a_failed_library_download(self):
         page = self.page
+        # The initial page can still be fetching its library when the name field is ready.
+        expect(page.locator('#mii-library-status')).to_have_text(LIBRARY_OFFLINE)
         page.unroute('**/api/mii/composer/download')
         downloads = []
         offline = 'Falha de rede de teste.'
@@ -410,7 +411,7 @@ class MiiDesignFlowTests(unittest.TestCase):
             };
         })();''')
         page.route('**/api/mii/composer/download', lambda route: route.fulfill(json={
-            'ok':True, 'data':{'state':'failed','detail':'Biblioteca indisponível neste teste offline.'}}))
+            'ok':True, 'data':{'state':'failed','detail':LIBRARY_OFFLINE}}))
         page.goto(self.url+'/#miis')
         expect(page.locator('#mii-status')).to_contain_text('WebGL', timeout=30000)
         page.locator('#mii-name').fill('SemGL')

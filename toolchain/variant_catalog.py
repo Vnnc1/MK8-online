@@ -7,35 +7,43 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
+import custom_tracks
 from storage import require_space
 from variants import archives, catalog, layout, management, registration
 from variants.catalog import normal, safe, sha
 
 
-def read_marker(root, name):
-    catalog.check_folder(name)
-    marker = safe(root, name + '/variant.json')
-    if not marker or marker.stat().st_size > 32768 or not normal(marker.parent / 'romfs', True):
-        raise ValueError(f'{name}: invalid variant.json or romfs folder')
-    info = json.loads(marker.read_bytes())
-    if not isinstance(info, dict) or info.keys() - {'id', 'label', 'target', 'driver', 'roles', 'choices'}:
-        raise ValueError(f'{name}: invalid variant.json')
-    for field in ('id', 'label', 'target', 'driver'):
-        value = info.get(field, name)
-        if not isinstance(value, str) or not value.isprintable() or not value.strip() or len(value) > 96:
-            raise ValueError(f'{name}: invalid {field}')
-    choices = info.get('choices', {})
-    if not isinstance(choices, dict) or len(choices) > 96:
-        raise ValueError(f'{name}: invalid driver choices')
+def check_choices(name, choices, allowed):
+    if not isinstance(choices, dict) or len(choices) > len(allowed):
+        raise ValueError(f'{name}: invalid choices')
     for key, choice in choices.items():
         if (
-            key not in catalog.driver_keys
+            key not in allowed
             or not isinstance(choice, dict)
             or choice.keys() - {'disabled', 'label'}
             or not isinstance(choice.get('disabled', False), bool)
             or ('label' in choice and not catalog.valid_label(choice['label']))
         ):
-            raise ValueError(f'{name}: invalid driver choice')
+            raise ValueError(f'{name}: invalid choice')
+
+
+def read_marker(root, name, tracks=False):
+    catalog.check_folder(name)
+    marker = safe(root, name + '/variant.json')
+    if not marker or marker.stat().st_size > 32768 or not normal(marker.parent / 'romfs', True):
+        raise ValueError(f'{name}: invalid variant.json or romfs folder')
+    info = json.loads(marker.read_bytes())
+    if not isinstance(info, dict) or info.keys() - {'id', 'label', 'target', 'driver', 'roles', 'choices', 'tracks'}:
+        raise ValueError(f'{name}: invalid variant.json')
+    if tracks != ('tracks' in info) or (tracks and 'target' in info):
+        raise ValueError(f'{name}: invalid variant.json')
+    for field in ('id', 'label', 'target', 'driver'):
+        value = info.get(field, name)
+        if not isinstance(value, str) or not value.isprintable() or not value.strip() or len(value) > 96:
+            raise ValueError(f'{name}: invalid {field}')
+    check_choices(name, info.get('choices', {}), catalog.driver_keys)
+    if tracks:
+        check_choices(name, info['tracks'], custom_tracks.SLOTS)
     if any(key in info for key in ('target', 'driver', 'roles')):
         roles = info.get('roles')
         if (
@@ -145,7 +153,20 @@ if __name__ == '__main__' and sys.argv[1] == '--inspect':
     if not all(catalog.valid_label(label) for label in json.loads(labels)):
         sys.exit(3)
     archives.load(Path(codec))
-    print(json.dumps(management.describe(Path(local) / 'user-no-mii/mods', Path(rom), language, name, candidates)))
+    mods = Path(local) / 'user-no-mii/mods'
+    result = management.describe(mods, Path(rom), language, name, candidates)
+    try:
+        result['tracks'] = custom_tracks.discover(mods / name / 'romfs', Path(rom), language)
+    except (ValueError, OSError):
+        # Invalid maps must not prevent managing the other assets in the same pack.
+        result['track_error'] = True
+    print(json.dumps(result))
+elif __name__ == '__main__' and sys.argv[1] == '--tracks':
+    local, rom, menu, language, dlc, ctgp, *names = sys.argv[2:]
+    mods = Path(local) / 'user-no-mii/mods'
+    markers = {n: read_marker(mods, n, tracks=True) for n in names}
+    pack = Path(local) / 'ctgp/pack' if ctgp == '1' else None
+    print(json.dumps(custom_tracks.prepare(Path(local), Path(rom), Path(menu), language, dlc == '1', markers, pack)))
 elif __name__ == '__main__':
     local, rom, settings, codec, language, *names = sys.argv[1:]
     ready = prepare(Path(local), Path(rom), Path(settings), Path(codec), language, names)

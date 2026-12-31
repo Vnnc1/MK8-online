@@ -26,7 +26,8 @@ HARNESS = r'''
 #define SET(k, v) setenv(k, v, 1)
 #endif
 void rt_log(const char *fmt, ...) { (void)fmt; }
-uint64_t plat_now_ns(void) { return 0; }
+static uint64_t tick;
+uint64_t plat_now_ns(void) { return tick; }
 bool nextendo_signed_in(void) { return false; }
 bool nextendo_online_status(int ms, bool *allow, char *reason, size_t cap) {
     (void)ms; (void)allow; (void)reason; (void)cap; return false;
@@ -94,7 +95,7 @@ int main(void) {
 '''
 
 
-# Rustendo (toolchain/rustendo.py): the Infinity backend with its own second NAT check server on the real ports.
+# Rustendo uses the Infinity backend with its own second NAT check server on the real ports.
 RUSTENDO = HARNESS[:HARNESS.index('int main(void) {')] + r'''
 #define NAT 0xCB007109u  // 203.0.113.9
 
@@ -129,6 +130,96 @@ int main(void) {
 }
 '''
 
+
+
+ENTRY = HARNESS[:HARNESS.index('int main(void) {')] + r'''
+#include <pthread.h>
+typedef struct { uint32_t ev0, ev1; int *e0, *e1; } NifmRequest;
+static pthread_mutex_t g_klock = PTHREAD_MUTEX_INITIALIZER;
+static int events[2], notices;
+static int *handle_get(uint32_t h) { return h < 2 ? &events[h] : NULL; }
+static void kernel_signal(int *e) { ++*e; }
+void online_offline_notice(void) { ++notices; }
+static int message = 99;
+void mk8_online_message(int s) { message = s; }
+#define LOG(...) ((void)0)
+#include "runtime/services/mk8_online_entry.h"
+
+static void respond(const char *variable, const char *line) {
+    FILE *f = fopen(getenv(variable), "wb");
+    assert(f && fputs(line, f) >= 0 && !fclose(f));
+    tick += 110000000;
+    mk8_online_tick(true, false, false);
+}
+
+static void answer(const char *line) { respond("MK8_ONLINE_REPLY", line); }
+
+int main(void) {
+    NifmRequest r = {0, 1, events, events + 1};
+    tick = 7;
+    uint32_t ip;
+    SET("RECOMP_NET_BACKEND", "ours");
+    SET("RECOMP_NET_TLS_CA", "server.pem");
+    SET("RECOMP_NET_LOG_DATA", "1");
+    mk8_online_tick(false, false, false); // Automatic Time Trials lookup
+    hold_entry(&r);
+    assert(!notices && !entry_waiting(&r, false) && !net_real_sockets());
+    mk8_online_tick(true, false, false);
+    hold_entry(&r);
+    mk8_online_tick(true, false, false);
+    assert(entry_waiting(&r, false) && !net_real_sockets());
+    tick += 2000000000ull;
+    mk8_online_tick(true, false, false);
+    assert(message == 99); // A slow automatic sign-in needs no launcher prompt.
+    respond("MK8_ONLINE_PROMPT", "6\n");
+    assert(message == 99);
+    respond("MK8_ONLINE_PROMPT", "7\n");
+    assert(message == 0 && entry_waiting(&r, false) && !net_real_sockets());
+    respond("MK8_ONLINE_PROMPT", "");
+    tick += 10000000000ull;
+    answer("6 203.0.113.5:44300 old.invalid - 1\n");
+    assert(message == 1 && !events[0]); // Only the cancel hint during a long wait.
+    message = 0;
+    assert(!events[0] && !net_real_sockets());
+    answer("7 203.0.113.5:44300 play.example.net - 0\n");
+    assert(!entry_waiting(&r, false) && events[0] == 1 && events[1] == 1 && net_real_sockets());
+    assert(!net_log_data() && net_backend_setting() == NET_BACKEND_INFINITY && !mk8_online_rustendo());
+    assert(mk8_online_infinity());
+    assert(!strcmp(mk8_infinity_name(), "play.example.net") && net_tls_trust() == NET_TRUST_ROOTS);
+    assert(net_dest_allowed(SERVER) && !net_dest_allowed(SECOND));
+    assert(net_resolve("nncs2-%.n.n.srv.nintendo.net", &ip) && ip == SECOND);
+    out(false, SERVER, 443, SERVER, 44300);
+    mk8_online_tick(false, false, false); // Still in online play
+    assert(net_real_sockets() && !mk8_online_connect("203.0.113.9:443","other.example","",true));
+    mk8_online_tick(false, true, false);
+    assert(!net_real_sockets() && !net_dest_allowed(SERVER) && !net_dest_allowed_udp(SERVER));
+    assert(!mk8_online_infinity());
+    assert(!mk8_infinity_name() && !net_resolve("nncs1-%.n.n.srv.nintendo.net", &ip));
+    assert(!mk8_online_connect("203.0.113.5:443bad", "invalid", "", true));
+    assert(!mk8_online_connect("203.0.113.5:443", "", "203.0.113.9", false));
+    assert(mk8_online_connect("203.0.113.5:443", "", "203.0.113.9", true));
+    assert(mk8_online_rustendo() && !mk8_infinity_name() && net_tls_trust() == NET_TRUST_LOCAL_CA);
+    assert(!mk8_online_infinity());
+    assert(net_resolve("nncs2-%.n.n.srv.nintendo.net", &ip) && ip == 0xCB007109u);
+    net_config_reload();
+    assert(!mk8_online_rustendo() && !net_real_sockets());
+    mk8_online_tick(true, false, false);
+    hold_entry(&r);
+    mk8_online_tick(true, false, false);
+    mk8_online_tick(true, false, true);
+    assert(!entry_waiting(&r, false) && events[0] == 2 && events[1] == 2 && !net_real_sockets());
+    for (int i = 0; i < 2; ++i) {
+        char line[48];
+        hold_entry(&r);
+        mk8_online_tick(true, false, false);
+        snprintf(line, sizeof line, "%llu %s\n", (unsigned long long)tick, i ? "mii" : "cancel");
+        answer(line);
+        assert(message == (i ? -3 : 0));
+        assert(!entry_waiting(&r, false) && !net_real_sockets());
+    }
+    return 0;
+}
+'''
 
 FRIENDS = r'''
 #include <assert.h>
@@ -197,6 +288,9 @@ int main(void) {
 
 
 class InfinityRuntimeTests(unittest.TestCase):
+    def test_native_entry_waits_for_its_own_answer_and_releases_on_return(self):
+        self.run_harness(ENTRY, 'net/netcfg.c', entry=True)
+
     def test_backend(self):
         self.run_harness(HARNESS, 'net/netcfg.c')
 
@@ -243,32 +337,33 @@ class InfinityRuntimeTests(unittest.TestCase):
                 text = infinity.patch_guest(unit, Path(tmp)/'out', unit).read_text(encoding='utf-8')
         self.assertEqual(text.count('mk8_infinity_friend_mii(friend_mii)'), 1)
 
-    def run_harness(self, source, *units):
+    def run_harness(self, source, *units, entry=False):
         from host import DEPS
         from infinity import prepare as prepare_infinity
-        from native import DEFAULT_COMPILER, cflags, compiler_env
+        from native import cflags, compiler_env
         from nextendo import prepare as prepare_nextendo
         from online_notice import prepare as prepare_online_notice
-        from rustendo import prepare as prepare_rustendo
         from tls_poll import prepare as prepare_tls_poll
         from udp_icmp_reset import prepare as prepare_udp_icmp_reset
-        if sys.platform != 'win32':
-            self.skipTest('uses the Windows build dependencies')
+        libs = ['-lwinpthread', '-lws2_32'] if sys.platform == 'win32' else ['-pthread']
         with tempfile.TemporaryDirectory(prefix='mk8-infinity-runtime-') as tmp:
             tmp = Path(tmp)
             runtime = tmp/'runtime'
             shutil.copytree(ROOT/'upstream/smm2recomp/recomp/runtime', runtime)
             for prepare in (prepare_udp_icmp_reset, prepare_online_notice, prepare_nextendo, prepare_infinity,
-                            prepare_tls_poll, prepare_rustendo):
+                            prepare_tls_poll):
                 prepare(runtime)
             harness, exe = tmp/'test.c', tmp/'test.exe'
             harness.write_text(source, encoding='utf-8')
             subprocess.check_call([
                 *cflags(), '-std=gnu11', '-O1', '-UNDEBUG',
                 '-I'+str(DEPS/'include'), '-L'+str(DEPS/'lib'), str(harness), *(str(runtime/unit) for unit in units),
-                '-lwinpthread', '-lws2_32', '-o', str(exe)], env=compiler_env())
-            subprocess.check_call([str(exe)], env={**compiler_env(), 'RECOMP_INFINITY_FRIENDS': str(tmp/'friends'),
-                                                    'RECOMP_INFINITY_SHOWN': str(tmp/'shown')})
+                *libs, '-o', str(exe)], env=compiler_env())
+            env = dict(compiler_env(), RECOMP_INFINITY_FRIENDS=str(tmp/'friends'), RECOMP_INFINITY_SHOWN=str(tmp/'shown'))
+            if entry:
+                env.update(MK8_ONLINE_REQUEST=str(tmp/'request'), MK8_ONLINE_REPLY=str(tmp/'reply'),
+                           MK8_ONLINE_PROMPT=str(tmp/'prompt'))
+            subprocess.check_call([str(exe)], env=env, timeout=10)
 
 
 if __name__ == '__main__':

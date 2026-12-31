@@ -45,7 +45,7 @@ static inline const char *mk8_menu_play_text(Mk8MenuLanguage lang, const Mk8Play
     case PLAY_INSTRUCTION:
         if (session->infinity) return mk8_menu_text(lang,"Select Online Play in the game.","Selecione Jogo online no jogo.","Elige Juego en línea en el juego.");
         if (session->relay) return mk8_menu_text(lang,"Select LAN Play in the game.","Escolha o modo LAN no jogo.","Elige el modo LAN en el juego.");
-        if (!session->nextendo) return mk8_menu_text(lang,"Infinity: use Start game.","Infinity: use Iniciar jogo.","Infinity: usa Iniciar juego.");
+        if (!session->nextendo) return mk8_menu_text(lang,"Online Play: Infinity or Rustendo.","Jogo online: Infinity ou Rustendo.","Juego en línea: Infinity o Rustendo.");
         return session->connected
             ? mk8_menu_text(lang,"Back in the game, select Online Play.","Volte ao jogo e selecione Online Play.","Vuelve al juego y elige Juego en línea.")
             : mk8_online_text(lang,mk8_play_unavailable);

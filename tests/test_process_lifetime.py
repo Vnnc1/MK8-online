@@ -266,7 +266,7 @@ class LifetimeTests(unittest.TestCase):
         env.pop('MK8_MENU_PROTOTYPE',None)
         result=launch()
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-        self.assertEqual(Path((saves/'pack-path.txt').read_text()),pack/'romfs')
+        self.assertTrue(Path((saves/'pack-path.txt').read_text()).samefile(pack/'romfs'))
         self.assertEqual((saves/'menu-path.txt').read_text(),'')
 
     def test_ctgp_custom_menu_launches_before_tools_are_installed(self):
@@ -284,14 +284,22 @@ class LifetimeTests(unittest.TestCase):
         install['files']['settings-layout'] = install['files']['npdm']
         env.update(MK8_PACK_PROBE='1', MK8_SETTINGS_ROMFS='stale-layout')
         saves = data/'user-no-mii'
-        for role in (None, 'host'):
+        request.update(network=None)
+        result = launch()
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+        self.assertTrue(Path((saves/'pack-path.txt').read_text()).samefile(pack/'romfs'))
+        self.assertEqual((saves/'menu-path.txt').read_text(), '')
+        navigation = saves/'navigation.txt'
+        self.assertIn('MK8_AUTO_LAN=', navigation.read_text().splitlines())
+        navigation.unlink()
+        for role in ('host', 'guest', None):
             with self.subTest(role=role):
-                request.update(auto_lan=role, network=['127.0.0.1:47820', 2] if role else None)
+                request.update(auto_lan=role, network=['127.0.0.1:47820', 2] if role else None,
+                               online_entry=None if role else str(data/'online-session'))
                 result = launch()
-                self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                self.assertEqual(Path((saves/'pack-path.txt').read_text()), pack/'romfs')
-                self.assertEqual((saves/'menu-path.txt').read_text(), '')
-                self.assertIn(f'MK8_AUTO_LAN={role or ""}', (saves/'navigation.txt').read_text().splitlines())
+                self.assertEqual(result.returncode, 1, result.stdout+result.stderr)
+                self.assertIn('CTGP Deluxe funciona offline', result.stdout)
+                self.assertFalse(navigation.exists())
         self.assertEqual((data/'ctgp.json').read_text(), '{"enabled":true}')
 
     def test_steam_guest_direct_entry_requires_capable_game_and_relay(self):

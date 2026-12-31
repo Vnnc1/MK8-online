@@ -20,6 +20,8 @@ pub struct Request {
     pub candidate: bool,
     #[serde(default)]
     pub launcher_pid: Option<u32>,
+    #[serde(default)]
+    pub online_entry: Option<PathBuf>,
     #[cfg(target_os = "linux")]
     #[serde(default)]
     pub steam_shortcut: Option<SteamShortcut>,
@@ -125,8 +127,19 @@ pub fn spawn(request: &Request) -> Result<(supervisor::GameProcess, u32)> {
     })
 }
 
+/// Session tickets and presence files belong to this player, even in shared data folders.
+pub(crate) fn create_session_dir(path: &std::path::Path) -> std::io::Result<()> {
+    let builder = &mut std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(builder, 0o700);
+    builder.create(path)
+}
+
 pub fn run() -> Result<i32> {
     let mut request: Request = supervisor::read_request()?;
+    // Session files are shared by every launcher using this profile. Keep the lock through cleanup.
+    let _guards = acquire_game(&request.root, &request.local)
+        .map_err(|e| format!("acquire game locks: {e}"))?;
     // Before the checks below, which take a while. Given back however this ends.
     let seat = match request.infinity.take() {
         Some(seat) => {
@@ -142,8 +155,27 @@ pub fn run() -> Result<i32> {
     if let Some(shortcut) = &request.steam_shortcut {
         shortcut.configure_game(request.network.is_none());
     }
-    let _guards = acquire_game(&request.root, &request.local)
-        .map_err(|e| format!("acquire game locks: {e}"))?;
+    let (variants, courses) =
+        if request.skip_romfs_mods || std::env::var_os("RECOMP_MOD_DIR").is_some() {
+            Default::default()
+        } else {
+            crate::romfs_mods::variants::enabled_packs(&request.local)?
+        };
+    let ctgp = mk8_installer::ctgp::enabled(&request.local)?;
+    if request.network.is_some()
+        || request.online_entry.is_some()
+        || seat.is_some()
+        || rustendo.is_some()
+    {
+        if !courses.is_empty() {
+            return Err(crate::romfs_mods::variants::OFFLINE.into());
+        }
+        if ctgp {
+            return Err(
+                "O CTGP Deluxe funciona offline. Desative-o antes de entrar em uma sala.".into(),
+            );
+        }
+    }
     if request.candidate {
         mk8_installer::validate_candidate(&request.install, &request.local)
     } else {
@@ -181,7 +213,16 @@ pub fn run() -> Result<i32> {
     std::env::remove_var("MK8_SETTINGS_ROMFS");
     std::env::remove_var("MK8_VARIANT_CATALOG");
     std::env::remove_var("MK8_VARIANT_PREFS");
-    if wrench_layout {
+    if wrench_layout
+        && (!ctgp || !courses.is_empty())
+        && !request.skip_romfs_mods
+        && std::env::var_os("MK8_EIGHT_PLAYERS").is_none()
+        && std::env::var_os("RECOMP_MOD_DIR").is_none()
+    {
+        prepare_variants(&request, &overlay_language, &variants)?;
+    }
+    let tracks = prepare_tracks(&request, &overlay_language, &courses, wrench_layout, ctgp)?;
+    if wrench_layout && ctgp && tracks.is_none() {
         if let Some(pack) = mk8_installer::ctgp::launch_overlay(&request.local, &request.install)
             .map_err(|e| format!("locate CTGP overlay: {e}"))?
         {
@@ -190,11 +231,6 @@ pub fn run() -> Result<i32> {
             {
                 std::env::set_var("MK8_SETTINGS_ROMFS", output);
             }
-        } else if !request.skip_romfs_mods
-            && std::env::var_os("MK8_EIGHT_PLAYERS").is_none()
-            && std::env::var_os("RECOMP_MOD_DIR").is_none()
-        {
-            prepare_variants(&request, &overlay_language)?;
         }
     }
     let signal = request.local.join("open-rooms");
@@ -263,6 +299,43 @@ pub fn run() -> Result<i32> {
         (None, Some(files)) => Some(files.environment()),
         (None, None) => None,
     };
+    for key in [
+        "MK8_ONLINE_REQUEST",
+        "MK8_ONLINE_REPLY",
+        "MK8_ONLINE_PROMPT",
+        "RECOMP_RUSTENDO_NAT",
+    ] {
+        std::env::remove_var(key);
+    }
+    if let Some(root) = &request.online_entry {
+        let files = root.join("infinity-session");
+        std::env::set_var("MK8_ONLINE_REQUEST", root.join("request"));
+        std::env::set_var("MK8_ONLINE_REPLY", root.join("reply"));
+        std::env::set_var("MK8_ONLINE_PROMPT", root.join("prompt"));
+        for (key, file) in [
+            ("RECOMP_NET_ID_TOKEN_FILE", "ticket"),
+            ("RECOMP_NET_TLS_CA", "server.pem"),
+            ("RECOMP_INFINITY_FRIENDS", "friends"),
+            ("RECOMP_INFINITY_SHOWN", "shown"),
+            ("RECOMP_INFINITY_STATUS", "status"),
+            ("RECOMP_INFINITY_RACE", "race"),
+        ] {
+            std::env::set_var(key, files.join(file));
+        }
+    }
+    if online.is_none() && std::env::var("MK8_NEXTENDO_TEST").as_deref() != Ok("1") {
+        std::env::set_var("RECOMP_NET_BACKEND", "ours");
+        std::env::set_var("RECOMP_PRETEND_ONLINE", "0");
+        for key in [
+            "RECOMP_INFINITY_NAME",
+            "RECOMP_INFINITY_SERVER",
+            "RECOMP_NET_HOSTS",
+            "RECOMP_NET_TLS_TRUST",
+            "RECOMP_NET_NEX_TOKEN_FILE",
+        ] {
+            std::env::remove_var(key);
+        }
+    }
     if let Some(environment) = online {
         for key in [
             "RECOMP_NET_HOSTS",
@@ -274,22 +347,23 @@ pub fn run() -> Result<i32> {
         for (key, value) in environment {
             std::env::set_var(key, value);
         }
-        // Steam rooms leave Steam's test application (480) in this environment, and Steam's shader recorder then
-        // treats the game as that one. The online servers use nothing of Steam, but Steam Input can still hide the
-        // controllers from SDL: MK8_STEAM_INPUT keeps the runtime reading them through GameInput.
-        #[cfg(windows)]
-        {
-            let mut steam = false;
-            for key in ["SteamAppId", "SteamGameId"] {
-                steam |= std::env::var_os(key).is_some_and(|value| !value.is_empty());
-                std::env::remove_var(key);
-            }
-            if steam {
-                std::env::set_var("MK8_STEAM_INPUT", "1");
-            }
-            std::env::remove_var("ENABLE_VK_LAYER_VALVE_steam_fossilize_1");
-            std::env::set_var("DISABLE_VK_LAYER_VALVE_steam_fossilize_1", "1");
+    }
+    // A previous room can leave Spacewar's shader recorder active. Preserve real shortcuts
+    // on ordinary Play and keep Steam Input available to GameInput either way.
+    #[cfg(windows)]
+    if online.is_some()
+        || (request.online_entry.is_some() && std::env::var("SteamAppId").as_deref() == Ok("480"))
+    {
+        let mut steam = false;
+        for key in ["SteamAppId", "SteamGameId"] {
+            steam |= std::env::var_os(key).is_some_and(|value| !value.is_empty());
+            std::env::remove_var(key);
         }
+        if steam {
+            std::env::set_var("MK8_STEAM_INPUT", "1");
+        }
+        std::env::remove_var("ENABLE_VK_LAYER_VALVE_steam_fossilize_1");
+        std::env::set_var("DISABLE_VK_LAYER_VALVE_steam_fossilize_1", "1");
     }
     // The supervisor is a separate process. Direct launches keep normal exit codes.
     if let Some(pid) = request.launcher_pid {
@@ -308,28 +382,111 @@ pub fn run() -> Result<i32> {
             }
         }
     }
-    let mut game = launch(
-        &request.install,
-        &request.local,
-        request.network,
-        &request.username,
-    )
+    let mut game = if let Some(pack) = tracks {
+        mk8_installer::launch_tracks(
+            &request.install,
+            &request.local,
+            &request.username,
+            request.candidate,
+            &pack,
+        )
+    } else {
+        launch(
+            &request.install,
+            &request.local,
+            request.network,
+            &request.username,
+        )
+    }
     .map_err(|e| format!("start game: {e}"))?;
     // Once the game exists, a closed UI pipe must not kill it or release its locks.
     let _ = supervisor::game_ready(game.id());
     if let Some(id) = discord {
         crate::discord::start(game.id(), &request.local, id);
     }
-    let exit = game.wait().map_err(|e| e.to_string())?;
+    let exit = game.wait();
+    if let Some(directory) = &request.online_entry {
+        crate::server::entry::finished(directory);
+    }
+    let exit = exit.map_err(|e| e.to_string())?;
     Ok(exit.code().unwrap_or(1))
 }
 
-fn prepare_variants(request: &Request, language: &str) -> Result<()> {
+fn prepare_tracks(
+    request: &Request,
+    language: &str,
+    names: &[String],
+    wrench: bool,
+    ctgp: bool,
+) -> Result<Option<mk8_installer::TrackPack>> {
+    if names.is_empty() {
+        return Ok(None);
+    }
+    if !request.install.custom_tracks_supported {
+        return Err("Prepare o jogo novamente para usar pistas extras.".into());
+    }
+    if ctgp && mk8_installer::ctgp::launch_cups(&request.local, &request.install)?.is_empty() {
+        return Err(
+            "Para combinar pistas extras com o CTGP Deluxe, importe o CTGP em copas novas.".into(),
+        );
+    }
+    let rom = request.install.data_root.join("extracted/romfs");
+    let menu = if wrench {
+        let base = std::env::var_os("MK8_SETTINGS_ROMFS")
+            .map(PathBuf::from)
+            .or_else(|| {
+                request
+                    .install
+                    .files
+                    .get("settings-layout")?
+                    .path
+                    .ancestors()
+                    .nth(3)
+                    .map(PathBuf::from)
+            })
+            .ok_or("Caminho do layout do menu inválido.")?;
+        std::env::set_var("MK8_SETTINGS_ROMFS", &base);
+        base.join("UI/cmn/menu.sarc")
+    } else {
+        rom.join("UI/cmn/menu.sarc")
+    };
+    let dlc = mk8_installer::dlc::launch_root(&request.local, &request.install)?.is_some();
+    let result = crate::romfs_mods::variants::command(&request.root)
+        .arg("--tracks")
+        .arg(&request.local)
+        .arg(&rom)
+        .arg(menu)
+        .arg(language)
+        .arg(if dlc { "1" } else { "0" })
+        .arg(if ctgp { "1" } else { "0" })
+        .args(names)
+        .output()
+        .map_err(|e| format!("prepare extra courses: {e}"))?;
+    if !result.status.success() {
+        let error = String::from_utf8_lossy(&result.stderr);
+        let message = crate::language::pick(
+            language,
+            "Não foi possível preparar as pistas extras. Confira ou desative os mods.",
+            "Could not prepare extra courses. Check or disable the selected mods.",
+            "No se pudieron preparar las pistas adicionales. Revisa o desactiva los mods.",
+        );
+        return Err(format!(
+            "{message} {}",
+            error.lines().last().unwrap_or_default()
+        ));
+    }
+    let pack: Option<_> = serde_json::from_slice(&result.stdout).map_err(|e| e.to_string())?;
+    if pack.is_some() {
+        crate::romfs_mods::variants::check_track_replacements(&request.local, language)?;
+    }
+    Ok(pack)
+}
+
+fn prepare_variants(request: &Request, language: &str, names: &[String]) -> Result<()> {
     // Older game libraries may share a new host. Only a compatible preparation has this file.
     let Some(codec) = request.install.files.get("variant-codec") else {
         return Ok(());
     };
-    let names = crate::romfs_mods::enabled_variants(&request.local).map_err(|e| e.to_string())?;
     if names.is_empty() {
         return Ok(());
     }
@@ -656,6 +813,22 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
 #[cfg(test)]
 mod tests {
     use super::exit_reason;
+
+    #[test]
+    fn session_directory_is_private_and_never_reused() {
+        let path = std::env::temp_dir().join(format!("mk8-session-{}", std::process::id()));
+        super::create_session_dir(&path).unwrap();
+        assert!(super::create_session_dir(&path).is_err());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o077,
+                0
+            );
+        }
+        std::fs::remove_dir(path).unwrap();
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

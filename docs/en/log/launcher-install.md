@@ -1,5 +1,17 @@
 # Technical log — Launcher, installation and tools
 
+## Upgrading from 0.9.3 to 0.10.0
+
+The extra course pages change the translated game. An upgrade needs a full build from the existing extracted files. A runtime-only update cannot add the missing hooks to a 0.9.3 guest library.
+
+## Windows runtime preparation in a deep data folder (#512) — 2026-12-28
+
+The 0.9.3 report stopped while copying `PressStart2P-Regular.ttf`. With the legacy Windows path limit, Python 3.12 failed to open the 263-character destination in `runtime-pending-*`. The source font was intact. Runtime preparation now uses extended paths for file access, including cleanup and hash checks. The compiler and build receipt keep the original path.
+
+The same process recovered the interrupted build and preserved a neighboring file. With a 99-character data path, a full build translated the game, reused all 483 cached objects and linked the three modules. A subsequent runtime-only update loaded the same game library.
+
+Building the Windows runtime from source under the same limit exposed a second failure. The compiler wrote a 265-character pending object, but Python could not rename it. The object directory now uses extended paths for file operations and ordinary paths for the compiler and linker. A fresh build and a runtime-only update passed. All 253 objects were present in the linker list and the longest object's hash matched its receipt.
+
 ## Game translation closing on some PCs (#424, #509) — 2026-12-27
 
 In [#509](https://github.com/Vnnc1/MK8-online/issues/509) (0.9.2, a Windows 11 preview build) the preparation stopped at 9% with the same fault as [#424](https://github.com/Vnnc1/MK8-online/issues/424): `gen.py` ended with 0xC0000409. This time the module had already been translated again on its own, so the retry added for #424 did not help. That second run closed about 3 seconds after it started, too early to be short of memory, and neither report shows one line of results from any of the three modules.

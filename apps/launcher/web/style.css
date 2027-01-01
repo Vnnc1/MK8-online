@@ -49,11 +49,11 @@
   --line: #383838; --line-2: #575757; --text: #eee; --muted: #b3b3b3;
   --accent: #cbcbcb; --accent-red: #969696; --accent-ink: #151515;
 }
-* { box-sizing: border-box; }
+/* Modal dialogs can reset selection inherited from the body. */
+* { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
-body { height: 100dvh; display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; }
+body { height: 100dvh; display: flex; flex-direction: column; }
 :is(input, textarea):enabled:not([readonly]), [contenteditable=true] { -webkit-user-select: text; user-select: text; }
-:is(input, textarea):is([readonly], :disabled) { -webkit-user-select: none; user-select: none; }
 [hidden] { display: none !important; }
 h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -0.01em; }
 h1 { font: 600 2.2rem/1.15 var(--heading); letter-spacing: -.045em; }

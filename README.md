@@ -14,7 +14,7 @@ Play **Mario Kart 8 Deluxe** natively on Windows or Linux. The launcher uses sta
 
 ## Download
 
-**[Release 0.10.0][release]** · [Release notes](docs/releases/0.10.0.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
+**[Release 0.10.1][release]** · [Release notes](docs/releases/0.10.1.md) · [All releases](https://github.com/Vnnc1/MK8-online/releases)
 
 | System | Choose a download |
 | --- | --- |
@@ -23,7 +23,7 @@ Play **Mario Kart 8 Deluxe** natively on Windows or Linux. The launcher uses sta
 
 On **Windows**, run the installer. For portable mode, extract the ZIP to a writable folder and open `Launcher.exe`. Keep `portable.txt` beside it.
 
-On **Linux**, follow the [Linux setup guide](docs/en/LINUX.md) or the [Steam Deck instructions](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). Linux support is experimental in 0.10.0.
+On **Linux**, follow the [Linux setup guide](docs/en/LINUX.md) or the [Steam Deck instructions](docs/en/LINUX.md#steam-deck-ubuntu-via-distrobox). Linux support is experimental in 0.10.1.
 
 **First time here?** [Skip to Quick start](#quick-start) or open the [user guide](docs/en/GUIDE.md).
 
@@ -37,7 +37,7 @@ Keep your data folder to preserve your saves and settings. [How to back up your 
 | Windows portable 0.8.1 or earlier | Choose **Support → Download portable ZIP**. Close the game and launcher, then replace only `Launcher.exe`. Keep `portable.txt` and the `portable/` folder. |
 | [RecompLauncher](https://github.com/elripalda/RecompLauncher#readme) | Update MK8-online there. Wait for any release checks to finish. |
 
-**Upgrading from 0.9.3?** After the launcher restarts, choose **Install → Update build**. Allow time for a full rebuild. Keep `imports/mk8-4.0.1/extracted` and `dlc` in your data folder. Back up your original files and keys separately.
+**Upgrading from 0.10.0?** After the launcher restarts, choose **Install → Update build**. Allow time for a full rebuild. Keep `imports/mk8-4.0.1/extracted` and `dlc` in your data folder. Back up your original files and keys separately.
 
 If you see several folders under `game-data`, let the launcher check for duplicates after a successful update. Hard links can make those folders look larger than the disk space they use.
 
@@ -90,12 +90,15 @@ If you see several folders under `game-data`, let the launcher check for duplica
 | Add [extra courses and arenas](docs/en/GUIDE.md#extra-courses-and-arenas) for offline play | Play → Additional content → RomFS mods → Use as → Extra courses |
 | Toggle [Discord Rich Presence](docs/en/GUIDE.md#discord-rich-presence) (on by default) | Settings → Launcher settings |
 
-<details>
-<summary><strong>What’s new in 0.10.0?</strong></summary>
+**Development build.** After updating the game build, look for **Modded Cup** on the extra courses page. VS Race lets you play any available track in a partial cup. Blue question marks indicate unavailable tracks. Grand Prix requires all four.
 
-- **Start game** no longer asks you to sign in before playing locally. You can connect from **Online Play** or request online ghosts in Time Trials.
-- Compatible RomFS courses and Battle arenas can appear on extra pages alongside the originals. Press **L/R** to switch pages. Each lineup uses a separate save. Disable extra course packs before joining a room or going online.
-- Windows can prepare the game in data folders with longer paths. Grand Prix results replays now load the correct CTGP course.
+<details>
+<summary><strong>What’s new in 0.10.1?</strong></summary>
+
+- For downloads over 10 MB, the launcher compares GameBanana servers. The progress bar shows the selected server and download speed.
+- **Modded Cup** marks custom cups with playable tracks. Blue question marks identify missing tracks. You can choose individual tracks in VS Race. Grand Prix requires four tracks.
+- **Extra courses** mode now loads scenery from individual course folders and finds audio files that some tracks were missing.
+- Text selection stays inside editable fields, and the launcher disables form history suggestions on Windows.
 
 </details>
 
@@ -119,8 +122,8 @@ For stutters on Windows, select **Support → Debug mode → Performance**. Ment
 
 This independent project has no affiliation with or endorsement from Nintendo or Valve. The license grants no rights to Nintendo’s code, assets or trademarks. Mario Kart and other names belong to their respective owners.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.10.0
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.10.1
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.1/MK8-online-0.10.1-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.1/MK8-online-0.10.1-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.1/MK8-online-0.10.1-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.1/MK8-online-0.10.1-linux-x86_64.tar.gz

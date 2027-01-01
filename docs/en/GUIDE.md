@@ -2,9 +2,9 @@
 
 [Home](../../README.md) · **English** · [Português (Brasil)](../pt-BR/GUIDE.md) · [Español](../es/GUIDE.md)
 
-**0.10.0 · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
+**0.10.1 · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.md#download) · [Linux and Steam Deck](LINUX.md)
 
-> **Upgrading from 0.9.3?** Keep your data folder and choose **Install → Update build** before playing. The extra pages for courses and Battle arenas require a full rebuild.
+> **Upgrading from 0.10.0?** Keep your data folder and choose **Install → Update build** before playing. The custom cup fixes require a full rebuild.
 
 - **First race** — [Requirements](#requirements) · [Install and play](#install-and-play) · [Mii](#mii) · [Controls](#controllers)
 - **Play together** — [One screen](#split-screen) · [Connect in the game](#connecting-during-play) · [Online services](#which-server-to-use) · [Steam and LAN](#steam-rooms-with-friends)
@@ -296,6 +296,8 @@ Close the game and open **Play → Additional content → RomFS mods**. Use trus
 2. Search within the current category, sort the results or change pages. **Search by track name** fills the title search. It can miss uploads that omit the name or use a different spelling.
 3. Open a listing and check **View on GameBanana** for requirements and author instructions. Choose **Download** next to the file you want. **Open downloads** shows the `gamebanana/` directory inside the launcher data folder.
 
+For files over 10 MB, the launcher compares GameBanana servers for up to three seconds and picks the fastest one it can measure. The progress bar shows the current server and download speed. If the transfer stalls, the launcher tries to resume on another server. **Cancel** discards the partial file.
+
 The launcher downloads ZIP, RAR and 7Z files up to 4 GiB with completed, clean GameBanana checks. It verifies size and checksum and keeps at least 4 GiB free. These checks cannot guarantee safety or compatibility. Use trusted authors and check that the mod supports RomFS on 4.0.1. An identical download is reused. If a different file has the same name, move it aside before retrying.
 
 Use an unencrypted, single-volume ZIP, RAR or 7Z. It can contain `romfs/` or folders like `Driver/`, `Audio/` or `Model/` inside a wrapper. RAR and 7Z need the system archive reader. If it’s missing, use ZIP or **Open mods folder** and place files under `<mod name>/romfs/`.
@@ -327,7 +329,9 @@ Prepare or update the game with this launcher to add compatible RomFS courses an
 2. Search by cup or course name, or type **Battle arena** to find arenas. Select the courses and arenas you want, edit their names if needed, click **Save** and enable the pack.
 3. Start the game offline. In VS Race and Battle, choose courses or arenas manually. Press **L/R** to switch pages on the cup screen (Grand Prix and VS Race) or the arena screen (Battle).
 
-The game fills empty slots with originals. Courses based on DLC slots need the Booster Course Pass enabled. Time Trials keep the original courses and ghosts. Disable extra course packs before joining a room or going online.
+Each RomFS cup with at least one track is labeled **Modded Cup**. It uses the pack’s artwork or the Grand Prix trophy if the pack has no custom emblem. Empty cups have no title.
+
+In VS Race, you can play any installed track in a partial cup. Blue question marks indicate unavailable tracks. Grand Prix requires all four tracks in a cup. Empty Battle slots still use original arenas. Courses based on DLC slots need the Booster Course Pass enabled. Time Trials keep the original courses and ghosts. Disable extra course packs before joining a room or going online.
 
 Each course lineup starts with a copy of your regular save. Changing the selection or pack order can switch saves. Disable the packs and CTGP to return to your usual progress. Keep the `save-tracks-…` folders under **Open active saves** to reuse a lineup.
 
@@ -337,7 +341,7 @@ Each course lineup starts with a copy of your regular save. Changing the selecti
 - Up to 48 extra cups fit across four pages. CTGP Deluxe uses 16 of those. To use both, import CTGP with the default 16 new cups. Battle has room for eight extra pages.
 - Packs that use the same original slot can coexist in different cups or on different arena pages. A missing thumbnail uses the original picture.
 - If another mod replaces the course menu or object table, the launcher names the mod and file. Disable that replacement and try again.
-- If the launcher reports a missing track object, reinstall the complete pack, including its `Data` and `MapObj` folders. If two packs define the same new object differently, enable one at a time.
+- If the launcher reports a missing object or audio file, reinstall the complete pack. Keep `Data` and `Audio` intact. Scenery can be in `MapObj` or `Course/<slot>/MapObj`. If two packs define the same new object differently, enable one at a time.
 - This mode skips global changes such as menu replacements and trophies. Packs that depend on code patches or a different game version may look wrong or stop loading. Disable the affected course and restart.
 
 </details>
@@ -497,7 +501,7 @@ Use **Play → Saves → Open active saves** to locate progress or **Open import
 - **Windows portable** — Keep `portable.txt` and `portable/` beside `Launcher.exe`. For 0.8.1 or earlier, download the portable ZIP, close both windows and replace only `Launcher.exe`. From 0.9.0, use **Update now**.
 - **RecompLauncher** — Update MK8-online in RecompLauncher. The built-in updater is disabled for managed installations.
 
-If prompted, choose **Install → Update build**. Upgrading from 0.9.3 requires a full rebuild. You can play when it finishes.
+If prompted, choose **Install → Update build**. Upgrading from 0.10.0 requires a full rebuild. You can play when it finishes.
 
 <details>
 <summary><strong>Move a Windows portable installation or change drives</strong></summary>

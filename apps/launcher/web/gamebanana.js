@@ -238,18 +238,32 @@
     $("gb-back").disabled = true;
     for (const btn of files.querySelectorAll("button")) btn.disabled = true;
     const bar = $("gb-bar");
+    const server = $("gb-server");
+    const speed = $("gb-speed");
+    server.textContent = t("Preparando…");
+    speed.textContent = "";
     bar.max = file.size;
-    bar.value = 0;
+    bar.removeAttribute("value");
     $("gb-progress").hidden = false;
     $("gb-cancel").disabled = false;
     $("gb-cancel").focus();
     $("gb-state").textContent = t("Baixando…") + " " + file.name;
-    const timer = setInterval(async () => {
-      const bytes = await request("progress").catch(() => null);
-      if (bytes == null || downloading !== file) return;
-      bar.value = bytes;
-      $("gb-state").textContent = t("Baixando…") + " " + size(bytes) + " / " + size(file.size);
-    }, 500);
+    async function poll() {
+      const progress = await request("progress", { details: true }).catch(() => null);
+      if (timer === null) return;
+      timer = setTimeout(poll, 500);
+      if (!progress) return;
+      if (progress.comparing) {
+        server.textContent = t("Comparando servidores…");
+        return;
+      }
+      if (!progress.server && !progress.bytes) return;
+      server.textContent = progress.server || t("Verificando arquivo…");
+      speed.textContent = progress.speed == null ? "" : size(progress.speed) + "/s";
+      bar.value = progress.bytes;
+      $("gb-state").textContent = t("Baixando…") + " " + size(progress.bytes) + " / " + size(file.size);
+    }
+    let timer = setTimeout(poll, 250);
     try {
       const { path } = await request("download", { kind, id: selected.id, file: file.id });
       $("gb-state").textContent = t("Download verificado e salvo.");
@@ -263,7 +277,8 @@
       error(err.message);
       if (!dialog.open) notice(err.message, true);
     } finally {
-      clearInterval(timer);
+      clearTimeout(timer);
+      timer = null;
       downloading = false;
       $("gb-progress").hidden = true;
       $("gb-back").disabled = false;

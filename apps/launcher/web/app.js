@@ -2,6 +2,11 @@
 const $ = (id) => document.getElementById(id);
 const token = document.querySelector('meta[name="mk8-token"]').content;
 
+// Include forms built by deferred scripts and fields added to those forms later.
+document.addEventListener("DOMContentLoaded", () => {
+  for (const field of document.querySelectorAll("form, input, textarea")) field.autocomplete = "off";
+});
+
 const main = $("launcher-main");
 const scrollTrack = $("main-scrollbar");
 const scrollThumb = $("main-scroll-thumb");

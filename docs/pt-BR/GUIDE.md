@@ -2,9 +2,9 @@
 
 [Início](../../README.pt-BR.md) · [English](../en/GUIDE.md) · **Português (Brasil)** · [Español](../es/GUIDE.md)
 
-**0.10.0 · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
+**0.10.1 · Mario Kart 8 Deluxe 4.0.1** · [Download](../../README.pt-BR.md#download) · [Linux e Steam Deck](LINUX.md)
 
-> **Vai atualizar da versão 0.9.3?** Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** antes de jogar. As novas páginas de pistas e arenas de Batalha exigem uma compilação completa.
+> **Vai atualizar da versão 0.10.0?** Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** antes de jogar. As correções das copas personalizadas exigem recompilar o jogo inteiro.
 
 - **Primeira corrida** — [Requisitos](#requisitos) · [Instalar e jogar](#instalar-e-jogar) · [Mii](#mii) · [Controles](#controles)
 - **Jogar com amigos** — [Tela dividida](#tela-dividida) · [Conectar no jogo](#conexão-durante-o-jogo) · [Serviços online](#qual-servidor-usar) · [Steam e LAN](#salas-steam-com-amigos)
@@ -296,6 +296,8 @@ Feche o jogo e abra **Jogar → Conteúdo adicional → Mods RomFS**. Use mods d
 2. Pesquise na categoria atual, ordene os resultados ou mude de página. **Pesquisar por nome da pista** preenche a busca por título. Mods que omitem o nome ou usam outra grafia podem ficar de fora.
 3. Abra a página do mod e confira os requisitos e as instruções do autor em **Ver no GameBanana**. Escolha **Baixar** ao lado do arquivo desejado. **Abrir downloads** mostra a pasta `gamebanana/` dentro da pasta de dados do launcher.
 
+Para arquivos maiores que 10 MB, o launcher compara os servidores do GameBanana por até três segundos e escolhe o mais rápido entre os que conseguiu avaliar. A barra de progresso mostra o servidor atual e a velocidade do download. Se a transferência travar, o launcher tenta retomá-la em outro servidor. **Cancelar** descarta o arquivo parcial.
+
 O launcher baixa arquivos ZIP, RAR e 7Z de até 4 GiB com as verificações do GameBanana concluídas e aprovadas. Confere o tamanho e a soma de verificação e mantém pelo menos 4 GiB livres. Essas verificações não garantem segurança nem compatibilidade. Prefira autores de confiança e confira se o mod funciona com RomFS na versão 4.0.1. O launcher reaproveita um arquivo idêntico. Se houver um arquivo diferente com o mesmo nome, mova-o antes de tentar novamente.
 
 Use um único arquivo ZIP, RAR ou 7Z sem senha. Ele pode conter `romfs/` ou pastas como `Driver/`, `Audio/` ou `Model/` dentro de outra pasta. RAR e 7Z exigem o leitor de arquivos do sistema. Se ele faltar, use ZIP ou **Abrir pasta de mods** e ponha os arquivos em `<nome do mod>/romfs/`.
@@ -327,7 +329,9 @@ Prepare ou atualize o jogo com este launcher. Com mods de RomFS compatíveis, vo
 2. Pesquise pelo nome da copa ou da pista. Para encontrar as arenas, digite **Arena de batalha**. Marque as pistas e arenas desejadas, edite os nomes se quiser, clique em **Salvar** e ative o pacote.
 3. Inicie o jogo offline. No VS e na Batalha, escolha as pistas ou arenas manualmente. Use **L/R** para mudar de página na seleção de copas (Grand Prix e VS) ou de arenas (Batalha).
 
-O jogo completa as vagas com as pistas e arenas originais. As pistas que usam vagas da DLC exigem o Booster Course Pass ativo. O Contra o relógio mantém as pistas e os fantasmas originais. Desative os pacotes de pistas extras antes de entrar em uma sala ou jogar online.
+Cada copa de RomFS com pelo menos uma pista recebe o título **Taça modificada**. Se o pacote não tiver um emblema próprio, o jogo usa o troféu do Grand Prix. Copas vazias ficam sem título.
+
+No VS, você pode jogar qualquer pista instalada de uma copa incompleta. As interrogações azuis indicam pistas indisponíveis. O Grand Prix exige quatro pistas por copa. Na Batalha, as vagas restantes ainda usam as arenas originais. As pistas que usam vagas da DLC exigem o Booster Course Pass ativo. O Contra o relógio mantém as pistas e os fantasmas originais. Desative os pacotes de pistas extras antes de entrar em uma sala ou jogar online.
 
 Cada conjunto de pistas começa com uma cópia do save normal. Mudar a seleção ou a ordem dos pacotes pode trocar o save ativo. Para retomar o progresso normal, desative os pacotes e o CTGP. Se pretende usar o mesmo conjunto de novo, mantenha as pastas `save-tracks-…` em **Abrir saves ativos**.
 
@@ -337,7 +341,7 @@ Cada conjunto de pistas começa com uma cópia do save normal. Mudar a seleção
 - Cabem até 48 copas extras em quatro páginas. O CTGP Deluxe ocupa 16 delas. Para combinar os pacotes, importe o CTGP com a opção padrão de 16 copas novas. A Batalha aceita até oito páginas extras.
 - Mods para a mesma vaga original podem ficar em copas ou páginas de arenas diferentes. Se faltar uma miniatura, o jogo mostra a imagem original.
 - Se outro mod substituir o menu de pistas ou a tabela de objetos, o launcher indica o mod e o arquivo. Desative a substituição e tente de novo.
-- Se o launcher indicar que falta um objeto da pista, reinstale o pacote completo, incluindo as pastas `Data` e `MapObj`. Se dois pacotes definirem o mesmo objeto novo de formas diferentes, ative um de cada vez.
+- Se o launcher indicar que falta um objeto ou arquivo de áudio, reinstale o pacote completo. Mantenha as pastas `Data` e `Audio` intactas. Os objetos podem ficar em `MapObj` ou `Course/<vaga>/MapObj`. Se dois pacotes definirem o mesmo objeto novo de formas diferentes, ative um de cada vez.
 - Esse modo ignora mudanças globais, como a substituição dos menus e troféus. Pacotes que dependem de alterações no código ou de outra versão do jogo podem apresentar falhas visuais ou travar ao carregar. Desmarque a pista afetada e reinicie o jogo.
 
 </details>
@@ -497,7 +501,7 @@ Em **Jogar → Saves**, use **Abrir saves ativos** para localizar o progresso ou
 - **Portátil do Windows** — Mantenha `portable.txt` e `portable/` ao lado do `Launcher.exe`. Até a 0.8.1, baixe o ZIP portátil, feche as duas janelas e substitua apenas o `Launcher.exe`. A partir da 0.9.0, use **Atualizar agora**.
 - **RecompLauncher** — Atualize o MK8-online pelo RecompLauncher. O atualizador interno fica desativado nessas instalações.
 
-Se o launcher pedir, escolha **Instalar → Atualizar a build**. A atualização a partir da versão 0.9.3 exige recompilar o jogo inteiro. Aguarde o término para jogar.
+Se o launcher pedir, escolha **Instalar → Atualizar a build**. A atualização a partir da versão 0.10.0 exige recompilar o jogo inteiro. Aguarde o término para jogar.
 
 <details>
 <summary><strong>Mover uma instalação portátil do Windows ou trocar de unidade</strong></summary>

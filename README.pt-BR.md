@@ -14,7 +14,7 @@ Jogue **Mario Kart 8 Deluxe** nativamente no Windows ou no Linux. O launcher usa
 
 ## Download
 
-**[Versão 0.10.0][release]** · [Notas da versão](docs/releases/0.10.0.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
+**[Versão 0.10.1][release]** · [Notas da versão](docs/releases/0.10.1.md) · [Todas as versões](https://github.com/Vnnc1/MK8-online/releases)
 
 | Sistema | Escolha o pacote |
 | --- | --- |
@@ -23,7 +23,7 @@ Jogue **Mario Kart 8 Deluxe** nativamente no Windows ou no Linux. O launcher usa
 
 No **Windows**, execute o instalador. Para usar o modo portátil, extraia o ZIP em uma pasta com permissão de gravação e abra `Launcher.exe`. Mantenha o arquivo `portable.txt` na mesma pasta.
 
-No **Linux**, siga o [guia de instalação](docs/pt-BR/LINUX.md) ou as [instruções para o Steam Deck](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox). O suporte ao Linux é experimental na versão 0.10.0.
+No **Linux**, siga o [guia de instalação](docs/pt-BR/LINUX.md) ou as [instruções para o Steam Deck](docs/pt-BR/LINUX.md#steam-deck-ubuntu-via-distrobox). O suporte ao Linux é experimental na versão 0.10.1.
 
 **É a primeira vez que você joga?** Vá para [Primeiros passos](#primeiros-passos) ou consulte o [guia de uso](docs/pt-BR/GUIDE.md).
 
@@ -37,7 +37,7 @@ Mantenha a pasta de dados para preservar seus saves e configurações. [Como faz
 | Versão portátil do Windows até a 0.8.1 | Escolha **Suporte → Baixar ZIP portátil**. Feche o jogo e o launcher e substitua apenas o `Launcher.exe`. Mantenha o arquivo `portable.txt` e a pasta `portable/`. |
 | [RecompLauncher](https://github.com/elripalda/RecompLauncher#readme) | Atualize o MK8-online por lá. Aguarde o fim da verificação da versão. |
 
-**Vai atualizar da versão 0.9.3?** Quando o launcher reiniciar, escolha **Instalar → Atualizar a build**. Reserve tempo para uma compilação completa. Mantenha `imports/mk8-4.0.1/extracted` e `dlc` na pasta de dados. Guarde uma cópia dos arquivos originais e das chaves em outro local.
+**Vai atualizar da versão 0.10.0?** Quando o launcher reiniciar, escolha **Instalar → Atualizar a build**. Reserve tempo para uma compilação completa. Mantenha `imports/mk8-4.0.1/extracted` e `dlc` na pasta de dados. Guarde uma cópia dos arquivos originais e das chaves em outro local.
 
 Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicatas após uma atualização bem-sucedida. Com links físicos, essas pastas podem parecer maiores que o espaço que ocupam no disco.
 
@@ -90,12 +90,15 @@ Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicata
 | Adicionar [pistas e arenas extras](docs/pt-BR/GUIDE.md#pistas-e-arenas-extras) para jogar offline | Jogar → Conteúdo adicional → Mods RomFS → Usar como → Pistas extras |
 | Alterar o [Discord Rich Presence](docs/pt-BR/GUIDE.md#discord-rich-presence) (ativo por padrão) | Configurações → Configurações do launcher |
 
-<details>
-<summary><strong>O que mudou na 0.10.0?</strong></summary>
+**Versão em desenvolvimento.** Após atualizar a compilação do jogo, procure **Taça modificada** na página de pistas extras. No VS, você pode jogar qualquer pista disponível de uma copa incompleta. As interrogações azuis indicam pistas indisponíveis. O Grand Prix exige as quatro pistas.
 
-- **Iniciar jogo** não exige mais login para jogar localmente. Você pode escolher **Jogar on-line** ou buscar fantasmas online no Contra o Relógio.
-- Pistas e arenas de Batalha de mods RomFS compatíveis podem aparecer em páginas extras junto às originais. Use **L/R** para mudar de página. Cada seleção usa um save separado. Desative os pacotes de pistas extras antes de entrar em uma sala ou jogar online.
-- No Windows, o jogo pode ser preparado em pastas de dados com caminhos mais longos. O replay dos resultados do Grand Prix agora carrega a pista correta do CTGP.
+<details>
+<summary><strong>O que mudou na 0.10.1?</strong></summary>
+
+- Para downloads acima de 10 MB, o launcher compara os servidores do GameBanana. A barra de progresso mostra o servidor escolhido e a velocidade.
+- **Taça modificada** identifica as copas personalizadas com pistas disponíveis. Interrogações azuis indicam as pistas ausentes. No VS, você pode escolher cada pista. O Grand Prix exige quatro pistas.
+- O modo **Pistas extras** agora carrega objetos de cenário da pasta de cada pista e localiza arquivos de áudio que faltavam em algumas delas.
+- A seleção de texto fica restrita aos campos editáveis e o launcher desativa as sugestões do histórico de formulários no Windows.
 
 </details>
 
@@ -119,8 +122,8 @@ A [GPL-3.0-or-later](LICENSE) cobre o código do projeto. Os colaboradores mant�
 
 O projeto é independente, sem afiliação nem endosso da Nintendo ou da Valve. A licença não concede direitos sobre o código, os recursos ou as marcas da Nintendo. Mario Kart e outros nomes pertencem aos respectivos titulares.
 
-[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.10.0
-[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-setup.exe
-[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-windows-x64-portable.zip
-[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-linux-x86_64.AppImage
-[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.0/MK8-online-0.10.0-linux-x86_64.tar.gz
+[release]: https://github.com/Vnnc1/MK8-online/releases/tag/v0.10.1
+[setup]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.1/MK8-online-0.10.1-setup.exe
+[portable]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.1/MK8-online-0.10.1-windows-x64-portable.zip
+[appimage]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.1/MK8-online-0.10.1-linux-x86_64.AppImage
+[tar]: https://github.com/Vnnc1/MK8-online/releases/download/v0.10.1/MK8-online-0.10.1-linux-x86_64.tar.gz

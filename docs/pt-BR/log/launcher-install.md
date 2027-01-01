@@ -1,5 +1,27 @@
 # Registro técnico — Launcher, instalação e ferramentas
 
+## Testes dos pacotes da 0.10.1 — 31/12/2026
+
+O ensaio usou os arquivos publicados da 0.10.0 e os pacotes locais da 0.10.1 em perfis isolados. Os quatro pacotes passaram na verificação de SHA-256. O ZIP do Windows continha o mesmo launcher do instalador. O conteúdo dos pacotes de Windows e Linux passou nas verificações de fontes, licenças, importador e exclusão de arquivos privados.
+
+- No Windows, o instalador concluiu uma instalação nova, uma atualização e uma reinstalação silenciosa. O launcher manteve o idioma após reiniciar. A desinstalação de teste preservou a pasta de dados. O ZIP portátil iniciou com o runtime incluído e a chave de compilação esperada.
+- No Ubuntu, o AppImage e o tar.gz iniciaram e executaram o importador. Os atualizadores do ZIP portátil do Windows e dos dois pacotes do Linux instalaram a 0.10.1. Em um teste separado de cada formato, uma falha de inicialização simulada levou à restauração da 0.10.0. Os dois caminhos preservaram o save de teste, o idioma espanhol e o DLC desativado.
+- Um jogador confirmou a seleção automática de servidor do GameBanana e a exibição da velocidade na prévia do Windows. O teste offline no navegador também cobriu o download de um arquivo e o envio dele ao instalador de mods.
+
+No Windows, o launcher 0.10.1 identificou a build 0.10.0 como desatualizada. A opção **Atualizar a build** reaproveitou os arquivos extraídos da 4.0.1 e 467 das 483 unidades compiladas e gerou uma nova biblioteca do jogo. Tanto a instalação atualizada quanto a nova chegaram à tela de título. Em cada instalação, concluímos uma corrida VS de três voltas em uma pista personalizada na segunda vaga de uma taça incompleta. A atualização usou o ZIP com o patch de código, que permaneceu desativado. A instalação nova usou o ZIP sem o patch. Com o som desativado, os logs confirmaram a leitura dos arquivos de música da corrida e da última volta e do aviso de volta final.
+
+No Ubuntu, o launcher do tar.gz recompilou o jogo da instalação 0.10.0 e reaproveitou 467 das 483 unidades compiladas. A instalação nova e a atualizada chegaram à tela de título e produziram bibliotecas idênticas do código recompilado do jogo 4.0.1. A atualização preservou o save de teste, o perfil do Mii e a configuração da DLC. A soma de verificação do save continuou válida após abrir o jogo.
+
+O teste das copas no Ubuntu usou dados de pistas originais em vagas extras para verificar os menus e a ordem das corridas. Com duas pistas, o VS mostrou dois pontos de interrogação azuis, recusou uma copa vazia e uma vaga sem pista com as respectivas mensagens e carregou a segunda pista disponível. O Grand Prix recusou a mesma copa de duas pistas.
+
+Com quatro pistas, o Grand Prix de 200 cc carregou de `TK000` a `TK003` na ordem, exibiu a classificação e voltou à seleção de cilindrada.
+
+## Seleção de texto e sugestões salvas — 31/12/2026
+
+Na 0.10.0, abrir uma janela modal no WebView2 voltava a permitir a seleção de texto. O GameBanana também permitia selecionar o caminho do download. A folha de estilo compartilhada agora limita a seleção aos campos editáveis. No Windows, o launcher desativa o preenchimento automático geral no próprio perfil do WebView2. Os formulários do launcher e do instalador também usam `autocomplete="off"`, inclusive nos campos que herdam a opção do formulário. As configurações salvas pelo próprio launcher continuam disponíveis.
+
+Antes da correção, arrastar o mouse sobre o título do GameBanana selecionava o texto. O teste no Edge em `tests/launcher-gamepad.cjs` verifica o título, o caminho do download, a seleção na busca e os atributos dos formulários. No WebView2 do Windows, a seleção nos campos de texto funcionou com mouse e teclado. A opção do navegador ficou desligada tanto em um perfil de teste novo quanto em um usado pela 0.10.0.
+
 ## Atualização da 0.9.3 para a 0.10.0
 
 As páginas de pistas extras mudam o jogo traduzido. A atualização exige uma compilação completa a partir dos arquivos já extraídos. Atualizar apenas o runtime não acrescenta os pontos de integração que faltam à biblioteca guest da 0.9.3.
@@ -184,6 +206,10 @@ O teste final em LAN usou dois jogadores locais no Windows como convidado e um n
 No CachyOS com GCC 16, a build parava na última etapa: o `ld.lld` acusava "unknown file type" em `libgcc_s.so` e `libgcc.a` de `/usr/lib64/gcc/x86_64-pc-linux-gnu/16`. As 483 unidades nativas tinham compilado. O `toolchain/host.py` continua ligando o runtime e a biblioteca do jogo com o `ld.lld`. Só quando esse link falha com "unknown file type" e o `ld.bfd` está instalado é que ele tenta mais uma vez com `-fuse-ld=bfd`. O GNU ld vem com o binutils usado para compilar esse GCC. Outros erros de link, e sistemas em que o `ld.lld` funciona, mantêm o comportamento anterior. Se os dois linkers falharem, a mensagem e o `host-link.log` trazem as duas saídas. O `tests/test_host_link_fallback.py` cobre os cinco casos. Não havia máquina com CachyOS para confirmar; a próxima build de quem relatou vai confirmar.
 
 ## Navegação e downloads do GameBanana — 2026-12-20
+
+2026-12-31 — Em novos downloads acima de 10 MB, o launcher solicita em paralelo os primeiros 256 KiB de cada servidor distinto. Em até três segundos, ordena as respostas parciais válidas pela velocidade de transferência. Os servidores sem medição ficam como alternativas. Se houver outra opção mais rápida, uma lentidão prolongada também pode acionar a retomada. A barra de progresso exclui as amostras e mede a velocidade de cada servidor separadamente. Arquivos já baixados seguem direto para a verificação.
+
+2026-12-31 — No Windows com a versão 0.10.0, a página de uma pista personalizada abriu no GameBanana, mas o servidor de arquivos escolhido levou 36 segundos para responder a uma requisição `HEAD` e depois retornou HTTP 504 no `GET`. O launcher agora inicia a transferência assim que valida o endereço do servidor numerado. Em caso de falha de rede, pode retomar o download em até dois outros servidores do GameBanana. A verificação de tamanho e soma abrange o arquivo inteiro. Os testes simularam uma resposta parcial, falha no segundo servidor, cancelamento, dados incorretos e falha nos três servidores.
 
 O painel de mods RomFS abre sob demanda os catálogos públicos de mods e sons do MK8 Deluxe. A API v11 fornece as categorias, inclusive por piloto. A categoria Courses tem grupos, mas não há IDs por pista. O seletor de pistas pesquisa nos títulos das publicações com os nomes compartilhados com o Discord e o Infinity.
 

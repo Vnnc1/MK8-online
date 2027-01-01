@@ -62,6 +62,22 @@ async function test() {
       return route.fulfill({json:{ok:true, data}});
     });
     await page.evaluate(() => document.querySelector('#browse-gamebanana').click());
+    // Modal dialogs reset the page's selection rules. Only text fields should select.
+    const heading = await page.locator('#gb-heading').boundingBox();
+    await page.mouse.move(heading.x + 2, heading.y + heading.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(heading.x + heading.width - 2, heading.y + heading.height / 2, {steps: 5});
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => getSelection().toString()), '');
+    assert.equal(await page.locator('#gb-path').evaluate(el => getComputedStyle(el).userSelect), 'none');
+    const term = page.locator('#gb-term');
+    await term.fill('Paint');
+    await term.press('Control+a');
+    assert.deepEqual(await term.evaluate(el => [el.selectionStart, el.selectionEnd]), [0, 5]);
+    assert.deepEqual(await page.locator('input, textarea').evaluateAll(fields => fields
+      .filter(el => ['text', 'search', 'textarea', 'number'].includes(el.type)
+        && el.autocomplete !== 'off' && el.form?.autocomplete !== 'off')
+      .map(el => el.id || el.dataset.key)), []);
     await page.click('.gb-tile');
     await press(13);
     await press(1);

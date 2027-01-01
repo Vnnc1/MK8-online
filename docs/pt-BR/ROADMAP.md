@@ -4,7 +4,9 @@
 
 Para saber o que já funciona e o que fazer em caso de falha, veja as [pendências conhecidas](STATUS.md#pendências). Este roteiro reúne testes que ainda faltam e investigações em andamento. [Como ajudar](#como-ajudar)
 
-## Versão 0.10.0
+## Versão 0.10.1
+
+Os [testes dos pacotes](log/launcher-install.md) cobriram instalações novas e atualizações a partir da 0.10.0. Um jogador concluiu um Grand Prix personalizado no Windows. No Ubuntu, os [testes das copas personalizadas](log/ctgp-dlc.md#pistas-e-arenas-extras) passaram com pistas originais em vagas extras. Falta testar no Linux corridas em pistas personalizadas com objetos de cenário próprios e arquivos de áudio adicionais.
 
 - **Acompanhamento da versão.** Rodar o jogo em um PC com driver da Intel anterior ao 31.0.101.2145 (#340, #426, #503) e prepará-lo em um dos que fechavam a tradução com 0xC0000409 (#424, #509). Importar uma cópia real de cartucho convertida em NSP (#279, #506).
 - **Correções anteriores.** Verificar as falhas gráficas no Intel N97 (#491) e o espaço recuperado após uma atualização do runtime (#484). Testar o atalho de jogo não Steam no Modo Jogo do SteamOS (#469) e comparar a velocidade com dois jogadores em 1× e 3× após os [testes de início da corrida](log/graphics.md#resolução-interna-com-dois-jogadores-441).

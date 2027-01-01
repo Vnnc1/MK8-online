@@ -1,6 +1,6 @@
 # Estado do projeto
 
-[English](../en/STATUS.md) · **Português (Brasil)** · 30/12/2026 · [Notas da versão 0.10.0](../releases/0.10.0.md)
+[English](../en/STATUS.md) · **Português (Brasil)** · 31/12/2026 · [Notas da versão 0.10.1](../releases/0.10.1.md)
 
 ## Pendências
 
@@ -11,23 +11,23 @@
 
 Se o problema persistir, [gere e revise um relatório](GUIDE.md#relatar-um-problema). Inclua os passos para repetir a falha. Para problemas de instalação, consulte a [solução de problemas](GUIDE.md#solução-de-problemas).
 
-## Teste público 0.10.0
+## Teste público 0.10.1
 
 **Iniciar jogo** abre uma partida local, a menos que você já tenha entrado em uma sala. Escolha **Jogar on-line** ou os fantasmas online do Contra-relógio para se conectar sem reiniciar. Na aba **Online**, gerencie as contas e escolha o serviço padrão. [Como se conectar](GUIDE.md#conexão-durante-o-jogo) · [Detalhes dos testes](log/steam-multiplayer.md#conexão-a-partir-do-jogo)
 
-Windows e Ubuntu concluíram juntos as três voltas de uma corrida em LAN. No Windows, um jogador concluiu uma corrida no modo Mundial em cada serviço público e voltou ao modo local após as duas. Depois de correr no Infinity, iniciou uma corrida local e chegou ao menu online do Rustendo sem reiniciar o jogo. [Resultados dos testes](log/steam-multiplayer.md#verificação)
+Na versão 0.10.0, Windows e Ubuntu concluíram juntos as três voltas de uma corrida em LAN. No Windows, um jogador concluiu uma corrida no modo Mundial em cada serviço público e voltou ao modo local após as duas. Depois de correr no Infinity, iniciou uma corrida local e chegou ao menu online do Rustendo sem reiniciar o jogo. [Resultados dos testes](log/steam-multiplayer.md#verificação)
 
-## Atualização da versão 0.9.3
+## Atualização da versão 0.10.0
 
-Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** após atualizar o launcher. As novas páginas de pistas exigem uma compilação completa. O launcher pode reaproveitar os arquivos extraídos do jogo. [Faça um backup](GUIDE.md#faça-um-backup)
+Mantenha a pasta de dados e escolha **Instalar → Atualizar a build** após atualizar o launcher. As correções das copas personalizadas exigem recompilar o jogo inteiro. O launcher pode reaproveitar os arquivos extraídos do jogo. [Faça um backup](GUIDE.md#faça-um-backup)
 
-O fluxo de lançamento abre a edição portátil do Windows e inicia o launcher pelos dois pacotes do Linux antes de publicá-los. As [verificações dos pacotes](log/launcher-install.md) da 0.9.2 também cobriram a janela de instalação e as atualizações.
+Os [testes dos pacotes da 0.10.1](log/launcher-install.md) cobriram o instalador e o ZIP portátil do Windows, o AppImage e o tar.gz do Linux. As quatro atualizações a partir da 0.10.0 preservaram um save de teste. Os atualizadores da edição portátil e do Linux também restauraram a 0.10.0 após uma falha de inicialização simulada.
 
 Os relatos mais úteis são os de PCs com um driver da Intel anterior ao 31.0.101.2145, os daqueles em que a preparação parou com 0xC0000409 e os do launcher com um controle físico.
 
 ## Qualificação
 
-Os resultados incluem versões anteriores. A verificação de todas as pistas não foi repetida na 0.10.0.
+Os resultados incluem versões anteriores. A verificação de todas as pistas não foi repetida na 0.10.1.
 
 - **Corridas.** A Taça Cogumelo foi concluída e o progresso persistiu após reiniciar. As 160 pistas abriram no Contrarrelógio (48 do jogo base, 48 do DLC e 64 do CTGP). Abrir uma pista só confirma o carregamento.
 - **DLC.** A [importação ou reinstalação verificada](log/ctgp-dlc.md) ativa o Booster Course Pass. A atualização mantém a [opção anterior](GUIDE.md#dlc-booster-course-pass).
@@ -39,6 +39,8 @@ Os resultados incluem versões anteriores. A verificação de todas as pistas n�
 Os indicadores `gameplay_verified` e `multiplayer_verified` continuam em `false`. A validação completa exige menu, corrida inteira, reinício com o save, imagem, áudio, controle e velocidade do relógio no mesmo teste. O multijogador exige uma verificação separada em duas máquinas. Veja o [roteiro de testes](ROADMAP.md).
 
 ## Última validação local
+
+**0.10.1.** Na prévia do Windows, um jogador concluiu um Grand Prix de quatro pistas personalizadas e confirmou a exibição do servidor e da velocidade no GameBanana. No Windows, o [launcher](log/launcher-install.md) limitou a seleção de texto aos campos editáveis e desativou as sugestões do histórico de formulários do WebView2. Em [Pistas extras](log/ctgp-dlc.md#pistas-e-arenas-extras), o VS agora bloqueia as vagas sem pista. As copas de RomFS com pistas mostram o título localizado **Taça modificada**. As vazias ficam sem título. O Grand Prix exige copas completas. No Windows, concluímos corridas de três voltas no VS com arquivos de áudio adicionais e objetos de cenário tanto na pasta compartilhada quanto na pasta da pista. No Ubuntu, um Grand Prix de 200 cc com pistas originais em quatro vagas extras voltou ao menu após a classificação.
 
 O [importador do CTGP Deluxe](log/ctgp-dlc.md#inicialização-offline-na-0100) aceita apenas a versão 1.1.1 em novas importações e substituições. No Windows, as 64 pistas conferiram com o pacote já instalado. As importações recusadas preservaram o pacote, a opção de ativação e o save de teste.
 

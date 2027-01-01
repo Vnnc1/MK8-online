@@ -726,7 +726,7 @@ def cup_select_add_icons(menu_sarc, icons, first_cup=25, places=24, skipped=None
     size, at = slot[4], slot[6]
     added, frames = [], []
     for k, path in enumerate(icons):
-        if path in textures:
+        if path in textures or path in frames:
             frames.append(path)
             continue
         frames.append(f'ym_CupIconCT{k:02d}^h')
@@ -1121,38 +1121,48 @@ def messages_added(target, ctgp_sarc, fallback):
     return sarc_write(parsed, {'Common.msbt': msbt_add(common, values)})
 
 
+def music_directory(bank, *, compact=False):
+    """Compact course banks may omit the original prefetch data after the metadata."""
+    if len(bank) < 16 or bank[:4] != b'BARS' or bank[8:12] != b'\xff\xfe\x01\x01':
+        raise PackError('Banco de música BARS inválido')
+    size, count = struct.unpack_from('<I4xI', bank, 4)
+    end = 16 + count * 12
+    if end > len(bank) or size < len(bank) or (not compact and size != len(bank)):
+        raise PackError('Banco de música BARS truncado')
+    return range(16 + count * 4, end, 8)
+
+
+def music_name(bank, end, meta):
+    if not end <= meta <= len(bank) - 28 or bank[meta:meta + 4] != b'AMTA':
+        raise PackError('Metadados de música AMTA inválidos')
+    length = struct.unpack_from('<I', bank, meta + 8)[0]
+    strings = meta + struct.unpack_from('<I', bank, meta + 24)[0]
+    if not meta + 28 <= strings <= meta + length - 9 or meta + length > len(bank) or bank[strings:strings + 4] != b'STRG':
+        raise PackError('Nomes de música fora do banco AMTA')
+    start = strings + 8
+    stop = bank.find(b'\0', start, min(meta + length, start + 256))
+    if stop < 0:
+        raise PackError('Nome de música inválido no banco AMTA')
+    return bytes(bank[start:stop])
+
+
 def omit_music_prefetch(romfs, files, streams):
     """Keep each stream's event metadata and let the game read its opening blocks from the stream."""
     bank_path = romfs / BGM_BANK
     if not streams or not bank_path.is_file():
         return
     bank = bytearray(bank_path.read_bytes())
-    if len(bank) < 16 or bank[:4] != b'BARS' or bank[8:12] != b'\xff\xfe\x01\x01':
-        raise PackError('Banco de música BARS inválido')
-    size, count = struct.unpack_from('<I4xI', bank, 4)
-    end = 16 + count * 12
-    if size != len(bank) or end > size:
-        raise PackError('Banco de música BARS truncado')
+    entries = music_directory(bank)
     changed = False
-    for entry in range(16 + count * 4, end, 8):
+    for entry in entries:
         meta, audio = struct.unpack_from('<II', bank, entry)
         if audio == 0xffffffff:
             continue
-        if not end <= audio <= size - 4:
+        if not entries.stop <= audio <= len(bank) - 4:
             raise PackError('Áudio fora do banco BARS')
         if bank[audio:audio + 4] != b'FSTP':
             continue
-        if not end <= meta <= size - 28 or bank[meta:meta + 4] != b'AMTA':
-            raise PackError('Metadados de música AMTA inválidos')
-        length = struct.unpack_from('<I', bank, meta + 8)[0]
-        strings = meta + struct.unpack_from('<I', bank, meta + 24)[0]
-        if not meta + 28 <= strings <= meta + length - 9 or meta + length > size or bank[strings:strings + 4] != b'STRG':
-            raise PackError('Nomes de música fora do banco AMTA')
-        start = strings + 8
-        stop = bank.find(b'\0', start, meta + length)
-        if stop < 0:
-            raise PackError('Nome de música inválido no banco AMTA')
-        if bytes(bank[start:stop]) in streams:
+        if music_name(bank, entries.stop, meta) in streams:
             struct.pack_into('<I', bank, entry + 4, 0xffffffff)
             changed = True
     if changed:

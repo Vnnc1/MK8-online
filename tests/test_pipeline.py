@@ -438,7 +438,8 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
         from native import DEFAULT_COMPILER
         hooks = ('mk8_split_race_full_speed', 'mk8_guest_lan_hold_boot', 'mk8_guest_lan_hide_boot_logo',
                  'mk8_guest_lan_start', 'mk8_infinity_friend_mii', 'mk8_cup_menu_mode',
-                 'mk8_course_picture_heap', 'mk8_arena_pages', 'mk8_arena_turn', 'mk8_course_menu_heap')
+                 'mk8_course_picture_heap', 'mk8_arena_pages', 'mk8_arena_turn', 'mk8_course_menu_heap',
+                 'mk8_cup_missing', 'mk8_locked_record')
         with tempfile.TemporaryDirectory() as folder:
             stage = Path(folder)
             if os.name == 'nt':
@@ -462,8 +463,9 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             self.assertTrue(pipeline.guest_has_direct_lan(files))
             self.assertTrue(pipeline.guest_has_infinity_friends(files))
             self.assertTrue(pipeline.guest_has_custom_tracks(files))
-            self.assertFalse(pipeline.guest_has_custom_tracks(library(hooks[:-1])))
-            self.assertFalse(pipeline.guest_has_custom_tracks(library(hooks[:-2] + hooks[-1:])))
+            for missing in ('mk8_arena_turn', 'mk8_course_menu_heap', 'mk8_cup_missing', 'mk8_locked_record'):
+                with self.subTest(missing=missing):
+                    self.assertFalse(pipeline.guest_has_custom_tracks(library(tuple(h for h in hooks if h != missing))))
             files = library(hooks[1:3])
             self.assertFalse(pipeline.guest_has_split_screen_hook(files))
             self.assertFalse(pipeline.guest_has_direct_lan(files))

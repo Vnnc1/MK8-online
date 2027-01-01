@@ -1,5 +1,27 @@
 # Technical log — Launcher, installation and tools
 
+## 0.10.1 package checks — 2026-12-31
+
+The rehearsal used the published 0.10.0 files and local 0.10.1 packages with isolated profiles. All four package checksums matched. The Windows ZIP contained the same launcher as setup. The Windows and Linux payloads passed the source, license, importer and private file checks.
+
+- Windows setup completed a fresh install, an upgrade and a silent reinstall. The launcher kept its language after restart. The test uninstaller kept the data folder. The portable ZIP started with the packaged runtime and matching build key.
+- On Ubuntu, both the AppImage and tar.gz started and ran the importer. The Windows portable updater and both Linux updaters switched to 0.10.1. A separate test for each forced a failed start and restored 0.10.0. A sample save, Spanish language and disabled DLC setting survived both paths.
+- A player verified automatic GameBanana server selection and the speed display in the Windows preview. The offline browser test also covered downloading a file and passing it to the mod installer.
+
+On Windows, the 0.10.1 launcher detected the 0.10.0 build as outdated. **Update build** reused the extracted 4.0.1 files and 467 of 483 compiled units, then linked a new game library. Both the upgraded and fresh installations reached the title screen. Each completed a three-lap VS Race on a custom track in the second slot of a partial cup. The upgrade used the ZIP containing the code patch, which stayed disabled. The fresh installation used the ZIP without it. With sound muted, the logs confirmed reads of the normal and final lap streams and the final lap cue.
+
+On Ubuntu, the tar.gz launcher rebuilt the 0.10.0 installation and reused 467 of 483 compiled units. The fresh build and the upgrade reached the title screen and produced identical 4.0.1 guest libraries. The upgrade preserved the test save, Mii profile and DLC setting. The save checksum remained valid after launch.
+
+The Ubuntu cup test used stock course data in extra slots to check the menus and race order. With two tracks, VS Race showed two blue question marks, rejected an empty cup and an empty slot with the appropriate messages, then loaded the second playable track. Grand Prix rejected the same two-track cup.
+
+With four tracks, the 200cc Grand Prix loaded `TK000` through `TK003` in order, showed the standings and returned to engine class selection.
+
+## Text selection and saved suggestions — 2026-12-31
+
+In 0.10.0, opening a modal restored text selection in WebView2. GameBanana also allowed selection of its download path. The shared stylesheet now limits selection to editable fields. Windows disables general autofill in the launcher's WebView2 profile. The launcher and setup forms also request `autocomplete="off"`, including fields that inherit it from a form. The launcher's own saved settings still load.
+
+Dragging across the GameBanana heading selected its text before the fix. The Edge regression in `tests/launcher-gamepad.cjs` checks the heading, download path, search selection and form attributes. In Windows WebView2, mouse and keyboard selection worked in text fields and the browser preference was off in both a new test profile and one used by 0.10.0.
+
 ## Upgrading from 0.9.3 to 0.10.0
 
 The extra course pages change the translated game. An upgrade needs a full build from the existing extracted files. A runtime-only update cannot add the missing hooks to a 0.9.3 guest library.
@@ -184,6 +206,10 @@ The final LAN test used two local players on the Windows guest and one on an Ubu
 On CachyOS with GCC 16, the build stopped at the last step: `ld.lld` reported `libgcc_s.so` and `libgcc.a` from `/usr/lib64/gcc/x86_64-pc-linux-gnu/16` as "unknown file type". All 483 native units had compiled. `toolchain/host.py` now links the runtime and the game library with `ld.lld` as before. Only when that link fails with "unknown file type" and `ld.bfd` is installed does it run once more with `-fuse-ld=bfd`. GNU ld comes with the binutils used to build that GCC. Other link errors, and systems where `ld.lld` works, keep the previous behaviour. If both linkers fail, the message and `host-link.log` contain both outputs. `tests/test_host_link_fallback.py` covers the five cases. There was no CachyOS machine to confirm it; the reporter's next build will.
 
 ## GameBanana browsing and downloads — 2026-12-20
+
+2026-12-31 — For new downloads over 10 MB, the launcher requests the first 256 KiB from each distinct candidate in parallel. It ranks valid range responses by transfer rate after at most three seconds. Unmeasured servers remain available as fallbacks. If a faster alternative is available, a sustained slowdown can also trigger a resume. The progress bar excludes sample traffic and measures speed separately for each server. Cached archives still go straight to verification.
+
+2026-12-31 — On Windows 0.10.0 a custom course listing opened on GameBanana, but the selected file server took 36 seconds to answer a `HEAD` request and later returned HTTP 504 on `GET`. The launcher now starts the transfer as soon as it validates the numbered cache URL. On a network failure it can resume on up to two other GameBanana caches. The final size and checksum cover the entire archive. Tests simulated a partial response, a second server failure, cancellation, bad data and exhaustion of all three servers.
 
 The RomFS mod panel opens the public MK8 Deluxe mod and sound catalogs on demand. API v11 supplies the category tree, including individual drivers. Courses has groups but no individual track IDs, so the track picker searches submission titles using the course names shared with Discord and Infinity.
 

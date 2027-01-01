@@ -167,7 +167,13 @@
             <p class="hint">Baixar não instala nem ativa o mod. Confira a compatibilidade e as instruções do autor antes de instalar.</p>
             <div id="gb-files" data-user-content></div>
             <div id="gb-progress" hidden>
-              <progress id="gb-bar" aria-label="Progresso do download"></progress>
+              <div class="gb-meter">
+                <div class="gb-stats" data-user-content>
+                  <span id="gb-server"></span>
+                  <span id="gb-speed"></span>
+                </div>
+                <progress id="gb-bar" aria-label="Progresso do download" aria-describedby="gb-server gb-speed"></progress>
+              </div>
               <button id="gb-cancel" class="ghost">Cancelar</button>
             </div>
             <p id="gb-state" class="hint" role="status"></p>
@@ -226,7 +232,7 @@
           </label>
           <label class="mod-mode" id="mod-tracks-option" hidden>
             <input type="radio" name="mode" value="tracks">
-            <span><strong>Pistas extras</strong>Use L/R para trocar de página no Grand Prix, no VS ou na Batalha offline. As pistas e arenas originais completam as vagas. O Contra o relógio mantém as pistas e os fantasmas originais.</span>
+            <span><strong>Pistas extras</strong>Use L/R para trocar de página no Grand Prix, no VS ou na Batalha offline. No VS, escolha as pistas disponíveis. O Grand Prix exige quatro pistas por copa. O Contra o relógio mantém as pistas e os fantasmas originais.</span>
           </label>
           <label class="mod-mode" id="mod-variant-option">
             <input type="radio" name="mode" value="variant">

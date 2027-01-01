@@ -26,7 +26,7 @@ O launcher usa [tiny_http_dh 0.12.4](https://crates.io/crates/tiny_http_dh/0.12.
 
 ## GameBanana
 
-Os [testes de pistas offline](log/ctgp-dlc.md#pistas-e-arenas-extras) usaram o [pacote de SitBar](https://gamebanana.com/mods/372776), [Roulette Road](https://gamebanana.com/mods/761568), de JustAnotherUser0101, [Great ? Block Ruins](https://gamebanana.com/mods/744390), de Toothy1033, e [Trick Tour Pass REBOOT – Pauline Cup](https://gamebanana.com/mods/722559), de Croco 64. Os créditos completos estão nas páginas dos mods. O projeto não distribui arquivos desses mods.
+Os [testes de pistas offline](log/ctgp-dlc.md#pistas-e-arenas-extras) usaram o [pacote de SitBar](https://gamebanana.com/mods/372776), [Roulette Road](https://gamebanana.com/mods/761568), de JustAnotherUser0101, [Great ? Block Ruins](https://gamebanana.com/mods/744390), de Toothy1033, [Trick Tour Pass REBOOT – Pauline Cup](https://gamebanana.com/mods/722559), de Croco 64, e [uma pista personalizada](https://gamebanana.com/mods/736349) publicada por Hellothere1985. Os créditos completos estão nas páginas dos mods. O projeto não distribui arquivos desses mods.
 
 Para importar RAR e 7Z, o launcher lê as entradas com a biblioteca [libarchive](https://www.libarchive.org/) do sistema (archiveint.dll no Windows ou libarchive.so.13 no Linux). O launcher não distribui essa biblioteca.
 

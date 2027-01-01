@@ -2,7 +2,7 @@
 
 [Inicio](../../README.es.md) · [English](../en/GUIDE.md) · [Português (Brasil)](../pt-BR/GUIDE.md)
 
-Esta guía cubre la [versión 0.10.0](../../README.es.md#descarga). Si actualizas desde la 0.9.3, conserva la carpeta de datos y elige **Instalar → Actualizar compilación** antes de jugar. Las nuevas páginas de pistas y arenas de Batalla requieren una compilación completa. Los manuales completos están en [inglés](../en/GUIDE.md) y [portugués](../pt-BR/GUIDE.md).
+Esta guía cubre la [versión 0.10.1](../../README.es.md#descarga). Si actualizas desde la 0.10.0, conserva la carpeta de datos y elige **Instalar → Actualizar compilación** antes de jugar. Las correcciones de las copas personalizadas requieren volver a compilar el juego completo. Los manuales completos están en [inglés](../en/GUIDE.md) y [portugués](../pt-BR/GUIDE.md).
 
 - **Empezar** — [Preparar el juego](#preparar-el-juego) · [Mii](#mii) · [Primera carrera](#primera-carrera)
 - **Jugar con amigos** — [Pantalla dividida](#pantalla-dividida) · [Infinity](#infinity) · [Rustendo](#rustendo) · [Steam o LAN](#steam-o-lan)
@@ -94,7 +94,7 @@ El juego conserva la configuración del DLC. CTGP usa una partida independiente 
 
 Cierra el juego y abre **Jugar → Contenido adicional → Mods RomFS**.
 
-1. Descarga un mod compatible con 4.0.1 desde **Explorar GameBanana** o usa un ZIP, RAR o 7Z que ya tengas.
+1. Descarga un mod compatible con 4.0.1 desde **Explorar GameBanana** o usa un ZIP, RAR o 7Z que ya tengas. Para archivos de más de 10 MB, el launcher compara los servidores de GameBanana durante un máximo de tres segundos. La barra de progreso muestra el servidor activo y la velocidad. Si la descarga se detiene, el launcher intenta reanudarla desde otro servidor.
 2. Pulsa **Instalar desde archivo**, selecciona el archivo y confirma la instalación.
 3. Para conservar el piloto o la pieza original, elige **Usar como → Variante** si está disponible. Para conservar las pistas originales, elige [Pistas adicionales](#pistas-y-arenas-adicionales). Activa el mod y abre el juego.
 4. Selecciona al piloto original o pulsa **X** sobre la pieza original. Para ver variantes, desbloquea primero el original y desactiva el modo de 5 a 8 jugadores. CTGP por sí solo desactiva las variantes. Puedes combinarlas con CTGP si usas [pistas adicionales](#pistas-y-arenas-adicionales).
@@ -107,11 +107,15 @@ Prepara o actualiza el juego con este launcher. Con los mods de RomFS compatible
 2. Busca por nombre de copa o pista. Para encontrar las arenas, escribe **Arena de batalla**. Selecciona las pistas y arenas que quieras, edita los nombres si lo deseas, pulsa **Guardar** y activa el paquete.
 3. Inicia el juego sin conexión. En VS y Batalla, elige las pistas o arenas manualmente. Pulsa **L/R** para cambiar de página en la selección de copas (Grand Prix y carreras VS) o de arenas (Batalla).
 
-Las pistas y arenas originales completan los huecos. Activa el Pase de pistas extras para las pistas basadas en contenido descargable. Contrarreloj conserva las pistas y los fantasmas originales. Desactiva los paquetes antes de entrar en una sala o jugar en línea.
+Cada copa de RomFS con al menos una pista se llama **Copa modificada**. Si el paquete no tiene un emblema propio, el juego usa el trofeo de Grand Prix. Las copas vacías no tienen título.
+
+En VS, puedes jugar cualquier pista instalada de una copa incompleta. Las interrogaciones azules indican pistas no disponibles. Grand Prix requiere cuatro pistas por copa. En Batalla, los huecos siguen usando las arenas originales. Activa el Pase de pistas extras para las pistas basadas en contenido descargable. Contrarreloj conserva las pistas y los fantasmas originales. Desactiva los paquetes antes de entrar en una sala o jugar en línea.
 
 Cada conjunto de pistas empieza con una copia de la partida normal. Cambiar la selección o el orden de los paquetes puede cambiar la partida activa. Para recuperar tu progreso habitual, desactiva los paquetes y CTGP. Conserva las carpetas `save-tracks-…` en **Abrir partidas activas** si piensas volver al mismo conjunto.
 
-Caben 48 copas adicionales y ocho páginas de arenas. Si combinas paquetes con CTGP, impórtalo en copas nuevas. CTGP ocupa 16 copas. Este modo omite cambios globales en los menús y trofeos. Si una pista depende de parches de código o de otra versión del juego y falla al cargar, desmárcala y reinicia el juego.
+Caben 48 copas adicionales y ocho páginas de arenas. Si combinas paquetes con CTGP, impórtalo en copas nuevas. CTGP ocupa 16 copas. Si falta un objeto o archivo de audio, reinstala el paquete completo. Conserva las carpetas `Data` y `Audio`. Los objetos pueden estar en `MapObj` o `Course/<espacio>/MapObj`.
+
+Este modo omite cambios globales en los menús y trofeos. Si una pista depende de parches de código o de otra versión del juego y falla al cargar, desmárcala y reinicia el juego.
 
 Si otro mod reemplaza el menú de pistas o la tabla de objetos, el launcher indica el mod y el archivo. Desactiva ese reemplazo y vuelve a intentarlo. Con pistas adicionales activas, los cambios en **F1 → Mods** requieren cerrar el juego y volver a abrirlo desde el launcher.
 

@@ -1,4 +1,5 @@
 """Course discovery and add-on routing. All fixtures are synthetic."""
+import hashlib
 import json
 from pathlib import Path
 import struct
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'toolchain'), str(ROOT / 'tests')]
-from test_ctgp_pack import bntx, msbt, sarc
+from test_ctgp_pack import bntx, msbt, sarc, unnamed_sarc
 from test_settings_layout import page_layout
 import camera_layout
 import course_objects
@@ -40,6 +41,18 @@ def map_data(*objects):
     return (struct.pack('<4s4I', b'YB\1\0', 20, 20 + len(keys), 0, root) + keys + values
             + struct.pack('<4I', 0x1c1, 0xc0000000, root + 12, 0xc0 | len(objects) << 8)
             + types + b''.join(struct.pack('<I', i) for i in range(len(objects))))
+
+
+def course_bank(*names):
+    # Stream-only BARS files keep the original bank size and prefetch offsets.
+    end = 16 + len(names) * 12
+    directory = bytearray(b'BARS' + struct.pack('<IHHI', 4096, 0xfeff, 0x0101, len(names)) + bytes(4 * len(names)))
+    metadata = bytearray()
+    for name in names:
+        directory.extend(struct.pack('<II', end + len(metadata), 2048))
+        strings = b'STRG' + struct.pack('<I', len(name) + 1) + name + b'\0'
+        metadata.extend(b'AMTA\xff\xfe\x00\x04' + struct.pack('<IIIII', 28 + len(strings), 0, 0, 0, 28) + strings)
+    return directory + metadata
 
 
 def object_map(name, obj_id, summary=None):
@@ -125,6 +138,44 @@ class TrackTests(unittest.TestCase):
         self.assertEqual([r['objects'] for r in rows], [['Ocean'], ['Cloud']])
         self.assertEqual([r['name'] for r in rows], ['New', self.labels['1402']])
         self.assertEqual([r['cup'] for r in rows], ['Cup A', 'Cup A'])
+
+    def test_course_specific_objects_use_the_shared_asset_route_with_local_precedence(self):
+        self.cup()
+        course = self.source / 'Course/Gu_FirstCircuit'
+        write(course / 'course_muunt.byaml', map_data('Cloud'))
+        write(self.source / 'Course/Gu_WaterPark/course_muunt.byaml', map_data('Cloud'))
+        common = write(self.source / 'MapObj/Cloud/Sky.bfres', b'shared')
+        collision = write(self.source / 'MapObj/Cloud/Sky.kcl', b'collision')
+        local = write(course / 'MapObj/Cloud/Sky.bfres', b'local')
+        sound = write(course / 'MapObj/Cloud/Sky.bars', b'sound')
+        write(course / 'MapObj/Other/Z.bfres', b'unused')
+        write(course / 'MapObj/Cloud/other.txt', b'unrelated')
+        packs = [(self.source, 'One', {})]
+        cups, _ = tracks.assemble(packs, self.rom, 'en', False)
+        files, _ = self.plan(cups)
+        self.assertEqual({k: v for k, v in files.items() if 'MapObj/' in k}, {
+            'CourseAssets/TK000/MapObj/Cloud/Sky.bfres': local,
+            'CourseAssets/TK000/MapObj/Cloud/Sky.kcl': collision,
+            'CourseAssets/TK000/MapObj/Cloud/Sky.bars': sound,
+            'CourseAssets/TK001/MapObj/Cloud/Sky.bfres': common,
+            'CourseAssets/TK001/MapObj/Cloud/Sky.kcl': collision,
+        })
+        write(course / 'Other/Unexpected.bfres', b'invalid')
+        with self.assertRaisesRegex(ValueError, 'Invalid file in course'):
+            self.plan(cups)
+
+    def test_course_specific_objects_can_supply_a_new_model(self):
+        self.cup()
+        write(self.rom / 'Data/objflow.byaml', flow_data((1003, 'Base')))
+        write(self.source / 'Data/objflow.byaml', flow_data((140, 'Ramp')))
+        course = self.source / 'Course/Gu_FirstCircuit'
+        write(course / 'course_muunt.byaml', object_map('Ramp', 140))
+        model = write(course / 'MapObj/Ramp/Ramp.bfres', b'local')
+        self.assertEqual(self.discover()[0]['objects'], ['Ramp'])
+        cups, _ = tracks.assemble([(self.source, 'One', {})], self.rom, 'en', False)
+        files, _ = self.plan(cups)
+        self.assertEqual(files['MapObj/Ramp/Ramp.bfres'], model)
+        self.assertFalse(any(k.startswith('Course/') and '/MapObj/' in k for k in files))
 
     def test_malformed_optional_names_and_invalid_maps(self):
         path = write(self.source / 'Course/Gu_FirstCircuit/course_muunt.byaml', map_data('Object'))
@@ -236,13 +287,37 @@ class TrackTests(unittest.TestCase):
                 for resource in ('course_model.szs', 'course_kcl.szs', 'Course.bars', f'Course_{folder}.bars'):
                     write(base / resource, b'original')
                 write(base / 'course_muunt.byaml', map_data('Cloud'))
-            entries.append(tracks.Track(self.source, k, 'New ' + str(slot.position), 'Extra Cup'))
+            entries.append(tracks.Track(self.source, k, 'New ' + str(slot.position)))
         return entries
 
     def plan(self, cups):
         files, extra, icons = tracks.plan(self.rom, cups)
         self.assertEqual(len(icons), len(cups))
         return files, extra
+
+    def test_course_bank_resolves_only_its_own_extra_streams(self):
+        cup = self.cup()
+        stream = Path('Audio/Resource/Stream')
+        write(self.rom / stream / 'BGM_MENU.bfstm', b'stock')
+        write(self.source / stream / 'BGM_MENU.bfstm', b'global replacement')
+        write(self.source / stream / 'BGM_OTHER.bfstm', b'unrelated')
+        intro = write(self.source / stream / 'BGM_INTRO.bfstm', b'intro')
+        primary = write(self.source / stream / 'pBGM_WU_FIRST_CIRCUIT_N.bfstm', b'normal')
+        data = course_bank(b'BGM_INTRO', b'BGM_MENU', b'BGM_INTRO', b'pBGM_WU_FIRST_CIRCUIT_N')
+        bank = write(self.source / 'Course/Gu_FirstCircuit/BGM.bars', data)
+        files, _ = self.plan([cup])
+        self.assertEqual({k: v for k, v in files.items() if k.endswith('.bfstm')}, {
+            'CourseAssets/TK000/Audio/Resource/Stream/BGM_INTRO.bfstm': intro,
+            'Audio/Resource/Stream/TK000_N.bfstm': primary,
+        })
+        self.assertEqual(files['Course/TK000/BGM.bars'].read_bytes(), data)
+        intro.unlink()
+        with self.assertRaisesRegex(ValueError, 'BGM_INTRO'):
+            self.plan([cup])
+        for bad in (data[:-10], b'BARS', course_bank(b'BGM_bad/../BGM_MENU')):
+            bank.write_bytes(bad)
+            with self.assertRaises(ValueError):
+                self.plan([cup])
 
     def test_original_and_extra_coexist_and_unrelated_assets_stay_out(self):
         cup = self.cup(4)
@@ -264,7 +339,7 @@ class TrackTests(unittest.TestCase):
             self.assertFalse((tree / key).exists())
         display = tracks.embedded.messages(tree / 'UI/USen/message.sarc')
         self.assertEqual([display(j) for j in [1441, 30000, 31000, 31100]],
-                         [self.labels['1441'], 'Extra Cup', 'New 0', 'New 0'])
+                         [self.labels['1441'], 'Modded Cup', 'New 0', 'New 0'])
         with self.assertRaises(FileExistsError):
             tracks.stage(output, files, extra)
         self.assertEqual(original.read_bytes(), b'original')
@@ -317,6 +392,7 @@ class TrackTests(unittest.TestCase):
             self.plan([cup])
 
     def test_multiple_singles_with_shared_donor_keep_separate_cups_and_stock_fillers(self):
+        self.cup()
         packs = []
         for name, key in [('One', 'Gu_FirstCircuit'), ('Two', 'Gu_FirstCircuit'), ('Three', 'Gu_WaterPark')]:
             source = self.mods / name / 'romfs'
@@ -328,6 +404,19 @@ class TrackTests(unittest.TestCase):
         for group in cups:
             self.assertEqual(len({r.key for r in group}), 4)
             self.assertTrue(all(not r.slot.dlc for r in group))
+        for lang in tracks.ct.LANGUAGES:
+            write(self.rom / f'UI/{lang}/message.sarc', sarc({'Common.msbt': msbt(self.labels)}))
+        files, _ = self.plan(cups)
+        for lang in tracks.ct.LANGUAGES:
+            common, = tracks.ct.sarc_read(files[f'UI/{lang}/message.sarc'])['files']
+            labels, texts = tracks.ct.msbt_read(common[3])
+            title, second, cup, track, empty = [texts[labels[n]] for n in ('30000', '30001', '30500', '30501', '30502')]
+            self.assertEqual(title, second)
+            self.assertTrue(title.strip('\0') and '+' not in title)
+            self.assertEqual(empty, '\0')
+            period = '。\0' if lang.endswith(('ja', 'zh')) else '.\0'
+            self.assertTrue(cup.endswith(period) and track.endswith(period))
+            self.assertEqual(texts[labels['1301']], self.labels['1301'] + '\0')
 
     def test_arena_only_adds_pages_without_changing_any_race_cup(self):
         self.cup(24)
@@ -407,6 +496,31 @@ class TrackTests(unittest.TestCase):
                                 for lang in ('en', 'es')]
         self.assertEqual(english['identity'], spanish['identity'])
         self.assertEqual(english['cups_extra'], spanish['cups_extra'])
+        ui = self.local / 'derived/tracks/current/romfs/UI'
+        en = tracks.embedded.messages(ui / 'USen/message.sarc')
+        es = tracks.embedded.messages(ui / 'USes/message.sarc')
+        self.assertEqual([en(i) for i in (30000, 30500, 30501)],
+                         ['Modded Cup', 'This cup is unavailable.', 'This track is unavailable.'])
+        self.assertEqual([es(i) for i in (30000, 30500, 30501)],
+                         ['Copa modificada', 'Esta copa no está disponible.', 'Este circuito no está disponible.'])
+
+    def test_cjk_notice_has_its_own_hidden_pane_and_keeps_the_stock_font(self):
+        fonts = struct.pack('<4sIII12s', b'fnl1', 28, 1, 4, b'NX_std.fcpx')
+        stock = bytearray(pane(b'txt1', 'T_Text_00')) + bytes(312)
+        struct.pack_into('<I', stock, 4, len(stock))
+        original = camera_layout._layout(page_layout(), [fonts, stock])
+        menu = sarc({'mn_Page_Dialog_Catalog.szs': tracks.ct.yaz0_store(unnamed_sarc([original]))})
+        with self.assertRaisesRegex(ValueError, 'cup dialog'):
+            tracks.notice_font(menu)
+        with patch.object(tracks, 'NOTICE_LAYOUT_SHA', hashlib.sha256(original).hexdigest()):
+            archive = tracks.ct.sarc_read(tracks.notice_font(menu))['files'][0][3]
+        layout = tracks.ct.sarc_read(tracks.ct.yaz0_decode(archive))['files'][0][3]
+        table, normal, notice = [p for _, p in sections(layout)]
+        self.assertEqual(normal, stock)
+        for i, face in enumerate((b'NX_std.fcpx', b'turbo_messageFontOutline_50.bffnt')):
+            offset, = struct.unpack_from('<I', table, 12 + 4 * i)
+            self.assertEqual(table[12 + offset:].split(b'\0')[0], face)
+        self.assertEqual((notice[12:21], notice[8] & 1, notice[90]), (b'T_Mods_00', 0, 1))
 
     def test_oversized_manifest_never_replaces_working_cache(self):
         self.cup()
@@ -508,6 +622,7 @@ class TrackTests(unittest.TestCase):
         show = tracks.embedded.messages(write(self.local / 'result.sarc', out['UI/USen/message.sarc']))
         self.assertEqual([show(n) for n in (30000, 31000, 31100, 31064, 31291, 31391)],
                          ['CTGP', 'CT1', 'CT1 intro', 'New 0', 'New 3', 'New 3'])
+        self.assertEqual((show(30016), show(30047)), ('Modded Cup', 'Modded Cup'))
         with self.assertRaisesRegex(ValueError, '32'):
             tracks.plan(self.rom, cups + [cups[0]], pack)
         manifest['layout'] = 'base'
@@ -530,6 +645,40 @@ class TrackTests(unittest.TestCase):
         self.assertNotIn('Course/TK000/cup.bntx', files)
         icon.write_bytes(bntx({'cup': (0x801, 210, 210, 4, bytes(90000))}))
         self.assertNotIn('CourseAssets/TK000/cup.bntx', self.plan([cup])[0])
+
+    def test_shared_crest_is_cached_for_the_menu_and_intros(self):
+        self.cup()
+        for name in ('One', 'Two'):
+            write(self.mods / name / 'romfs/Course/Gu_FirstCircuit/course_model.szs', b'custom')
+        disc = (0x701, 200, 200, 4, bytes(114688))
+        template = bntx({'cup': (0x701, 210, 210, 4, bytes(114688))})
+        write(self.rom / tracks.CUP_TEMPLATE, template)
+        write(self.mods / 'One/romfs' / tracks.CUP_TEMPLATE, template)  # A repack with unchanged stock art.
+        modes = bntx({'ym_ModeIconGp_00^l': (0xb06, 186, 240, 4, b'\xff\0\0\xff' * 49152)})
+        buttons = bntx({'ym_CupIconBack^h': disc, 'ym_CupIconMushroom^h': disc})
+        menu = write(self.rom / tracks.MENU, sarc({
+            'mn_ModeSlct_00.szs': tracks.ct.yaz0_store(unnamed_sarc([modes])),
+            'mn_L_CupSlctBtn_00.szs': tracks.ct.yaz0_store(unnamed_sarc([buttons, b'FLAN FLTP P_CupIcon_00'])),
+        }))
+        args = self.local, self.rom, menu, 'en', False, {n: {'tracks': {}} for n in ('One', 'Two')}
+        with patch.object(tracks.ct, 'cup_select_add_icons', return_value=b'combined') as add:
+            first = tracks.prepare(*args)
+            self.assertEqual(tracks.prepare(*args), first)
+            add.assert_called_once()
+            icon, reuse = add.call_args.args[1]
+            self.assertEqual(reuse, 'ym_CupIconCT00^h')
+            self.assertEqual(icon[:2], b'\0\0')
+            mid = tracks.ct._gob(100, 100, 400, 2, 16)
+            self.assertEqual(icon[mid:mid + 2], b'\x1f\0')
+            overlay = self.local / 'derived/tracks/current/romfs/CourseAssets'
+            intro = overlay / 'TK004/cup.bntx'
+            expected = (overlay / 'TK000/cup.bntx').read_bytes()
+            self.assertNotEqual(expected, template)
+            self.assertEqual(intro.read_bytes(), expected)
+            self.assertEqual((self.rom / tracks.CUP_TEMPLATE).read_bytes(), template)
+            intro.write_bytes(b'broken')
+            self.assertEqual(tracks.prepare(*args), first)
+            self.assertEqual(intro.read_bytes(), expected)
 
     def test_packed_icons_preserve_red_and_blue_and_reject_truncation(self):
         slot = (0x701, 8, 8, 1, 512, 0, 0)

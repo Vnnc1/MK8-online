@@ -95,6 +95,65 @@ UI = {
 UI_UNITS = {'main_099.c': {'7000494b44'}, 'main_100.c': {'7000495564', '70004958c8', '70004966c8'},
             'main_182.c': {'7000863428'}, 'main_084.c': {'700041fd6c'}}
 
+# Keep the four donor IDs for save compatibility, but reject missing slots before the game
+# commits a choice. VS buttons 12..15 are tracks. Grand Prix commits the entire cup.
+UI['7000497898'] = [('    c->x[30] = 0x7000497968ull; f_7000494e44(c);', 'after',
+                    '    if (mk8_cup_missing(LD32(c->sp + 8))) ST32(c->sp + 0x10, 0);' + _MARK)]
+UI['70004980a0'] = [('    c->x[30] = 0x70004982ecull; f_7000494e44(c);', 'after',
+                    '''    {
+        uint32_t slot = LD32(c->x[20] + 8) - 12;
+        if (slot < 4 && (mk8_cup_missing(c->x[24]) & (1u << slot))) goto L_700049858c;
+    }''' + _MARK)]
+UI_UNITS['main_100.c'].update({'7000497898', '70004980a0'})
+
+# Use the stock one-button notice, with local message IDs from custom_tracks.py.
+# The selected cup in x20 survives through the OK-only path into the label lookup.
+UI['7000491758'] = [('    c->x[30] = 0x7000491a18ull; f_70008acdf0(c);', 'before',
+                    '    if (mk8_cup_missing(c->x[20])) { c->x[8] = 0; goto L_7000491a80; }' + _MARK)]
+UI['7000491bd8'] = [('L_7000491c80:;', 'after',
+                    '''    {
+        uint64_t missing = mk8_cup_missing(c->x[20]);
+        if (missing) { c->x[20] = missing == 15 ? 30500 : 30501; goto L_7000491ee8; }
+    }''' + _MARK),
+                    ('    c->x[30] = 0x7000491f28ull; f_70008ad8e8(c);', 'after',
+                    '''    {
+        // Only restore a DLC dialog if this same text pane previously showed our notice.
+        static uint64_t changed_pane;
+        int custom = c->x[20] == 30500 || c->x[20] == 30501;
+        if (custom || (changed_pane && changed_pane == c->x[0])) {
+            extern void f_70008ade74(Cpu *), f_70008ade34(Cpu *);
+            Cpu saved = *c;
+            changed_pane = custom ? c->x[0] : 0;
+            c->sp -= 32;
+            float pos[3] = {0, custom ? 70.f : -57.f, 0};
+            memcpy((void *)(uintptr_t)c->sp, pos, sizeof pos);
+            c->x[1] = c->sp;
+            f_70008ade34(c);  // T_Text_00
+            const char names[][16] = {"P_Catalog_00", "P_CourseSet_00", "T_Mods_00"};
+            ST64(c->sp, LD64(saved.sp));
+            ST64(c->sp + 8, c->sp + 16);
+            for (int i = 0; i < 3; ++i) {
+                memcpy((void *)(uintptr_t)(c->sp + 16), names[i], 16);
+                c->x[0] = LD64(saved.x[19] + 0x348);
+                c->x[1] = c->sp;
+                f_70008ad8e8(c);
+                if (i == 2) {
+                    // CJK notices can use the game's menu font without changing the stock DLC text.
+                    if (!c->x[0]) break;
+                    uint64_t notice = c->x[0];
+                    c->x[1] = custom;
+                    f_70008ade74(c);
+                    c->x[0] = saved.x[0];
+                    if (custom) saved.x[0] = notice;
+                }
+                c->x[1] = !custom;
+                f_70008ade74(c);
+            }
+            *c = saved;
+        }
+    }''' + _MARK)]
+UI_UNITS['main_099.c'].update({'7000491758', '7000491bd8'})
+
 
 # nn::fs::OpenFile(FileHandle *, const char *path, int mode) in the SDK (sdk+0x50080, by its exported name): the
 # course music's path is asked for first (runtime/mk8/support/cups.c mk8_stream_path).
@@ -129,7 +188,12 @@ UI['7000405f14'] = [('    c->x[0] = (uint32_t)(0x5400000ull);', 'after',
 UI_UNITS['main_082.c'] = {'70003fec08', '70004043b0', '7000405f14', '7000405f74'}
 # ... and the screens that show a course's picture by a copy of its ID (main_089.c): the cup panel remembers the
 # record it is set to and gives the added picture's ID for it; the time trial screen gives it for the chosen cup's.
-UI['700043c2e8'] = [('    FN_ENTER(0x700043c2e8ull);', 'after', '    mk8_panel_record(c->x[0], c->x[1]);' + _MARK),
+UI['700043c2e8'] = [('    FN_ENTER(0x700043c2e8ull);', 'after',
+                    '''    {
+        uint64_t locked = mk8_locked_record(c->x[1]);
+        if (locked) { c->x[1] = locked; f_700043c168(c); return; }
+        mk8_panel_record(c->x[0], c->x[1]);
+    }''' + _MARK),
                     ('    { uint64_t ea = c->x[19] + 0x3ccull; uint64_t v = LD32(ea); c->x[8] = (uint64_t)(v); }\n'
                      '    c->x[1] = (uint64_t)(c->sp + 0x0ull);', 'after',
                      '    c->x[8] = (uint64_t)(uint32_t)mk8_panel_picture(c->x[19], c->x[8]);' + _MARK)]
@@ -170,6 +234,8 @@ DECLARATIONS = ('uint64_t mk8_cup_entry(uint64_t base, uint64_t index);  // MK8 
                 'uint64_t mk8_cup_page_id(uint64_t id);  // MK8 (toolchain/cup_relocation.py)\n'
                 'void mk8_cup_page_turn(uint64_t input);  // MK8 (toolchain/cup_relocation.py)\n'
                 'void mk8_cup_menu_mode(uint64_t mode);  // MK8 (toolchain/cup_relocation.py)\n'
+                'uint64_t mk8_cup_missing(uint64_t id);  // MK8 (toolchain/cup_relocation.py)\n'
+                'uint64_t mk8_locked_record(uint64_t record);  // MK8 (toolchain/cup_relocation.py)\n'
                 'int64_t mk8_arena_pages(void);  // MK8 (toolchain/cup_relocation.py)\n'
                 'int64_t mk8_arena_turn(uint64_t keys);  // MK8 (toolchain/cup_relocation.py)\n'
                 'int64_t mk8_cup_owned(uint64_t id);  // MK8 (toolchain/cup_relocation.py)\n'

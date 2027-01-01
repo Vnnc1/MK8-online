@@ -152,6 +152,7 @@ class LauncherTests(unittest.TestCase):
             package.writestr("Blue/romfs/Driver/paint.bin", b"blue")
         requests = []
         pending = []
+        progress = dict(comparing=True, bytes=0)
 
         def catalog(route):
             req = route.request.post_data_json
@@ -180,7 +181,8 @@ class LauncherTests(unittest.TestCase):
                     return
                 data = {"path": str(archive)}
             elif action == "progress":
-                data = 0
+                self.assertTrue(req["details"])
+                data = progress
             elif action == "cancel":
                 pending[0].fulfill(json={"ok": False, "error": "Canceled"})
                 data = {}
@@ -229,6 +231,13 @@ class LauncherTests(unittest.TestCase):
         # A running game must not hide the way back to a background transfer.
         dialog.locator(".gb-tile").click()
         dialog.get_by_role("button", name="Download", exact=True).click()
+        expect(dialog.locator("#gb-server")).to_have_text("Comparing servers…")
+        expect(dialog.locator("#gb-speed")).to_be_empty()
+        progress = dict(server="filecache53", bytes=64, speed=1572864)
+        expect(dialog.locator("#gb-server")).to_have_text("filecache53")
+        expect(dialog.locator("#gb-speed")).to_have_text("1.5 MiB/s")
+        expect(dialog.locator("#gb-bar")).to_have_js_property("value", 64)
+        progress = dict(server="filecache47", bytes=96, speed=262144)
         dialog.locator("#gb-close").click()
         status = page.evaluate("api('status')")
         status["game_pid"] = 123
@@ -237,7 +246,11 @@ class LauncherTests(unittest.TestCase):
         expect(page.locator("#install-mod")).to_be_disabled()
         page.locator("#browse-gamebanana").click()
         expect(dialog.locator("#gb-cancel")).to_be_focused()
+        expect(dialog.locator("#gb-server")).to_have_text("filecache47")
+        expect(dialog.locator("#gb-speed")).to_have_text("256 KiB/s")
+        expect(dialog.locator("#gb-bar")).to_have_js_property("value", 96)
         dialog.locator("#gb-cancel").click()
+        expect(dialog.locator("#gb-progress")).to_be_hidden()
         expect(dialog.locator("#gb-error")).to_contain_text("Canceled")
         status["game_pid"] = None
         page.evaluate("refresh()")

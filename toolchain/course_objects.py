@@ -185,6 +185,12 @@ def extend(base, schema, rows, added):
     return bytes(data)
 
 
+def scenery_roots(source, folders):
+    """A course can override individual files in the pack's shared scenery."""
+    paths = ['MapObj', *(f'Course/{folder}/MapObj' for folder in folders)]
+    return [root for path in paths if (root := catalog.safe(source, path, folder=True))]
+
+
 def register(rom, tracks, files):
     """The game reads one object table at startup and lists MapObj folders before opening their files."""
     selected = {}
@@ -224,7 +230,8 @@ def register(rom, tracks, files):
                 for name in fields['ResName'][1]:
                     if catalog.safe(rom, 'MapObj/' + name, folder=True):
                         continue
-                    if name not in item.shared or not catalog.safe(source, f'MapObj/{name}/{name}.bfres'):
+                    if name not in item.shared or not any(catalog.safe(root, f'{name}/{name}.bfres')
+                                                          for root in scenery_roots(source, item.slot.folders)):
                         raise ValueError(f'{pack} ({item.title}): missing model for {name}')
                     groups.add(name)
     if added:

@@ -4,7 +4,9 @@
 
 For what works and what to do when something goes wrong, see [known issues](STATUS.md#open-items). This roadmap lists outstanding tests and investigations. [How to help](#how-to-help)
 
-## 0.10.0 release
+## 0.10.1 release
+
+The [package checks](log/launcher-install.md) covered fresh installs and upgrades from 0.10.0. A player finished a custom Grand Prix on Windows. Ubuntu passed the [custom cup checks](log/ctgp-dlc.md#extra-courses-and-arenas) with stock tracks in extra slots. Linux race tests are still pending for custom tracks with course-specific scenery and additional audio files.
 
 - **Release follow-up.** Run the game on a PC with an Intel driver older than 31.0.101.2145 (#340, #426, #503) and prepare it on one where the translation closed with 0xC0000409 (#424, #509). Import a real cartridge copy converted to NSP (#279, #506).
 - **Earlier fixes.** Check the graphics artifacts reported on Intel N97 (#491) and confirm the space recovered after a runtime update (#484). Retest the non-Steam shortcut in SteamOS Game Mode (#469) and compare two-player race speed at 1× and 3× after the [race-start checks](log/graphics.md#two-player-internal-resolution-441).

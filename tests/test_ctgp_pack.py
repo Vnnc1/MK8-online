@@ -329,6 +329,12 @@ class CtgpPackTests(unittest.TestCase):
         image = bytes(range(256)) * (size // 256) + bytes(size % 256)
         icons = [bytes([i]) * size for i in range(16)]
         self.assertEqual(P.packed_cup_icons(P.cup_select_add_icons(original, icons)), icons)
+        shared = P.cup_select_add_icons(original, [image, 'ym_CupIconCT00^h'], places=3)
+        _, _, inner, _, anim, _, shared_textures, _ = P._cup_button(shared)
+        self.assertEqual(shared_textures.keys() - textures.keys(), {'ym_CupIconCT00^h'})
+        keys = list(struct.iter_unpack('<fHH', inner['files'][anim][3][-24:]))
+        self.assertEqual(keys[0][1], keys[1][1])
+        self.assertNotEqual(keys[1][1], keys[2][1])
         with self.assertRaises(P.PackError):
             P.cup_select_add_icons(original, [image[:-1]])
         out = P.bntx_add_textures(bntx, [('ym_CupIconCT00^h', 'ym_CupIconMushroom^h', image)])

@@ -149,6 +149,7 @@ fn window_builder<'a>(
     WebviewWindowBuilder::new(app, label, WebviewUrl::External(target))
         .center()
         .devtools(false)
+        .general_autofill_enabled(false)
         .initialization_script(
             "window.addEventListener('contextmenu', e => e.preventDefault(), true);",
         )

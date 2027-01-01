@@ -46,7 +46,7 @@ Si ves varias carpetas en `game-data`, deja que el launcher compruebe si hay dup
 - En el menú principal, abre los ajustes con **F1** en el teclado o **Home/Guide** en el mando.
 - Crea un Mii, importa una partida guardada o añade el Booster Course Pass.
 - Conéctate a Infinity o Rustendo desde el juego o invita a tus amigos por Steam.
-- Usa el formato ultrapanorámico de hasta 32:9 con un solo piloto local en las carreras compatibles, incluido el modo VS mundial. La generación de fotogramas permite mostrar hasta 120 FPS.
+- Usa el formato ultrapanorámico de hasta 32:9 con un solo piloto local en las carreras compatibles, incluido el modo VS mundial. En pantallas de 100 Hz o más, la generación de fotogramas integrada puede insertar una imagen entre los fotogramas del juego para mostrar hasta 120 FPS. El juego mantiene su objetivo de 60 FPS.
 - Usa el [launcher con un mando](docs/es/GUIDE.md#el-launcher-con-un-mando).
 - Asigna los mandos en el juego. Usa teclado y ratón, Joy-Con juntos o por separado, mandos Pro de Nintendo Switch, DualSense, mandos de Xbox, Steam Controller u otros mandos USB compatibles. En Windows también puedes emparejar el mando Pro de Wii U y el Wii Remote Plus.
 - Alterna entre la vista en primera y en tercera persona para cada jugador.

@@ -19,6 +19,7 @@ class PoolReleaseTests(unittest.TestCase):
             out = Path(folder)
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', out/'host')
             text = (runtime/'nvn/vulkan/textures.c').read_text(encoding='utf-8')
+            scale = text[text.index('static float mk8_target_scale('):text.index('bool renderer_texture_first_write(')]
             body = text[text.index('static void destroy_image('):text.index('// Reboot (device.c')]
             # Statistics are separate from the ownership code under test.
             a, b = body.index('int mk8_live_textures('), body.index('static void live_remove(')
@@ -107,7 +108,7 @@ int main(void) {
 }
 '''
             source = out/'pool.c'
-            source.write_text(fixture + body + range_code + unlisted + checks, encoding='utf-8')
+            source.write_text(fixture + scale + body + range_code + unlisted + checks, encoding='utf-8')
             exe = out/'pool.exe'
             result = subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', '-UNDEBUG',
                                      source, '-o', exe], capture_output=True, text=True, env=compiler_env())

@@ -1,6 +1,6 @@
 # Project status
 
-**English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2026-12-31 · [0.10.1 release notes](../releases/0.10.1.md)
+**English** · [Português (Brasil)](../pt-BR/STATUS.md) · 2027-01-01 · [0.10.1 release notes](../releases/0.10.1.md)
 
 ## Open items
 
@@ -39,6 +39,8 @@ These results include earlier builds. The full course sweep was not repeated for
 `gameplay_verified` and `multiplayer_verified` remain `false`. Full qualification requires the menu, a complete race, restart with saved progress, picture, audio, controller and clock speed in the same test. Multiplayer needs a separate two-machine check. See the [test roadmap](ROADMAP.md).
 
 ## Latest local validation
+
+**Built-in frame generation (#532).** In the Windows character menu, the [development build](log/graphics.md) held 60 game FPS and 120 output FPS with a simulated driver delay that slowed the previous build to about 58/116. Confirmation on the reporter’s RTX 4060 Ti is pending.
 
 **Wii Remote Plus on Windows.** The development build supports [sideways and Nunchuk controls](GUIDE.md). A player verified solo driving, per-player prompts with P1 and P2 swapped, reconnecting with **2** and **Power**, and changing grips in both registration screens. [Test details and limits](log/controllers.md#wii-remote-plus)
 

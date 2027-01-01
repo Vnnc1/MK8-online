@@ -110,7 +110,7 @@ jobs:
           tests.test_perf_summary tests.test_dynamic_resolution tests.test_thread_stack tests.test_gpu_sync
           tests.test_chunk_submit tests.test_conditional_gpu tests.test_pipeline_warm tests.test_split_race_cadence
           tests.test_mixed_gamepads tests.test_steam_gamepads tests.test_dualsense_usb
-          tests.test_scene_steps tests.test_fsr1_lite tests.test_pass_report tests.test_pass_depth
+          tests.test_scene_steps tests.test_scene_scale tests.test_fsr1_lite tests.test_pass_report tests.test_pass_depth
           tests.test_infinity_runtime tests.test_mode_patches tests.test_auto_lan tests.test_guest_boot_logo
       - name: Online entry, account and room regressions with local services
         env:

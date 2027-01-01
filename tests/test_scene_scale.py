@@ -37,8 +37,9 @@ int main(int argc, char **argv) {
     NvnTexture scene={1,0,8,1920,1080,1,1,0x34};
     NvnTexture copy={1,0,0,1920,1080,1,1,0x05};
     NvnTexture light={4,0,8,1920,1080,2,1,0x3f};
+    NvnTexture preview={4,0,8,1536,1536,1,1,0x32};
     if(argc>1) {
-        if(tex_scalable(&scene)||tex_scalable(&copy)||tex_scalable(&light)) return 1;
+        if(tex_scalable(&scene)||tex_scalable(&copy)||tex_scalable(&light)||tex_scalable(&preview)) return 1;
         scene.width=copy.width=light.width=960;
         return tex_scalable(&scene)||tex_scalable(&copy)||tex_scalable(&light);
     }
@@ -73,17 +74,32 @@ int main(int argc, char **argv) {
     t=scene; t.width=960; t.samples=4; assert(!tex_scalable(&t));
     t=scene; t.width=240; t.height=270; assert(!tex_scalable(&t));
     t=light; t.width=960; t.depth=6; assert(!tex_scalable(&t));
+    assert(tex_scalable(&preview));
+    t=preview; t.depth=2; assert(!tex_scalable(&t));
+    t.width=t.height=1024; assert(!tex_scalable(&t)); // Mario Kart Stadium
+    t=preview; t.width=1024; assert(!tex_scalable(&t));
+    t=preview; t.target=8; assert(!tex_scalable(&t));
+    t=preview; t.flags=0; assert(!tex_scalable(&t));
+    t=preview; t.levels=2; assert(!tex_scalable(&t));
+    t=preview; t.samples=4; assert(!tex_scalable(&t));
+    g_rs_y=0.75f; assert(mk8_target_scale(&preview,0.75f)==1);
+    g_rs_y=1.5f; assert(mk8_target_scale(&preview,2)==1.5f);
+    g_rs_y=4; assert(mk8_target_scale(&preview,4)==2);
+    assert(mk8_target_scale(&scene,3)==3 && mk8_target_scale(&light,3)==3);
     return 0;
 }
 '''
             for label, text, expected in [('before',original,1),('after',path.read_text(encoding='utf-8'),0)]:
                 decision=text[text.index('static bool tex_scalable('):text.index('bool renderer_texture_first_write(')]
+                if label=='before':
+                    decision+='\n#define mk8_target_scale(t, axis) (axis)\n'
                 source=root/(label+'.c')
                 source.write_text('''
 #undef NDEBUG
 #include <assert.h>
 #include <stdbool.h>
 #include <stdlib.h>
+static float g_rs_y;
 typedef struct { unsigned target,samples,flags,width,height,depth,levels,format; } NvnTexture;
 '''+decision+harness, encoding='utf-8')
                 exe=root/(label+'.exe')

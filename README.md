@@ -46,7 +46,7 @@ If you see several folders under `game-data`, let the launcher check for duplica
 - From the main menu, open settings with **F1** on a keyboard or **Home/Guide** on a controller.
 - Create a Mii, import a save or add the Booster Course Pass.
 - Connect to Infinity or Rustendo from the game, or invite friends through Steam.
-- Use ultrawide up to 32:9 with one local driver in supported races, including Worldwide VS. Frame generation can raise the displayed frame rate to 120 FPS.
+- Use ultrawide up to 32:9 with one local driver in supported races, including Worldwide VS. On displays running at 100 Hz or more, built-in frame generation can add one image between game frames for up to 120 FPS of output. The game still targets 60 FPS.
 - Use the [launcher with a controller](docs/en/GUIDE.md#the-launcher-with-a-controller).
 - Assign controllers in the game. Use a keyboard and mouse, paired or split Joy-Cons, Switch Pro, DualSense, Xbox, Steam Controller or other compatible USB controllers. Windows also supports pairing a Wii U Pro Controller or Wii Remote Plus.
 - Switch between first-person and third-person views for each player.

@@ -2,6 +2,20 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Cadência da geração de quadros a 120 FPS (#532) — 01/01/2027
+
+No relato da 0.10.1, o MK8 4.0.1 avançou 1.604 quadros em 28,1 s na seleção de pilotos e gerou uma segunda imagem para cada um. Não houve compilação de shaders nesse intervalo. As esperas medianas foram de 8,1 ms na apresentação e mais 7,8 ms antes de obter a próxima imagem. A thread só verificava se a imagem gerada estava pronta depois do envio das duas imagens. O tempo já gasto no driver podia custar mais meio quadro.
+
+`toolchain/gpu_sync.py` agora acorda a thread de apresentação assim que a imagem gerada é enviada. Ela acompanha a linha do tempo da GPU enquanto o driver apresenta essa imagem. A imagem real continua esperando pelo menos 8,33 ms após a conclusão na GPU, na mesma ordem. Só a imagem real na fila reserva a swapchain.
+
+Windows, RTX 5070 Ti Laptop, base `df3456f2`, 3840×2160, DLAA, filtragem 16×, CTGP offline e modelos originais. Com cache aquecido e duração mínima de 8,15 ms imposta à apresentação da imagem gerada, a média do jogo passou de 57,9 para 60,0 FPS. A versão corrigida gerou as 721 imagens intermediárias dos intervalos medidos. Com intervalos regulares de apresentação a 120 Hz, ambas geraram 720 de 720 imagens e mantiveram 60 FPS no jogo. Sem instrumentação, a 0.10.1 e a correção chegaram a 60/120 com modelos originais e sem CTGP. O teste forçou a condição de 120 Hz em uma janela oculta e contou as imagens enviadas. Faltam a medição da saída física do monitor e a confirmação na RTX 4060 Ti do relato.
+
+### Sombras dos pilotos
+
+Na seleção de pilotos, o mapa de sombras D16 de uma camada permanecia em 1536×1536 mesmo quando a resolução da cena dobrava. `toolchain/scene_scale.py` aplica a mesma escala nos dois eixos a essa textura específica, de 1536 a 3072 pixels por lado. Os registros confirmaram 3072 em 4K e 1536 a 75% de 1080p. Em 3×, o modelo original ainda exibiu pequenos degraus. Falta confirmar os blocos maiores da captura com o pacote de modelos de alta resolução do relato.
+
+Mario Kart Stadium usou outro mapa, de 1024×1024 com duas camadas. No Contra o Relógio em 1080p com a mesma espera simulada no driver, o relógio avançou de 0:08.772 para 0:32.109 em 1.400 quadros do jogo (23,337 s para 23,333 s esperados). Os intervalos estáveis chegaram a 60/120. A gravação das capturas interrompeu a saída por instantes.
+
 ## Cena 3D preta com `LARECOMP_ASYNC_SHADERS` definida — 27/12/2026
 
 A [#508](https://github.com/Vnnc1/MK8-online/issues/508) (Steam Deck OLED) mostrava personagens e karts pretos, vídeos do menu pretos e a corrida preta sob um HUD normal. O relato lista `LARECOMP_ASYNC_SHADERS=0` entre as opções testadas. O upstream liga essa opção com qualquer valor, até 0, e então pula todo desenho cujo shader ainda está compilando. O MK8 desenha algumas texturas uma única vez: a tabela de cores 8×8×8 dos vídeos e da corrida, e os cubos de luz 32×32 dos modelos. Puladas uma vez, ficam vazias.

@@ -2,6 +2,20 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## 120 FPS frame pacing (#532) — 2027-01-01
+
+In the 0.10.1 report, MK8 4.0.1 advanced 1,604 frames in 28.1 s at character select and generated a second image for each. No shaders compiled in that interval. The median waits were 8.1 ms in present and another 7.8 ms before acquiring the next image. The worker only checked when the generated image was ready after both images had been submitted. Time already spent in the driver could cost another half frame.
+
+`toolchain/gpu_sync.py` now wakes the existing presentation thread as soon as the generated image is submitted. It observes the GPU timeline while the driver presents that image. The real image still waits until at least 8.33 ms after GPU completion, in the same order. Only a queued real image owns the swapchain.
+
+Windows, RTX 5070 Ti Laptop, base `df3456f2`, 3840×2160, DLAA, 16× filtering, offline CTGP and stock models. With a warm cache and an 8.15 ms minimum duration imposed on the generated present, the mean game rate rose from 57.9 to 60.0 FPS. The patched run generated all 721 intermediate images in the sampled intervals. With a regular 120 Hz presentation schedule, both builds generated 720 of 720 and held 60 game FPS. Without instrumentation, 0.10.1 and the patch both reached 60/120 with stock models and no CTGP. The test forced the 120 Hz eligibility check in a hidden window and counted submitted images. Physical scanout and the reporter’s RTX 4060 Ti remain unverified.
+
+### Character shadows
+
+At character select the single-layer D16 shadow map stayed at 1536×1536 even when the scene doubled. `toolchain/scene_scale.py` scales that specific array equally on both axes, from 1536 to 3072 pixels per side. Frame traces confirmed 3072 at 4K and 1536 at 75% of 1080p. At 3× rendering the stock model still showed small steps. The much larger blocks in the screenshot remain unconfirmed with the reporter’s high-resolution model pack.
+
+Mario Kart Stadium used a separate two-layer 1024×1024 map. In a 1080p Time Trial with the same simulated driver wait, the race clock advanced from 0:08.772 to 0:32.109 over 1,400 game frames (23.337 s, expected 23.333 s). Steady intervals reached 60/120. Saving screenshots stalled output briefly.
+
 ## Black 3D scene with `LARECOMP_ASYNC_SHADERS` set — 2026-12-27
 
 [#508](https://github.com/Vnnc1/MK8-online/issues/508) (Steam Deck OLED) showed black characters and karts, black menu videos and a black race under a normal HUD. The report lists `LARECOMP_ASYNC_SHADERS=0` among the options tried. Upstream turns that option on with any value, 0 included, and then skips every draw whose shader is still compiling. MK8 draws some textures only once: the 8×8×8 colour table of the videos and the race, and the 32×32 light cubes of the models. Skipped once, they stay empty.

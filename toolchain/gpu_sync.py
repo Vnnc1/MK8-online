@@ -1,4 +1,4 @@
-"""Guest fence waits in the pinned Vulkan runtime: wait for the submission that holds the fence.
+"""Guest fences and presentation waits in the pinned Vulkan runtime.
 
 nvnSyncWait waited only for work already submitted when its fence belonged to a submission another thread was
 still recording, so the game saw the fence signalled and rewrote memory the GPU had yet to read (MK8 4.0.1 boots
@@ -56,8 +56,52 @@ OLD_WAIT = '''void renderer_wait_seq(uint64_t seq) {
 
 def replace(text, old, new):
     if text.count(old) != 1:
-        raise ValueError(f'Fence wait boundary changed: {old[:90]}')
+        raise ValueError(f'GPU wait boundary changed: {old[:90]}')
     return text.replace(old, new)
+
+
+def pace_generated_frames(text):
+    # A driver can spend a refresh inside the generated present (#532). Observe GPU completion
+    # on the existing present thread during that call, before the real image is handed to it.
+    text = replace(text, 'bool ok; TexBackend *off; } Frame;', 'bool ok, generated; TexBackend *off; } Frame;')
+    text = replace(text, '                t_gen = plat_now_ns();\n', '')
+    present = '                vk_frame_end(fg_base[0] ? gen_path : NULL);'
+    text = replace(text, present, '''                t_gen = plat_now_ns();
+                cur_frame.generated = true;
+''' + present + '''
+                cur_frame.generated = false;''')
+    text = replace(text, '''static uint64_t last_frame_seq;  // the submission of the last window image (the in-between one, for a deferred present)
+''', '')
+    text = replace(text, '''    uint64_t prev_frame_seq = last_frame_seq;
+    last_frame_seq = seq;
+    static int started = -1;
+    if (present_at && started < 0) {''', '''    static int started = -1;
+    if ((cur_frame.generated || present_at) && started < 0) {''')
+    text = replace(text, '    if (present_at && started) {', '''    if (cur_frame.generated && started) {
+        pthread_mutex_lock(&dp_lock);
+        dp.gen_seq = seq;
+        pthread_cond_signal(&dp_cond);
+        pthread_mutex_unlock(&dp_lock);
+    }
+    if (present_at && started) {''')
+    text = replace(text, 'dp.at = present_at, dp.gen_seq = prev_frame_seq;', 'dp.at = present_at;')
+    text = replace(text, '''    pthread_mutex_lock(&dp_lock);
+    for (;;) {
+        while (!dp.pending) pthread_cond_wait(&dp_cond, &dp_lock);
+        uint64_t at = dp.at, gen_seq = dp.gen_seq;''', '''    uint64_t ready_ns = 0;
+    pthread_mutex_lock(&dp_lock);
+    for (;;) {
+        while (!dp.pending && !dp.gen_seq) pthread_cond_wait(&dp_cond, &dp_lock);
+        // A timeline wait alone never owns the swapchain. Only dp.pending blocks the next acquire.
+        uint64_t at = dp.at, gen_seq = dp.gen_seq;
+        dp.gen_seq = 0;''')
+    return replace(text, '''            if (vkWaitSemaphores(g_vk.dev, &wi, 1000000000ull) == VK_SUCCESS) at = framegen_real_present_at(at, plat_now_ns());
+        }''', '''            ready_ns = vkWaitSemaphores(g_vk.dev, &wi, 1000000000ull) == VK_SUCCESS ? plat_now_ns() : 0;
+            pthread_mutex_lock(&dp_lock);
+            continue;
+        }
+        if (ready_ns) at = framegen_real_present_at(at, ready_ns);
+        ready_ns = 0;''')
 
 
 def prepare(runtime):
@@ -112,6 +156,8 @@ def prepare(runtime):
         plat_sleep_until_ns(next);
 ''')
     objects.write_text(text, encoding='utf-8')
+    device = runtime/'nvn/vulkan/device.c'
+    device.write_text(pace_generated_frames(device.read_text(encoding='utf-8')), encoding='utf-8')
     # A stalled GPU alone is no evidence against the loaded mods. Keep the normal crash trace and notice.
     dispatch = runtime/'dispatch.c'
     text = dispatch.read_text(encoding='utf-8')

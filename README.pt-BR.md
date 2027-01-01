@@ -46,7 +46,7 @@ Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicata
 - No menu principal, abra os ajustes com **F1** no teclado ou **Home/Guide** no controle.
 - Crie um Mii, importe um save ou adicione o Booster Course Pass.
 - Conecte-se ao Infinity ou ao Rustendo pelo jogo ou convide amigos pela Steam.
-- Use o modo ultrawide de até 32:9 com um piloto local nas corridas compatíveis, inclusive no VS mundial. A geração de quadros pode elevar a taxa de exibição a 120 FPS.
+- Use o modo ultrawide de até 32:9 com um piloto local nas corridas compatíveis, inclusive no VS mundial. Em telas a partir de 100 Hz, a geração de quadros integrada pode inserir uma imagem entre os quadros do jogo para exibir até 120 FPS. O jogo continua com a meta de 60 FPS.
 - Use o [launcher com um controle](docs/pt-BR/GUIDE.md#o-launcher-com-um-controle).
 - Atribua os controles no jogo. Use teclado e mouse, Joy-Cons juntos ou separados, Switch Pro, DualSense, controles Xbox, Steam Controller ou outros controles USB compatíveis. No Windows, também é possível parear o Wii U Pro Controller e o Wii Remote Plus.
 - Alterne entre a primeira e a terceira pessoa para cada jogador.

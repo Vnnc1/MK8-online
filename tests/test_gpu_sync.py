@@ -92,6 +92,69 @@ int main(void) {
             result = subprocess.run([exe], check=True, timeout=15, stderr=subprocess.PIPE, text=True)
             self.assertIn('GPU submission 7 still pending after two waits', result.stderr)
 
+    def test_generated_present_does_not_restart_the_half_slot(self):
+        nvn = ROOT/'upstream/smm2recomp/recomp/runtime/nvn'
+        original = (nvn/'vulkan/device.c').read_text(encoding='utf-8')
+        device = gpu_sync.pace_generated_frames(original)
+        self.assertLess(device.index('t_gen = plat_now_ns();'), device.index('vk_frame_end(fg_base'))
+        self.assertLess(device.index('vk_submit_extra(cur_frame.'), device.index('dp.gen_seq = seq;'))
+        self.assertLess(device.index('dp.gen_seq = seq;'), device.rindex('vkQueuePresentKHR('))
+        # Feed the actual worker deterministic wakeups instead of relying on sleep precision.
+        worker = device[device.index('static pthread_mutex_t dp_lock'):device.index('void vk_present_flush(void) {')]
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)/'present.c'
+            source.write_text(r'''
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
+#include <assert.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+#include "framegen.h"
+static struct { VkSemaphore timeline; } g_vk;
+static uint64_t now, complete, expected;
+static unsigned event, shown;
+static void feed(void);
+#define pthread_cond_wait(cv, lock) feed()
+#define plat_now_ns() now
+#define plat_sleep_until_ns(at) (now = (at))
+#define vk_queue_lock() ((void)0)
+#define vk_queue_unlock() ((void)0)
+#define vkQueuePresentKHR(queue, info) (assert(now == expected), ++shown, VK_SUCCESS)
+#define vkWaitSemaphores(dev, wi, timeout) gpu_wait(*(wi)->pValues)
+static VkResult gpu_wait(uint64_t seq) {
+    if (seq == 4) return VK_TIMEOUT;
+    if (now < complete) now = complete;
+    return VK_SUCCESS;
+}
+''' + worker + r'''
+static void feed(void) {
+    switch (event++) {
+        case 0: // Generated image ready at 2 ms, but the driver returns after 8.2 ms.
+            dp.gen_seq = 1; complete = 2000000; return;
+        case 1:
+            now = 8200000; dp.at = FG_HALF_SLOT_NS; expected = complete + FG_HALF_SLOT_NS; break;
+        case 2: // Both messages arrived before the worker ran. GPU completion is late.
+            dp.gen_seq = 2; now = 17000000; complete = 28000000;
+            dp.at = now + FG_HALF_SLOT_NS; expected = complete + FG_HALF_SLOT_NS; break;
+        case 3: // Resize drops the paired real frame. Do not reuse this completion on timeout.
+            dp.gen_seq = 3; complete = now + 1000000; return;
+        case 4:
+            dp.gen_seq = 4; dp.at = expected = now + 5000000; break;
+        default:
+            assert(shown == 3 && !dp.pending && !dp.gen_seq);
+            exit(0);
+    }
+    dp.pending = true;
+}
+int main(void) { dp_main(NULL); return 1; }
+''', encoding='utf-8')
+            exe = source.with_suffix('.exe')
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-I'+str(nvn), '-DFG_NO_SDL',
+                            '-O2', '-UNDEBUG', '-pthread', source, nvn/'framegen.c', '-o', exe],
+                           env=compiler_env(), check=True)
+            subprocess.run([exe], check=True, timeout=15)
+
     def test_display_wait_uses_deadlines_and_keeps_60_hz(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)

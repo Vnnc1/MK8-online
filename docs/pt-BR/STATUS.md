@@ -1,6 +1,6 @@
 # Estado do projeto
 
-[English](../en/STATUS.md) · **Português (Brasil)** · 31/12/2026 · [Notas da versão 0.10.1](../releases/0.10.1.md)
+[English](../en/STATUS.md) · **Português (Brasil)** · 01/01/2027 · [Notas da versão 0.10.1](../releases/0.10.1.md)
 
 ## Pendências
 
@@ -39,6 +39,8 @@ Os resultados incluem versões anteriores. A verificação de todas as pistas n�
 Os indicadores `gameplay_verified` e `multiplayer_verified` continuam em `false`. A validação completa exige menu, corrida inteira, reinício com o save, imagem, áudio, controle e velocidade do relógio no mesmo teste. O multijogador exige uma verificação separada em duas máquinas. Veja o [roteiro de testes](ROADMAP.md).
 
 ## Última validação local
+
+**Geração de quadros integrada (#532).** Na seleção de pilotos no Windows, a [versão em desenvolvimento](log/graphics.md) manteve 60 FPS no jogo e 120 FPS na saída com um atraso simulado no driver que reduzia as taxas da versão anterior para cerca de 58/116. Falta confirmar na RTX 4060 Ti do relato.
 
 **Wii Remote Plus no Windows.** A versão em desenvolvimento oferece [controles na horizontal e com o Nunchuk](GUIDE.md). Um jogador verificou a direção no modo solo, os ícones de cada jogador após inverter P1 e P2, a reconexão com **2** e **Power** e a troca do Nunchuk nas duas telas de registro. [Detalhes e limites dos testes](log/controllers.md#wii-remote-plus)
 

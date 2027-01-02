@@ -51,7 +51,7 @@ If you see several folders under `game-data`, let the launcher check for duplica
 - Assign controllers in the game. Use a keyboard and mouse, paired or split Joy-Cons, Switch Pro, DualSense, Xbox, Steam Controller or other compatible USB controllers. Windows also supports pairing a Wii U Pro Controller or Wii Remote Plus.
 - Switch between first-person and third-person views for each player.
 - Race offline on CTGP Deluxe courses. This unofficial importer accepts only version 1.1.1 and does not run the CTGP plugin. Turn CTGP off before playing online, over LAN or through Steam.
-- Browse GameBanana and install RomFS mods. With **Use as → Variant**, you can choose between a compatible mod and the original driver or kart part, much like picking a Yoshi color.
+- Browse GameBanana and install [RomFS mods](docs/en/GUIDE.md#romfs-mods). With **Use as → Variant**, you can choose between a compatible mod and the original driver or kart part, much like picking a Yoshi color.
 
 ## Quick start
 

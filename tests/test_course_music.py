@@ -1,4 +1,4 @@
-"""(#236) Course music off: pBGM streams are served with silent sample data; everything else is untouched."""
+"""(#236) Course music off silences the samples of course and Super Star streams."""
 import os
 from pathlib import Path
 import struct
@@ -116,10 +116,19 @@ class CourseMusicTests(unittest.TestCase):
         self.assertEqual(self.served(payload, course, False, 0x400, 0x100), bytes(0x100))
         self.assertEqual(self.served(payload, course, False, 0xC0, 0x10), payload[0xC0:0xC8] + bytes(8))
 
+    def test_star_streams_follow_the_music_switch(self):
+        payload = bfstm()
+        for prefix in ('Audio/Resource', 'Audio/Resources', 'CourseAssets/TK001/Audio/Resource'):
+            path = prefix + '/Stream/BGM_ITM_STAR_STATE_PL.bfstm'
+            self.assertEqual(self.served(payload, path, True, 0, len(payload)), payload)
+            self.assertEqual(self.served(payload, path, False, 0x400, 64), bytes(64), path)
+
     def test_music_on_other_streams_and_other_codecs_are_untouched(self):
         payload = bfstm()
         for path, music in (("Audio/Resource/Stream/pBGM_Cnsw_01_N.bfstm", True),
                             ("Audio/Resource/Stream/BGM_MENU_WIFI.bfstm", False),
+                            ("Audio/Resource/Stream/BGM_ITM_STAR_STATE_PL_EXTRA.bfstm", False),
+                            ("CourseAssets/TK001/Audio/Resource/Stream/BGM_START_GRID.bfstm", False),
                             ("Audio/Resource/Stream/pBGM_Cnsw_01_N.bfwav", False)):
             self.assertEqual(self.served(payload, path, music, 0, len(payload)), payload, path)
         opus = bfstm(codec=4)

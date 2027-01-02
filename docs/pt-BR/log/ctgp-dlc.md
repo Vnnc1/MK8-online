@@ -18,6 +18,14 @@ No Windows com GPU Intel, MK8 4.0.1 a 200 cc, o teste usou os IDs da copa 11 (61
 
 Com as pastas originais do CTGP, a copa 1 repetiu a pista 19 em `Course/CTGP03` e permitiu iniciar outro Grand Prix. A copa 11 carregou de CTGP41 a CTGP44 na ordem esperada. Em DK Pass, o jogo avançou ao atingir o limite de tempo. Ao mostrar os resultados, repetiu a pista 61 em `Course/CTGP41` e voltou a `Gu_Menu`. Nenhuma das duas execuções escolheu a pista 54 para a repetição. A regressão compilada verifica as quatro escolhas, inclusive a 54 em CTGP43, no Windows e no Linux. A falha de execução relatada no Linux não se repetiu localmente.
 
+## Música da Superestrela
+
+**01/01/2027 · 4.0.1 · Windows.** No VS offline a 100 cc só com estrelas, a versão 0.10.1 abriu a cópia de `BGM_ITM_STAR_STATE_PL.bfstm` da pista extra nos dois usos, apesar da substituição ativa. Com os mesmos comandos e a mesma pista, a versão em desenvolvimento abriu duas vezes o arquivo do mod. Os coeficientes DSP no mixer corresponderam aos da substituição. As músicas da apresentação, da largada e da volta continuaram vindo da pista.
+
+Vale a última camada montada que fornece a música da estrela do jogador em `Audio/Resource/Stream` ou `Audio/Resources/Stream`. Em Mario Kart Stadium, a substituição funcionou com as duas estruturas de pasta, inclusive com um banco separado carregado antes do mod de música. Ao desativar as substituições, a pista extra voltou a usar seu próprio arquivo. A saída de som ficou silenciada em todas as execuções.
+
+Os testes compilados no Windows e no Ubuntu cobrem as duas ordens de carga, a volta a uma pista original e o silenciamento das amostras com **Música das pistas** desativada.
+
 ## Pistas e arenas extras
 
 **24/12/2026 · 4.0.1 · versão de desenvolvimento.** [Como usar o launcher](../GUIDE.md#pistas-e-arenas-extras) · [Créditos do pacote de teste](../THIRD_PARTY.md#gamebanana)

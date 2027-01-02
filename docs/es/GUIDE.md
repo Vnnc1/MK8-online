@@ -99,6 +99,8 @@ Cierra el juego y abre **Jugar → Contenido adicional → Mods RomFS**.
 3. Para conservar el piloto o la pieza original, elige **Usar como → Variante** si está disponible. Para conservar las pistas originales, elige [Pistas adicionales](#pistas-y-arenas-adicionales). Activa el mod y abre el juego.
 4. Selecciona al piloto original o pulsa **X** sobre la pieza original. Para ver variantes, desbloquea primero el original y desactiva el modo de 5 a 8 jugadores. CTGP por sí solo desactiva las variantes. Puedes combinarlas con CTGP si usas [pistas adicionales](#pistas-y-arenas-adicionales).
 
+**Música de la Superestrella.** Si el reemplazo requiere un banco de audio aparte, activa ambos y coloca el mod de música debajo del banco. Algunos bancos incluyen el tema original de la estrella. El reemplazo tiene prioridad sobre la copia incluida en una pista adicional.
+
 ### Pistas y arenas adicionales
 
 Prepara o actualiza el juego con este launcher. Con los mods de RomFS compatibles puedes añadir pistas y arenas de Batalla junto a las originales para jugar sin conexión. Para CTGP Deluxe, usa el [importador de CTGP](#ctgp-deluxe).

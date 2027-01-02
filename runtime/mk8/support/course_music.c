@@ -20,6 +20,14 @@ static atomic_flag g_lock = ATOMIC_FLAG_INIT;
 
 static bool course_stream(const char *path) {
     static const char folder[] = "Audio/Resource/Stream/pBGM_";
+    // Compact banks stream the player's Star music instead of using the game's embedded voice.
+    if (!strncmp(path, "CourseAssets/", 13)) {
+        const char *end = strchr(path + 13, '/');
+        if (!end) return false;
+        path = end + 1;
+    }
+    if (!strcmp(path, "Audio/Resource/Stream/BGM_ITM_STAR_STATE_PL.bfstm") ||
+        !strcmp(path, "Audio/Resources/Stream/BGM_ITM_STAR_STATE_PL.bfstm")) return true;
     size_t n = strlen(path);
     return !strncmp(path, folder, sizeof folder - 1) && n > 6 && !strcmp(path + n - 6, ".bfstm");
 }

@@ -329,6 +329,7 @@ static int pages48(void) {
     return page(0, 61) ? 110 : 0;
 }
 uint64_t mk8_stream_path(uint64_t path);
+const char *mods_overlay(void) { return getenv("TEST_LAYERS"); }
 static int music(void) {
     game_cups();
     uint64_t base = (uint64_t)(uintptr_t)object;
@@ -342,6 +343,10 @@ static int music(void) {
     const char *menu = "content://Audio/Resource/Stream/BGM_MENU_SINGLE_MULTI.bfstm";
     uint64_t intro = (uint64_t)(uintptr_t)"content://Audio/Resource/Stream/BGM_INTRO.bfstm";
     uint64_t bad = (uint64_t)(uintptr_t)"content://Audio/Resource/Stream/BGM_INTRO.tmp";
+    uint64_t star = (uintptr_t)"content://Audio/Resource/Stream/BGM_ITM_STAR_STATE_PL.bfstm";
+    const char *replacement = getenv("TEST_STAR");
+    const char *normal = replacement ? replacement : (const char *)(uintptr_t)star;
+    if (strcmp((const char *)(uintptr_t)mk8_stream_path(star), normal)) return 150;
     uint64_t pn = (uint64_t)(uintptr_t)n, pf = (uint64_t)(uintptr_t)f, pm = (uint64_t)(uintptr_t)menu;
     if (mk8_stream_path(pn) != pn || mk8_stream_path(intro) != intro) return 60;
     mk8_cup_select(base, 25);
@@ -361,12 +366,16 @@ static int music(void) {
         if (strcmp(got, "content:/CourseAssets/CTGP01/RaceCommon/Item/ItemCoinB/ItemCoinB.bfres")) return 68;
         got = (const char *)(uintptr_t)mk8_stream_path(intro);
         if (strcmp(got, "content:/CourseAssets/CTGP01/Audio/Resource/Stream/BGM_INTRO.bfstm")) return 69;
+        got = (const char *)(uintptr_t)mk8_stream_path(star);
+        if (strcmp(got, replacement ? replacement :
+                   "content:/CourseAssets/CTGP01/Audio/Resource/Stream/BGM_ITM_STAR_STATE_PL.bfstm")) return 151;
     } else if (got != (const char *)(uintptr_t)sky || mk8_stream_path(coin) != coin ||
                mk8_stream_path(intro) != intro) return 66;
     if (mk8_stream_path(other) != other || mk8_stream_path(escape) != escape) return 67;
     id = 40;  // (the next race is a course the added cup does not have)
     memcpy(settings + 0x1a0, &id, 4);
     mk8_course_folder(at, name);
+    if (strcmp((const char *)(uintptr_t)mk8_stream_path(star), normal)) return 152;
     if (mk8_stream_path(pn) != pn || mk8_stream_path(sky) != sky || mk8_stream_path(coin) != coin ||
         mk8_stream_path(intro) != intro) return 64;
     return 0;
@@ -648,6 +657,8 @@ class CupRuntimeTests(unittest.TestCase):
             stream.mkdir(parents=True)
             (stream/'BGM_INTRO.bfstm').write_bytes(b'FSTM')
             (stream/'BGM_INTRO.tmp').write_bytes(b'')
+            star = 'BGM_ITM_STAR_STATE_PL.bfstm'
+            (stream/star).write_bytes(b'course fallback')
             (overlay/'CourseAssets/CTGP01/MapObj/Sky').mkdir(parents=True)
             (overlay/'CourseAssets/CTGP01/MapObj/Sky/Sky.bfres').write_bytes(b'FRES')
             coin = overlay/'CourseAssets/CTGP01/RaceCommon/Item/ItemCoinB/ItemCoinB.bfres'
@@ -657,6 +668,16 @@ class CupRuntimeTests(unittest.TestCase):
                        MK8_ROMFS_OVERLAY=str(overlay))
             for active in (env, dict(env, MK8_CUSTOM_TRACKS='1')):
                 self.assertEqual(subprocess.run([str(exe), 'music'], env=active, timeout=60).returncode, 0)
+            # The bank dependency also ships a Star stream. Last enabled layer wins across spellings.
+            for folder in ('Resource', 'Resources'):
+                audio = out/folder/'Audio'/folder/'Stream'
+                audio.mkdir(parents=True)
+                (audio/star).write_bytes(b'replacement')
+                (audio/'BGM_INTRO.bfstm').write_bytes(b'unrelated')
+            for layers in [('Resource',), ('Resource', 'Resources'), ('Resources', 'Resource')]:
+                active = dict(env, MK8_CUSTOM_TRACKS='1', TEST_LAYERS=''.join(f'{out / k}\n' for k in layers),
+                              TEST_STAR=f'content://Audio/{layers[-1]}/Stream/{star}')
+                subprocess.run([str(exe), 'music'], env=active, check=True, timeout=60)
             (overlay/'CourseAssets/TK000').mkdir()
             (overlay/'CourseAssets/TK000/cup.bntx').write_bytes(b'BNTX')
             extras = dict(env, MK8_CUSTOM_TRACKS='1',

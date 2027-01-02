@@ -18,6 +18,14 @@ On Windows with Intel graphics, MK8 4.0.1 at 200cc, a control used cup 11's IDs 
 
 With the original CTGP folders, cup 1 replayed course 19 on `Course/CTGP03` and allowed a new Grand Prix. Cup 11 then loaded CTGP41 through CTGP44 in order. The game advanced DK Pass at its time limit. View Results replayed course 61 on `Course/CTGP41` and returned to `Gu_Menu`. Neither run selected 54 for the replay. The compiled regression checks all four choices, including 54 on CTGP43, on Windows and Linux. The reported Linux crash itself was not reproduced locally.
 
+## Super Star music
+
+**2027-01-01 · 4.0.1 · Windows.** In offline VS at 100cc with only Stars enabled, 0.10.1 opened the extra course’s copy of `BGM_ITM_STAR_STATE_PL.bfstm` on both uses despite an active replacement. With the same input and course, the development build opened the mod’s file twice. The mixer’s DSP coefficients matched the replacement. The intro, grid and lap streams still came from the course.
+
+The last mounted layer containing the player’s Star stream wins across `Audio/Resource/Stream` and `Audio/Resources/Stream`. Mario Kart Stadium used the replacement in both layouts, including a separate bank loaded before the music mod. Disabling replacements restored the extra course’s own file. All game runs used muted output.
+
+Compiled tests on Windows and Ubuntu cover both load orders, returning to a stock course and silencing the sample data with **Course music** off.
+
 ## Extra courses and arenas
 
 **2026-12-24 · 4.0.1 · development build.** [Launcher instructions](../GUIDE.md#extra-courses-and-arenas) · [Test pack credits](../THIRD_PARTY.md#gamebanana)

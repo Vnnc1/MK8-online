@@ -51,7 +51,7 @@ Se houver várias pastas em `game-data`, deixe o launcher verificar as duplicata
 - Atribua os controles no jogo. Use teclado e mouse, Joy-Cons juntos ou separados, Switch Pro, DualSense, controles Xbox, Steam Controller ou outros controles USB compatíveis. No Windows, também é possível parear o Wii U Pro Controller e o Wii Remote Plus.
 - Alterne entre a primeira e a terceira pessoa para cada jogador.
 - Corra offline nas pistas do CTGP Deluxe. Este importador não oficial aceita apenas a versão 1.1.1 e não executa o plugin do CTGP. Desative o CTGP antes de jogar online, em LAN ou pela Steam.
-- Explore o GameBanana e instale mods de RomFS. Escolha **Usar como → Variante** para pilotos e peças compatíveis. A opção original continua disponível, como na escolha da cor do Yoshi.
+- Explore o GameBanana e instale [mods de RomFS](docs/pt-BR/GUIDE.md#mods-de-romfs). Escolha **Usar como → Variante** para pilotos e peças compatíveis. A opção original continua disponível, como na escolha da cor do Yoshi.
 
 ## Primeiros passos
 

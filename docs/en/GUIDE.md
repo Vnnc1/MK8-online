@@ -337,6 +337,8 @@ Use **Search installed mods** to find a mod by name. Select **Enabled only** to 
 
 Use the table to enable, rename, delete or reorder mods. Changes take effect at the next launch. Mods lower in the list take priority when they replace the same file.
 
+**Super Star music.** If a replacement requires a separate sound bank, enable both and put the music mod below the bank. Some banks include the default Star theme. A replacement takes priority over the copy bundled with an extra course.
+
 After a crash, the launcher can test ordinary replacements offline up to the title screen. It disables the mods it isolates and offers **Open log**. If it cannot isolate the cause, or if the report includes a variant or extra course, it disables the flagged mods together. Re-enable them one at a time to narrow down the cause.
 
 A replacement that changes `UI/cmn/common.sarc` or `menu.sarc` can disable the native Menu entry. Agree on manual mods with Steam friends. Use the dedicated importer for CTGP.

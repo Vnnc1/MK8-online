@@ -40,6 +40,8 @@ Os indicadores `gameplay_verified` e `multiplayer_verified` continuam em `false`
 
 ## Última validação local
 
+**Música da Superestrela no Windows.** Em uma corrida VS só com estrelas, a versão 0.10.1 tocava o tema de uma pista extra mesmo com a substituição ativa. A versão em desenvolvimento enviou a [substituição](log/ctgp-dlc.md#música-da-superestrela) ao mixer e manteve as músicas da pista na apresentação, na largada e na volta.
+
 **Wii Remote Plus no Windows.** A versão em desenvolvimento oferece [controles na horizontal e com o Nunchuk](GUIDE.md). Um jogador verificou a direção no modo solo, os ícones de cada jogador após inverter P1 e P2, a reconexão com **2** e **Power** e a troca do Nunchuk nas duas telas de registro. [Detalhes e limites dos testes](log/controllers.md#wii-remote-plus)
 
 **Launcher no Linux.** Os pacotes locais com a correção do iterador de `glib` passaram nos [testes de instalação, atualização e reversão](log/launcher-install.md#iterador-de-strings-no-linux--01012027) no Ubuntu 24.04. Os pacotes publicados da 0.10.1 são anteriores a essa correção.

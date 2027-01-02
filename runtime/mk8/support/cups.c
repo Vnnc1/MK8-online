@@ -500,6 +500,29 @@ uint64_t mk8_course_folder(uint64_t settings, uint64_t name) {
 // reads the file with its own size.)
 #define MK8_STREAM_ROOT "Audio/Resource/Stream/"
 #define MK8_STREAM_DIR "content://" MK8_STREAM_ROOT
+#define MK8_STAR_FILE "BGM_ITM_STAR_STATE_PL.bfstm"
+
+// A compact bank can include the default Star music. Prefer the last mounted mod across both folder spellings.
+static const char *star_override(void) {
+    extern const char *mods_overlay(void);
+    const char *layers = mods_overlay();
+    if (!layers) return NULL;
+    static const char *const paths[] = {MK8_STREAM_DIR MK8_STAR_FILE, "content://Audio/Resources/Stream/" MK8_STAR_FILE};
+    for (const char *end = layers + strlen(layers); end > layers; ) {
+        if (end[-1] == '\n') --end;
+        const char *start = end;
+        while (start > layers && start[-1] != '\n') --start;
+        for (size_t i = 0; start < end && i < sizeof paths / sizeof paths[0]; i++) {
+            char file[1400];
+            struct stat st;
+            int n = snprintf(file, sizeof file, "%.*s/%s", (int)(end - start), start, paths[i] + sizeof "content://" - 1);
+            if (n > 0 && (size_t)n < sizeof file && !mk8_romfs_stat(file, &st) && S_ISREG(st.st_mode))
+                return paths[i];
+        }
+        end = start;
+    }
+    return NULL;
+}
 
 // nn::fs::OpenFile also opens shared objects. Never shadow the stock path in the RomFS index.
 static uint64_t course_resource(const char *folder, const char *p) {
@@ -529,7 +552,12 @@ static uint64_t course_resource(const char *folder, const char *p) {
 
 uint64_t mk8_stream_path(uint64_t path) {
     const char *folder = g_race_folder, *p = (const char *)(uintptr_t)path;
-    if (!folder || !p) return path;
+    if (!p) return path;
+    if (!strcmp(p, MK8_STREAM_DIR MK8_STAR_FILE) || !strcmp(p, "content:/" MK8_STREAM_ROOT MK8_STAR_FILE)) {
+        const char *star = star_override();
+        if (star) return (uint64_t)(uintptr_t)star;
+    }
+    if (!folder) return path;
     size_t n = strnlen(p, 256), dir = sizeof MK8_STREAM_DIR - 1;
     if (n >= 256) return path;
     if (strncmp(p, MK8_STREAM_DIR "pBGM_", dir + 5))

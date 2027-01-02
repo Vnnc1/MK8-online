@@ -337,6 +337,8 @@ Use **Buscar nos mods instalados** para localizar um mod pelo nome. Marque **Som
 
 Use a tabela para ativar, renomear, excluir ou mudar a ordem dos mods. As mudanças valem na próxima execução. Os mods mais abaixo têm prioridade quando substituem o mesmo arquivo.
 
+**Música da Superestrela.** Se a substituição exigir um banco de áudio separado, ative os dois e coloque o mod de música abaixo do banco. Alguns bancos incluem o tema original da estrela. A substituição tem prioridade sobre a cópia fornecida por uma pista extra.
+
 Após uma falha, o launcher pode testar as substituições comuns offline até a tela de título. Ele desativa os mods que conseguiu isolar e oferece a opção **Abrir log**. Se não conseguir isolar a causa ou se o registro incluir uma variante ou pista extra, ele desativa os mods sinalizados em conjunto. Reative um por vez para identificar a causa.
 
 Uma substituição que altera `UI/cmn/common.sarc` ou `menu.sarc` pode desativar a entrada nativa do Menu. Combine os mods manuais com os amigos da Steam. Use o importador próprio para o CTGP.

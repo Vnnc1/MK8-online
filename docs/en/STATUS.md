@@ -40,6 +40,8 @@ These results include earlier builds. The full course sweep was not repeated for
 
 ## Latest local validation
 
+**Super Star music on Windows.** In a Stars-only VS race, 0.10.1 played an extra course’s bundled theme over an enabled replacement. The development build sent the [replacement](log/ctgp-dlc.md#super-star-music) to the mixer and kept the course’s own intro, starting grid and lap music.
+
 **Wii Remote Plus on Windows.** The development build supports [sideways and Nunchuk controls](GUIDE.md). A player verified solo driving, per-player prompts with P1 and P2 swapped, reconnecting with **2** and **Power**, and changing grips in both registration screens. [Test details and limits](log/controllers.md#wii-remote-plus)
 
 **Linux launcher.** Local packages with the `glib` iterator fix passed [installation, update and rollback checks](log/launcher-install.md#linux-string-iterator--2027-01-01) on Ubuntu 24.04. The published 0.10.1 packages predate this fix.
